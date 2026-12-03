@@ -4448,7 +4448,7 @@
     renderAgentUI();
     return a;
   }
-  function dropAgent(id){ const a = agents.get(id); if(a && a.cur) a.cur.remove(); agents.delete(id); renderAgentUI(); }
+  function dropAgent(id){ eyeDrop(id); const a = agents.get(id); if(a && a.cur) a.cur.remove(); agents.delete(id); renderAgentUI(); }
   const curOn = a => (a && a.ov && a.ov.agentCursors !== undefined) ? !!a.ov.agentCursors : !!cfg.agentCursors;
 
   const logRing = []; let origToast = null; const hostMarks = new Map();
@@ -6324,12 +6324,177 @@
     }
   });
 
+  // ── v2.0.53: Agent Eye — every agent can open its own eye, show emotions, move it, and bind emotions to commands ──
+  // The pupil takes the agent's own colour (the same colour as its cursor and tag), so each eye is told apart by pupil colour
+  // plus a small name tag under it. Nothing ever triggers an emotion by itself: every emotion (anger included) is chosen by the agent.
+  const EYE_EMOS = {
+    neutral:   {tl:0, tr:0, b:0, by:10, tilt:0, sc:1, px:0, py:0, x:''},
+    happy:     {tl:0, tr:0, b:14, by:7, tilt:-4, sc:1.1, px:0, py:0, x:'sparkle'},
+    sad:       {tl:12, tr:0, b:0, by:12, tilt:-10, sc:.9, px:0, py:5, x:'tear'},
+    angry:     {tl:0, tr:14, b:4, by:14, tilt:14, sc:.9, px:0, py:1, x:''},
+    surprised: {tl:0, tr:0, b:0, by:2, tilt:0, sc:.6, px:0, py:0, x:''},
+    thinking:  {tl:6, tr:6, b:0, by:9, tilt:-6, sc:1, px:8, py:-8, x:'dots'},
+    sleepy:    {tl:28, tr:28, b:6, by:14, tilt:0, sc:1, px:0, py:4, x:'zzz'},
+    wink:      {tl:44, tr:44, b:0, by:9, tilt:-4, sc:1, px:0, py:0, x:'closed'},
+    closed:    {tl:44, tr:44, b:0, by:12, tilt:0, sc:1, px:0, py:0, x:'closed'},
+    love:      {tl:0, tr:0, b:4, by:7, tilt:-3, sc:0, px:0, py:0, x:'heart'},
+    confused:  {tl:6, tr:0, b:0, by:8, tilt:8, sc:1, px:-5, py:-3, x:'question'},
+    excited:   {tl:0, tr:0, b:6, by:3, tilt:-3, sc:1.25, px:0, py:0, x:'sparkle'},
+    focused:   {tl:10, tr:10, b:8, by:12, tilt:0, sc:.9, px:0, py:0, x:''},
+    worried:   {tl:0, tr:8, b:0, by:8, tilt:8, sc:.95, px:-3, py:2, x:'sweat'},
+    smug:      {tl:14, tr:14, b:4, by:11, tilt:-4, sc:1, px:6, py:0, x:''},
+    dizzy:     {tl:0, tr:0, b:0, by:8, tilt:0, sc:0, px:0, py:0, x:'spiral'}
+  };
+  const eyes = new Map(); // agent id -> {a, el, base, shown, until, timer, x, y, binds}
+  let eyeSeq = 0;
+  function eyeSvg(e, emo){
+    const d = EYE_EMOS[emo] || EYE_EMOS.neutral, col = e.a.color, id = 'aamEyeClip' + e.n;
+    const py = 42 + d.py, px = 40 + d.px, r = 9 * d.sc;
+    let s = '<svg viewBox="0 0 80 80" width="64" height="64"><defs><clipPath id="' + id + '"><ellipse cx="40" cy="42" rx="26" ry="22"/></clipPath></defs>';
+    s += '<ellipse cx="40" cy="42" rx="26" ry="22" fill="#fff"/><g clip-path="url(#' + id + ')">';
+    if(r > 0.1) s += '<circle class="aam-eye-pupil" cx="' + px + '" cy="' + py + '" r="' + r + '" fill="' + col + '"/><circle cx="' + (px - 3 * d.sc) + '" cy="' + (py - 3 * d.sc) + '" r="' + (2.6 * d.sc) + '" fill="#fff" opacity=".9"/>';
+    if(d.x === 'heart') s += '<text x="40" y="52" text-anchor="middle" font-size="26" fill="#ff4d6d">♥</text>';
+    if(d.x === 'spiral') s += '<path class="aam-eye-spin" d="M40 42 m0 0 a2 2 0 0 1 4 0 a4 4 0 0 1 -8 0 a6 6 0 0 1 12 0 a8 8 0 0 1 -16 0 a10 10 0 0 1 20 0" fill="none" stroke="' + col + '" stroke-width="2.4"/>';
+    s += '<polygon points="8,8 72,8 72,' + (20 + d.tr) + ' 8,' + (20 + d.tl) + '" fill="#2b2b36"/>';
+    if(d.b > 0) s += '<rect x="8" y="' + (64 - d.b) + '" width="64" height="30" fill="#2b2b36"/>';
+    s += '</g><ellipse cx="40" cy="42" rx="26" ry="22" fill="none" stroke="#2b2b36" stroke-width="3"/>';
+    if(d.x === 'closed') s += '<path d="M14 42 Q40 54 66 42" fill="none" stroke="#2b2b36" stroke-width="4" stroke-linecap="round"/>';
+    s += '<line x1="16" y1="' + d.by + '" x2="64" y2="' + d.by + '" stroke="#2b2b36" stroke-width="4" stroke-linecap="round" transform="rotate(' + d.tilt + ' 40 ' + d.by + ')"/>';
+    if(d.x === 'sparkle') s += '<text x="64" y="16" font-size="14" fill="#ffc933">✦</text><text x="6" y="22" font-size="9" fill="#ffc933">✦</text>';
+    if(d.x === 'tear') s += '<path d="M22 58 q-5 8 0 11 q5 -3 0 -11z" fill="#6cb6ff"/>';
+    if(d.x === 'sweat') s += '<path d="M66 14 q-5 8 0 11 q5 -3 0 -11z" fill="#6cb6ff"/>';
+    if(d.x === 'zzz') s += '<text x="56" y="14" font-size="14" font-weight="700" fill="#8a8aa0">z</text><text x="66" y="8" font-size="10" font-weight="700" fill="#8a8aa0">z</text>';
+    if(d.x === 'dots') s += '<text x="52" y="12" font-size="16" font-weight="700" fill="#8a8aa0">…</text>';
+    if(d.x === 'question') s += '<text x="60" y="14" font-size="18" font-weight="700" fill="#8a8aa0">?</text>';
+    return s + '</svg>';
+  }
+  function eyeEl(e){
+    if(e.el && e.el.isConnected) return e.el;
+    const el = document.createElement('div'); el.className = 'aam-eye';
+    el.innerHTML = '<div class="aam-eye-body"></div><div class="aam-eye-tag"></div>';
+    document.body.appendChild(el); e.el = el; return el;
+  }
+  function eyeDraw(e){
+    const el = eyeEl(e), emo = e.shown;
+    el.style.setProperty('--ag', e.a.color);
+    el.querySelector('.aam-eye-body').innerHTML = eyeSvg(e, emo);
+    el.querySelector('.aam-eye-tag').textContent = e.a.name + ' · ' + emo;
+    el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+    el.style.transform = 'translate(' + Math.round(e.x - 32) + 'px,' + Math.round(e.y - 32) + 'px)';
+  }
+  function eyeShow(e, emo, secs){ // secs null = until changed
+    clearTimeout(e.timer); e.timer = null; e.until = null;
+    if(secs == null){ e.base = emo; e.shown = emo; }
+    else {
+      e.shown = emo; e.until = Date.now() + secs * 1000;
+      e.timer = setTimeout(() => { e.shown = e.base; e.until = null; e.timer = null; eyeDraw(e); }, secs * 1000);
+    }
+    eyeDraw(e);
+  }
+  function eyeDrop(id){
+    const e = eyes.get(id); if(!e) return;
+    clearTimeout(e.timer); if(e.el) e.el.remove(); eyes.delete(id);
+  }
+  function eyeDur(tokens){ // -> {secs|null, bad}
+    const t = tokens.filter(x => x && x.toLowerCase() !== 'for').join(' ').trim().toLowerCase();
+    if(!t || /^(until|forever|change|until-change|untilchange|until changed|until change)$/.test(t)) return {secs: null};
+    const m = t.match(/^(\d+(?:\.\d+)?)\s*(ms|s|sec|secs|second|seconds|m|min|mins|minute|minutes)?$/);
+    if(!m) return {bad: t};
+    let v = parseFloat(m[1]); const u = m[2] || 's';
+    if(u === 'ms') v /= 1000; else if(u[0] === 'm') v *= 60;
+    return {secs: Math.max(0.2, Math.min(3600, v))};
+  }
+  function eyeMine(){ return curAgent ? eyes.get(curAgent.id) : null; }
+  const EYE_NEED = 'Your eye is closed. Run eyeopen first.';
+  function eyeLeft(e){
+    const emoTxt = e.until ? e.shown + ' for ' + Math.max(0, (e.until - Date.now()) / 1000).toFixed(1) + 's more, then back to ' + e.base : e.shown + ' (until you change it)';
+    return emoTxt;
+  }
+  reg('eyeemotions', 'none', 'info', 'List the emotions an eye can show (for eyeemotion and eyebind).', () => 'Eye emotions: ' + Object.keys(EYE_EMOS).join(', ') + '. Nothing ever sets an emotion for you (no automatic anger): you choose every one.');
+  reg('eyeopen', 'rest', 'info', 'eyeopen [x y] — open YOUR OWN eye in the editor (each agent has one). Its pupil uses your agent colour and a name tag sits under it, so everyone can tell whose eye it is. Optional x y = starting position in screen pixels or percent. You must open the eye before you can use the other eye commands.', (rest) => {
+    if(!curAgent) return 'Eyes belong to agents. This command is for agents.';
+    let e = eyes.get(curAgent.id);
+    if(!e){ e = {a: curAgent, n: ++eyeSeq, base: 'neutral', shown: 'neutral', until: null, timer: null, x: window.innerWidth - 110, y: 150, binds: new Map()}; eyes.set(curAgent.id, e); }
+    else e.a = curAgent;
+    const p = String(rest || '').trim(), bad = p ? eyeGoTo(e, p) : null;
+    eyeDraw(e);
+    return 'Your eye is open (pupil colour ' + e.a.color + ', tag "' + e.a.name + '") at ' + Math.round(e.x) + ',' + Math.round(e.y) + ', showing ' + e.shown + '.' + (bad ? ' ' + bad : '');
+  });
+  reg('eyeclose', 'none', 'info', 'Close your eye. It disappears together with everything it was showing (its emotion, its extras and every eyebind).', () => {
+    if(!curAgent) return 'Eyes belong to agents.';
+    if(!eyes.has(curAgent.id)) return 'Your eye is already closed.';
+    eyeDrop(curAgent.id); return 'Eye closed. The emotion and all eyebinds are cleared.';
+  });
+  reg('eyeemotion', 'rest', 'info', 'eyeemotion <emotion> [seconds | until] — change your eye\'s emotion. With a time (5, 2.5s, 500ms, 1m) it shows that emotion for that long and then returns to your base emotion; with "until" (or no time) it stays until you change it. See eyeemotions.', (rest) => {
+    const e = eyeMine(); if(!e) return curAgent ? EYE_NEED : 'Eyes belong to agents.';
+    const t = String(rest || '').trim().split(/\s+/).filter(Boolean), emo = (t.shift() || '').toLowerCase();
+    if(!EYE_EMOS[emo]) return 'Unknown emotion "' + emo + '". Emotions: ' + Object.keys(EYE_EMOS).join(', ') + '.';
+    const d = eyeDur(t); if(d.bad) return 'Could not read the duration "' + d.bad + '". Use seconds (5, 2.5s, 500ms, 1m) or until.';
+    eyeShow(e, emo, d.secs);
+    return 'Eye shows ' + emo + (d.secs == null ? ' until you change it.' : ' for ' + d.secs + 's, then goes back to ' + e.base + '.');
+  });
+  reg('eyestate', 'none', 'info', 'Check your eye: whether it is open, its current emotion, how long that emotion will last (or that it lasts until changed), its position and its eyebinds.', () => {
+    if(!curAgent) return 'Eyes belong to agents.';
+    const e = eyes.get(curAgent.id); if(!e) return 'Your eye is closed.';
+    return 'Eye open. Showing ' + eyeLeft(e) + '. Base emotion: ' + e.base + '. Position: ' + Math.round(e.x) + ',' + Math.round(e.y) + ' (screen ' + window.innerWidth + 'x' + window.innerHeight + '). Pupil colour: ' + e.a.color + '. Eyebinds: ' + (e.binds.size ? [...e.binds].map(([k, v]) => k + '→' + v.emo + (v.secs == null ? ' until changed' : ' ' + v.secs + 's')).join(', ') : 'none') + '.';
+  });
+  function eyeGoTo(e, spec){
+    let s = String(spec).trim().toLowerCase().replace(/,/g, ' '), w = window.innerWidth, h = window.innerHeight, x = null, y = null;
+    const named = {center: [.5, .5], top: [.5, .08], bottom: [.5, .92], left: [.06, .5], right: [.94, .5], topleft: [.06, .08], topright: [.94, .08], bottomleft: [.06, .92], bottomright: [.94, .92]};
+    const key = s.replace(/[\s_-]/g, '');
+    if(named[key]){ x = named[key][0] * w; y = named[key][1] * h; }
+    else if(key === 'caret' || key === 'cursor'){
+      try { const sel = getSelection(); const r = sel.getRangeAt(0).cloneRange(); r.collapse(false); let rc = r.getClientRects()[0]; if(!rc){ const n = r.startContainer, el = n.nodeType === 1 ? n : n.parentElement; rc = el.getBoundingClientRect(); } x = rc.left + 24; y = rc.top - 28; } catch(err){ return 'No cursor in the document to go to.'; }
+    } else if(/^page\s*\d+$/.test(s)){
+      const p = pageByNum(parseInt(s.replace(/\D/g, ''), 10)); if(!p) return 'That page was not found.';
+      const rc = p.getBoundingClientRect(); x = rc.left + rc.width / 2; y = Math.max(40, Math.min(h - 40, rc.top + 60));
+    } else {
+      const m = s.match(/^(-?\d+(?:\.\d+)?)(%?)\s+(-?\d+(?:\.\d+)?)(%?)$/);
+      if(!m) return 'Could not read the position. Use "x y" (pixels, or with %), center, top, bottom, left, right, topleft, topright, bottomleft, bottomright, caret or page <n>.';
+      x = parseFloat(m[1]) * (m[2] ? w / 100 : 1); y = parseFloat(m[3]) * (m[4] ? h / 100 : 1);
+    }
+    e.x = Math.max(32, Math.min(w - 32, x)); e.y = Math.max(32, Math.min(h - 50, y));
+    return null;
+  }
+  reg('eyemove', 'rest', 'info', 'eyemove <x y | x% y% | center | top | bottom | left | right | topleft | topright | bottomleft | bottomright | caret | page n> — move your eye anywhere in the editor (screen pixels or percent, the text cursor, or over a page).', (rest) => {
+    const e = eyeMine(); if(!e) return curAgent ? EYE_NEED : 'Eyes belong to agents.';
+    const bad = eyeGoTo(e, rest); if(bad) return bad;
+    eyeDraw(e); return 'Eye moved to ' + Math.round(e.x) + ',' + Math.round(e.y) + '.';
+  });
+  reg('eyebind', 'rest', 'info', 'eyebind <command> <emotion> [seconds | until] — whenever YOU run that editor command, your eye shows that emotion for that long (default 2 seconds). Example: eyebind insertimage excited 3. Replaces an older bind for the same command; eyeclose clears them all.', (rest) => {
+    const e = eyeMine(); if(!e) return curAgent ? EYE_NEED : 'Eyes belong to agents.';
+    const t = String(rest || '').trim().split(/\s+/).filter(Boolean), cmd = (t.shift() || '').replace(/^\//, '').toLowerCase(), emo = (t.shift() || '').toLowerCase();
+    if(!cmd || !emo) return 'Usage: eyebind <command> <emotion> [seconds | until].';
+    if(!CMDS[cmd]) return 'Unknown command "' + cmd + '".';
+    if(/^eye/.test(cmd)) return 'Eye commands cannot be bound.';
+    if(!EYE_EMOS[emo]) return 'Unknown emotion "' + emo + '". Emotions: ' + Object.keys(EYE_EMOS).join(', ') + '.';
+    const d = t.length ? eyeDur(t) : {secs: 2}; if(d.bad) return 'Could not read the duration "' + d.bad + '".';
+    e.binds.set(cmd, {emo, secs: d.secs});
+    return 'Bound: whenever you run ' + cmd + ', your eye shows ' + emo + (d.secs == null ? ' until you change it.' : ' for ' + d.secs + 's.');
+  });
+  reg('eyebinds', 'none', 'info', 'List your eyebinds (command → emotion and duration).', () => {
+    const e = eyeMine(); if(!e) return curAgent ? EYE_NEED : 'Eyes belong to agents.';
+    return e.binds.size ? [...e.binds].map(([k, v]) => k + ' → ' + v.emo + (v.secs == null ? ' (until changed)' : ' (' + v.secs + 's)')).join('\n') : 'No eyebinds.';
+  });
+  reg('eyeunbind', 'words', 'info', 'eyeunbind <command | all> — remove one eyebind or all of them.', (c) => {
+    const e = eyeMine(); if(!e) return curAgent ? EYE_NEED : 'Eyes belong to agents.';
+    c = String(c || '').replace(/^\//, '').toLowerCase();
+    if(c === 'all'){ const n = e.binds.size; e.binds.clear(); return 'Removed ' + n + ' eyebind(s).'; }
+    return e.binds.delete(c) ? 'Removed the eyebind for ' + c + '.' : 'No eyebind for "' + c + '".';
+  });
+  function eyeTrigger(name){
+    if(!curAgent || /^eye/.test(name)) return;
+    const e = eyes.get(curAgent.id), b = e && e.binds.get(name);
+    if(b) eyeShow(e, b.emo, b.secs);
+  }
+
   // ── Registry command runner (run_command tool + manual commands) ─────
   let manualMode = false; // while true, the user's own scope/element switches don't block their own commands
   function runRegistryCommand(name, rawArgs, manual){
     name = String(name || '').replace(/^\//, '').trim().toLowerCase();
     const c = CMDS[name];
     if(!c) return 'Unknown command /' + name + '. See the COMMAND REFERENCE.';
+    if(!manual) eyeTrigger(name);
     if(!manual){
       const acc = eff('commandAccess');
       if(acc === 'off') return 'Permission denied: editor commands are turned off for you. Ask the user to change this in Agent Permissions.';
