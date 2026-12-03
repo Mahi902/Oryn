@@ -6324,63 +6324,245 @@
     }
   });
 
-  // ── v2.0.53: Agent Eye — every agent can open its own eye, show emotions, move it, and bind emotions to commands ──
-  // The pupil takes the agent's own colour (the same colour as its cursor and tag), so each eye is told apart by pupil colour
-  // plus a small name tag under it. Nothing ever triggers an emotion by itself: every emotion (anger included) is chosen by the agent.
-  const EYE_EMOS = {
-    neutral:   {tl:0, tr:0, b:0, by:10, tilt:0, sc:1, px:0, py:0, x:''},
-    happy:     {tl:0, tr:0, b:14, by:7, tilt:-4, sc:1.1, px:0, py:0, x:'sparkle'},
-    sad:       {tl:12, tr:0, b:0, by:12, tilt:-10, sc:.9, px:0, py:5, x:'tear'},
-    angry:     {tl:0, tr:14, b:4, by:14, tilt:14, sc:.9, px:0, py:1, x:''},
-    surprised: {tl:0, tr:0, b:0, by:2, tilt:0, sc:.6, px:0, py:0, x:''},
-    thinking:  {tl:6, tr:6, b:0, by:9, tilt:-6, sc:1, px:8, py:-8, x:'dots'},
-    sleepy:    {tl:28, tr:28, b:6, by:14, tilt:0, sc:1, px:0, py:4, x:'zzz'},
-    wink:      {tl:44, tr:44, b:0, by:9, tilt:-4, sc:1, px:0, py:0, x:'closed'},
-    closed:    {tl:44, tr:44, b:0, by:12, tilt:0, sc:1, px:0, py:0, x:'closed'},
-    love:      {tl:0, tr:0, b:4, by:7, tilt:-3, sc:0, px:0, py:0, x:'heart'},
-    confused:  {tl:6, tr:0, b:0, by:8, tilt:8, sc:1, px:-5, py:-3, x:'question'},
-    excited:   {tl:0, tr:0, b:6, by:3, tilt:-3, sc:1.25, px:0, py:0, x:'sparkle'},
-    focused:   {tl:10, tr:10, b:8, by:12, tilt:0, sc:.9, px:0, py:0, x:''},
-    worried:   {tl:0, tr:8, b:0, by:8, tilt:8, sc:.95, px:-3, py:2, x:'sweat'},
-    smug:      {tl:14, tr:14, b:4, by:11, tilt:-4, sc:1, px:6, py:0, x:''},
-    dizzy:     {tl:0, tr:0, b:0, by:8, tilt:0, sc:0, px:0, py:0, x:'spiral'}
-  };
-  const eyes = new Map(); // agent id -> {a, el, base, shown, until, timer, x, y, binds}
-  let eyeSeq = 0;
-  function eyeSvg(e, emo){
-    const d = EYE_EMOS[emo] || EYE_EMOS.neutral, col = e.a.color, id = 'aamEyeClip' + e.n;
-    const py = 42 + d.py, px = 40 + d.px, r = 9 * d.sc;
-    let s = '<svg viewBox="0 0 80 80" width="64" height="64"><defs><clipPath id="' + id + '"><ellipse cx="40" cy="42" rx="26" ry="22"/></clipPath></defs>';
-    s += '<ellipse cx="40" cy="42" rx="26" ry="22" fill="#fff"/><g clip-path="url(#' + id + ')">';
-    if(r > 0.1) s += '<circle class="aam-eye-pupil" cx="' + px + '" cy="' + py + '" r="' + r + '" fill="' + col + '"/><circle cx="' + (px - 3 * d.sc) + '" cy="' + (py - 3 * d.sc) + '" r="' + (2.6 * d.sc) + '" fill="#fff" opacity=".9"/>';
-    if(d.x === 'heart') s += '<text x="40" y="52" text-anchor="middle" font-size="26" fill="#ff4d6d">♥</text>';
-    if(d.x === 'spiral') s += '<path class="aam-eye-spin" d="M40 42 m0 0 a2 2 0 0 1 4 0 a4 4 0 0 1 -8 0 a6 6 0 0 1 12 0 a8 8 0 0 1 -16 0 a10 10 0 0 1 20 0" fill="none" stroke="' + col + '" stroke-width="2.4"/>';
-    s += '<polygon points="8,8 72,8 72,' + (20 + d.tr) + ' 8,' + (20 + d.tl) + '" fill="#2b2b36"/>';
-    if(d.b > 0) s += '<rect x="8" y="' + (64 - d.b) + '" width="64" height="30" fill="#2b2b36"/>';
-    s += '</g><ellipse cx="40" cy="42" rx="26" ry="22" fill="none" stroke="#2b2b36" stroke-width="3"/>';
-    if(d.x === 'closed') s += '<path d="M14 42 Q40 54 66 42" fill="none" stroke="#2b2b36" stroke-width="4" stroke-linecap="round"/>';
-    s += '<line x1="16" y1="' + d.by + '" x2="64" y2="' + d.by + '" stroke="#2b2b36" stroke-width="4" stroke-linecap="round" transform="rotate(' + d.tilt + ' 40 ' + d.by + ')"/>';
-    if(d.x === 'sparkle') s += '<text x="64" y="16" font-size="14" fill="#ffc933">✦</text><text x="6" y="22" font-size="9" fill="#ffc933">✦</text>';
-    if(d.x === 'tear') s += '<path d="M22 58 q-5 8 0 11 q5 -3 0 -11z" fill="#6cb6ff"/>';
-    if(d.x === 'sweat') s += '<path d="M66 14 q-5 8 0 11 q5 -3 0 -11z" fill="#6cb6ff"/>';
-    if(d.x === 'zzz') s += '<text x="56" y="14" font-size="14" font-weight="700" fill="#8a8aa0">z</text><text x="66" y="8" font-size="10" font-weight="700" fill="#8a8aa0">z</text>';
-    if(d.x === 'dots') s += '<text x="52" y="12" font-size="16" font-weight="700" fill="#8a8aa0">…</text>';
-    if(d.x === 'question') s += '<text x="60" y="14" font-size="18" font-weight="700" fill="#8a8aa0">?</text>';
-    return s + '</svg>';
+  // ── v2.0.54: Agent Eye — the same dot-built eye as the Mahi portfolio, one per agent ──
+  // The iris/pupil is tinted with the agent's own colour, so every eye is told apart by pupil colour (plus a name tag).
+  // Nothing ever triggers an emotion by itself: every emotion (anger included) is chosen by the agent.
+  const EYE_D = {cut:0,tilt:0,hap:0,pup:.42,iris:1,open:1,brow:0,bt:0,red:0,low:1,ti:0,tr:255,tg:255,tb:255,gw:0,gx:0,gy:0,dr:0,shk:0};
+  const EYE_EMOS = {};
+  const EYE_MO = [];
+  function emo(n, c, o){ const m = /^#(..)(..)(..)$/.exec(c || ''); EYE_EMOS[n] = Object.assign({}, EYE_D, m ? {ti:.8, tr:parseInt(m[1],16), tg:parseInt(m[2],16), tb:parseInt(m[3],16)} : {}, o); }
+  [['neutral',{}],['happy',{hap:1,brow:.2,pup:.5}],['angry',{red:1,cut:.5,tilt:.5,pup:.26,brow:-.3,bt:.7}],['sad',{cut:.3,tilt:-.5,pup:.58,brow:.15,bt:-.7}],
+   ['surprised',{open:1.3,pup:.2,iris:.85,brow:.6}],['sleepy',{cut:.6,pup:.5,brow:-.1}],['glare',{cut:.5,tilt:.55,pup:.26,red:1,low:.62}]
+  ].forEach(([n, o]) => { EYE_EMOS[n] = Object.assign({}, EYE_D, o); });
+  // older names kept working
+  EYE_EMOS.thinking = Object.assign({}, EYE_D, {cut:.15,tilt:-.1,pup:.45,gw:1,gx:.5,gy:-.6,fx:'…',fn:3});
+  EYE_EMOS.wink = Object.assign({}, EYE_D, {open:0});
+  EYE_EMOS.closed = Object.assign({}, EYE_D, {open:0});
+  emo('flirty','#ff6fae',{cut:.3,hap:.45,pup:.52,low:.8,dr:.4,gw:1,gx:.6,gy:-.1,fx:'♥',fn:5});
+  emo('jealous','#6dff7a',{cut:.35,tilt:.25,pup:.22,low:.7,gw:1,gx:-.95,gy:.1});
+  emo('joyful','#ffe45a',{hap:1,open:1.1,pup:.55,low:.9,fx:'✦',fn:8});
+  emo('calm','#8fd0ff',{cut:.25,hap:.2,pup:.48,low:.9,ti:.5});
+  emo('curious','#7fffe0',{open:1.25,tilt:-.15,pup:.5,gw:1,gx:.45,gy:-.5,fx:'?',fn:3});
+  emo('smitten','#ff4f93',{hap:.7,pup:.6,iris:1.1,open:1.1,shp:1,fx:'♥',fn:9});
+  emo('smug','#ffb347',{cut:.45,hap:.25,pup:.4,low:.7,dr:.4,gw:1,gx:-.35,gy:.15});
+  emo('shy','#ffb0c8',{cut:.2,tilt:-.3,pup:.5,open:.9,gw:1,gx:.85,gy:.75,fx:'♥',fn:2});
+  emo('bored','#b8b8b8',{cut:.5,pup:.34,low:.8,dr:.15,gw:1,gx:.2,gy:-.8,ti:.25,fx:'…',fn:2});
+  emo('excited','#ff9a3c',{open:1.35,hap:.8,pup:.6,iris:1.05,shk:.6,fx:'!',fn:5});
+  emo('scared','#b9a6ff',{open:1.4,tilt:-.4,pup:.16,iris:.85,shk:1.2,fx:'●',fd:1,fn:3});
+  emo('confused','#ffd36e',{cut:.2,tilt:.2,dr:-.25,pup:.4,gw:1,gx:.5,gy:-.3,fx:'?',fn:4});
+  emo('proud','#ffd54a',{cut:.3,hap:.5,pup:.5,low:.9,gw:1,gx:0,gy:-.4,fx:'✦',fn:4});
+  emo('embarrassed','#ff7f7f',{cut:.3,tilt:-.25,pup:.38,gw:1,gx:-.7,gy:.8,shk:.3,fx:'~',fn:3});
+  emo('hopeful','#c6ecff',{open:1.2,tilt:-.25,pup:.62,iris:1.08,gw:1,gx:.2,gy:-.7,fx:'✦',fn:4});
+  emo('anxious','#a7e3b8',{open:1.15,tilt:-.3,pup:.28,shk:.8,gw:1,gx:-.5,gy:.2});
+  emo('mischievous','#b86bff',{cut:.35,tilt:.2,hap:.5,pup:.35,low:.8,dr:.3,gw:1,gx:.5,gy:.1,fx:'✦',fn:3});
+  emo('content','#ffcf9e',{cut:.3,hap:.9,pup:.5,low:.9,ti:.55});
+  emo('determined','#ff6a3d',{cut:.4,tilt:.35,pup:.3,low:.6,ti:.7});
+  emo('lonely','#6f8bd6',{cut:.3,tilt:-.45,pup:.5,low:.9,gw:1,gx:-.4,gy:.8,fx:'●',fd:1,fn:2});
+  emo('grateful','#ffb86b',{hap:.8,tilt:-.25,pup:.62,open:1.05,fx:'♥',fn:3});
+  emo('suspicious','#9bd44a',{cut:.5,tilt:.3,pup:.24,low:.55,gw:1,gx:.9,gy:0});
+  emo('amused','#ffe27a',{cut:.15,hap:.8,pup:.46,dr:.2,low:.9,fx:'♪',fn:4});
+  emo('disgusted','#a8c63a',{cut:.4,tilt:.3,pup:.3,low:1.1,dr:.3,gw:1,gx:-.7,gy:.2,fx:'~',fn:3});
+  emo('nostalgic','#e0b98a',{cut:.25,hap:.35,tilt:-.15,pup:.55,gw:1,gx:.4,gy:-.6,ti:.6,fx:'✿',fn:4});
+  emo('playful','#5fe3ff',{open:1.2,hap:.7,pup:.58,dr:.6,gw:1,gx:.6,gy:-.2,fx:'✦',fn:6});
+  emo('tired','#9aa3b5',{cut:.55,tilt:-.1,pup:.4,low:.75,ti:.4,fx:'z',fn:3});
+  emo('heartbroken','#c2406a',{cut:.25,tilt:-.55,pup:.3,low:.8,shk:.3,fx:'♥',fd:1,fn:3});
+  emo('relieved','#9fe8b7',{cut:.3,hap:.6,pup:.5,open:.95});
+  emo('hungry','#ffa24d',{open:1.2,pup:.55,iris:1.05,hap:.1,gw:1,gx:0,gy:.7,fx:'○',fd:1,fn:3});
+  emo('dizzy','#d68cff',{open:1.1,shp:5,pup:.6,iris:1.1,shk:.7,fx:'★',fn:5});
+  emo('sneaky','#6c7bff',{cut:.5,tilt:.15,pup:.3,low:.6,shp:3,gw:1,gx:-.9,gy:0});
+  emo('sassy','#ff5ec4',{cut:.4,hap:.2,pup:.4,low:.7,dr:.5,gw:1,gx:.4,gy:-.5,fx:'✦',fn:3});
+  emo('worried','#ffd0a0',{open:1.15,tilt:-.4,pup:.3,shk:.4,gw:1,gx:.3,gy:.4});
+  emo('ecstatic','#ffee55',{open:1.4,hap:1,pup:.7,iris:1.1,shp:2,shk:.5,fx:'★',fn:10});
+  emo('serene','#9fe6ff',{cut:.35,hap:.45,pup:.5,low:.9,ti:.55,fx:'○',fn:3});
+  emo('pouty','#ff9ab0',{cut:.25,tilt:.15,pup:.5,low:.9,gw:1,gx:-.8,gy:.4});
+  emo('awestruck','#fff0a0',{open:1.45,pup:.7,iris:1.1,shp:7,gw:1,gx:0,gy:-.5,fx:'✦',fn:7});
+  emo('cold','#a6e3ff',{cut:.2,tilt:-.1,pup:.3,shk:1.3,ti:.7,fx:'❄',fd:1,fn:8});
+  emo('hot','#ff7a3a',{cut:.35,pup:.28,low:.8,shk:.2,red:.15,fx:'●',fd:1,fn:4});
+  emo('bashful','#ffa6c1',{cut:.15,tilt:-.25,hap:.5,pup:.5,gw:1,gx:.7,gy:.8,fx:'♥',fn:3});
+  emo('giddy','#ffb3f0',{open:1.3,hap:.9,pup:.62,shk:.8,fx:'♪',fn:6});
+  emo('grumpy','#c46a4a',{cut:.5,tilt:.4,pup:.3,low:.6,gw:1,gx:-.3,gy:.1,ti:.5});
+  emo('resigned','#8d9aa6',{cut:.45,tilt:-.2,pup:.38,low:.8,gw:1,gx:0,gy:.6,ti:.35});
+  emo('thrilled','#ff6b6b',{open:1.4,hap:.9,pup:.65,iris:1.05,shk:.9,fx:'!',fn:6});
+  emo('skeptical','#c0d86a',{cut:.4,tilt:.1,dr:-.3,pup:.34,low:.7,gw:1,gx:.6,gy:-.1});
+  emo('tender','#ffc2d6',{cut:.25,hap:.55,tilt:-.15,pup:.6,low:.9,fx:'♥',fn:3});
+  emo('rebellious','#ff3d7f',{cut:.4,tilt:.4,pup:.3,low:.7,red:.25,fx:'✕',fn:4});
+  emo('dreamy','#c9b3ff',{cut:.3,hap:.4,pup:.62,iris:1.05,gw:1,gx:.3,gy:-.7,fx:'✿',fn:6});
+  emo('sarcastic','#e0e060',{cut:.45,dr:.45,pup:.38,low:.7,gw:1,gx:0,gy:-.8});
+  emo('horrified','#c7ff9a',{open:1.5,pup:.12,iris:.8,tilt:-.2,shk:1.5,ti:.7});
+  emo('mournful','#7e8fb8',{cut:.35,tilt:-.5,pup:.45,low:.9,gw:1,gx:0,gy:.8,ti:.6,fx:'●',fd:1,fn:3});
+  emo('cheerful','#ffdb4d',{open:1.1,hap:.85,pup:.55,fx:'♪',fn:4});
+  emo('irritated','#ff8a4d',{cut:.4,tilt:.3,pup:.3,low:.7,shk:.3,red:.1,gw:1,gx:.6,gy:-.1});
+  emo('eager','#4dffb8',{open:1.3,tilt:-.1,pup:.58,hap:.3,gw:1,gx:.7,gy:0,shk:.3});
+  emo('apathetic','#8a8a8a',{cut:.5,pup:.4,low:.8,ti:.15});
+  emo('starstruck','#ffe96b',{open:1.45,hap:.4,shp:2,pup:.72,iris:1.1,fx:'★',fn:8});
+  emo('nervous','#b3e0a0',{open:1.2,pup:.26,shk:.9,gw:1,gx:-.6,gy:.3});
+  emo('cocky','#ff9d2e',{cut:.4,hap:.3,dr:.4,pup:.4,low:.75,gw:1,gx:-.2,gy:-.4,fx:'✦',fn:3});
+  emo('sympathetic','#a9d6ff',{cut:.2,tilt:-.4,hap:.1,pup:.58,low:.9});
+  emo('annoyed','#ff9966',{cut:.4,tilt:.2,pup:.32,low:.7,red:.1,gw:1,gx:-.5,gy:-.5});
+  emo('enraged','#ff2020',{cut:.55,tilt:.6,pup:.18,low:.55,red:1,shk:1.2,ti:0});
+  emo('vengeful','#a30000',{cut:.5,tilt:.5,pup:.2,low:.55,red:.8,ti:.6});
+  emo('stubborn','#b38b6d',{cut:.4,tilt:.25,pup:.32,low:.7,ti:.5});
+  emo('hysterical','#ff66cc',{open:1.5,hap:.6,pup:.5,shk:2,shp:5,fx:'!',fn:8});
+  emo('guilty','#7d86c4',{cut:.3,tilt:-.35,pup:.45,low:.85,gw:1,gx:-.5,gy:.9});
+  emo('ashamed','#9a6f8f',{cut:.35,tilt:-.4,pup:.4,gw:1,gx:.4,gy:.95,ti:.6});
+  emo('protective','#4aa3ff',{cut:.35,tilt:.2,pup:.35,low:.8,iris:1.05,ti:.6});
+  emo('devoted','#ff7ab0',{hap:.5,pup:.58,tilt:-.1,open:1.05,fx:'♥',fn:5});
+  emo('melancholy','#6c7a99',{cut:.35,tilt:-.3,pup:.5,low:.85,gw:1,gx:.5,gy:.7,ti:.5,fx:'●',fd:1,fn:2});
+  emo('euphoric','#fff27a',{open:1.35,hap:1,pup:.68,iris:1.1,shk:.4,fx:'✦',fn:9});
+  emo('gloomy','#5e6b8c',{cut:.4,tilt:-.4,pup:.42,low:.85,gw:1,gx:-.2,gy:.8,ti:.6});
+  emo('wistful','#d9c2a0',{cut:.25,hap:.25,tilt:-.25,pup:.56,gw:1,gx:.5,gy:-.6,ti:.55,fx:'✿',fn:3});
+  emo('defiant','#ff4d4d',{cut:.45,tilt:.45,pup:.28,low:.65,red:.35,ti:.65,gw:1,gx:0,gy:-.1});
+  emo('panicked','#d4ff9a',{open:1.55,tilt:-.3,pup:.1,iris:.8,shk:2,fx:'!',fn:6});
+  emo('startled','#ffe08a',{open:1.5,pup:.14,iris:.85,brow:.6,shk:.8,fx:'!',fn:3});
+  emo('pensive','#9db4d6',{cut:.3,tilt:-.1,pup:.45,low:.85,gw:1,gx:.6,gy:-.7,ti:.5});
+  emo('mellow','#c9e8b5',{cut:.3,hap:.35,pup:.5,low:.9,ti:.5});
+  emo('restless','#ffb06b',{open:1.15,pup:.4,shk:.9,gw:1,gx:.8,gy:.3});
+  emo('indifferent','#a0a0a0',{cut:.45,pup:.42,low:.8,gw:1,gx:.3,gy:.1,ti:.15});
+  emo('hurt','#d97a9c',{cut:.2,tilt:-.5,pup:.55,open:1.05,shk:.3,gw:1,gx:-.3,gy:.7,fx:'♥',fd:1,fn:2});
+  emo('overwhelmed','#b79cff',{open:1.35,tilt:-.35,pup:.3,shk:1.1,shp:3,gw:1,gx:-.4,gy:-.2});
+  emo('impatient','#ffa35c',{cut:.35,tilt:.2,pup:.34,low:.75,shk:.5,gw:1,gx:.9,gy:-.1,fx:'…',fn:3});
+  emo('triumphant','#ffd23f',{open:1.15,hap:.9,pup:.5,low:.9,gw:1,gx:0,gy:-.6,fx:'★',fn:8});
+  emo('humble','#e8d3b0',{cut:.25,tilt:-.2,hap:.35,pup:.5,gw:1,gx:.2,gy:.8,ti:.5});
+  emo('wary','#b5d65c',{cut:.45,tilt:.2,pup:.26,low:.65,gw:1,gx:-.8,gy:.1,shk:.2});
+  emo('remorseful','#8a7fc0',{cut:.3,tilt:-.45,pup:.48,low:.85,gw:1,gx:.3,gy:.9,ti:.6,fx:'●',fd:1,fn:2});
+  emo('delighted','#ffe55c',{open:1.2,hap:.95,pup:.6,iris:1.05,fx:'✦',fn:6});
+  emo('frustrated','#ff7a52',{cut:.45,tilt:.35,pup:.28,low:.65,shk:.6,red:.3,fx:'~',fn:3});
+  emo('yearning','#ff8fb8',{open:1.15,tilt:-.35,pup:.64,iris:1.08,gw:1,gx:.7,gy:-.4,fx:'♥',fn:3});
+  emo('bewildered','#ffd98a',{open:1.3,tilt:.15,dr:-.3,pup:.4,gw:1,gx:-.5,gy:-.4,fx:'?',fn:5});
+  emo('spooked','#c0a8ff',{open:1.45,tilt:-.3,pup:.14,iris:.85,shk:1.4,gw:1,gx:-.8,gy:.2,fx:'●',fd:1,fn:3});
+  emo('loving','#ff6f9c',{hap:.7,pup:.62,tilt:-.1,open:1.05,low:.9,fx:'♥',fn:7});
+  emo('insecure','#98a8d8',{cut:.25,tilt:-.35,pup:.4,shk:.4,gw:1,gx:-.6,gy:.7});
+  emo('focused','#4de3ff',{cut:.3,pup:.32,low:.6,iris:1.05,ti:.75,gw:1,gx:0,gy:0});
+  emo('daring','#ff5c3a',{cut:.3,tilt:.3,hap:.4,pup:.34,low:.7,dr:.4,gw:1,gx:.4,gy:-.3,fx:'✦',fn:4});
+  emo('woozy','#c4e07a',{cut:.35,shp:4,pup:.5,shk:.6,dr:.3,gw:1,gx:.3,gy:.4,fx:'~',fn:4});
+  emo('glum','#7a8aa8',{cut:.4,tilt:-.3,pup:.42,low:.8,gw:1,gx:.1,gy:.7,ti:.3});
+  emo('radiant','#fff0a8',{open:1.2,hap:.9,pup:.64,iris:1.1,low:1,fx:'✦',fn:10});
+  emo('ominous','#7a0f2e',{cut:.5,tilt:.45,pup:.14,low:.5,red:.5,ti:.8,shk:.3});
+  
+  EYE_EMOS.love = EYE_EMOS.smitten;
+  const eyes = new Map(); // agent id -> {a, el, cv, base, shown, until, timer, x, y, binds}
+  const eyeAnim = new Set(); // every eye being drawn (open ones and ones still closing)
+  let eyeSeq = 0, eyeRaf = 0, eyeMx = innerWidth / 2, eyeMy = innerHeight / 2, eyeLastMove = 0, eyeTracking = false;
+  const EYE_W = 96, EYE_H = 40, EYE_CW = 270, EYE_CH = 150;
+  const eyeCl = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, eyeSm = x => { x = eyeCl(x); return x * x * (3 - 2 * x); }, eyeLerp = (a, b, t) => a + (b - a) * t;
+  const eyeHs = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
+  let eyeColCv = null;
+  function eyeRgb(c){ // any CSS colour -> [r,g,b]
+    try { eyeColCv = eyeColCv || document.createElement('canvas').getContext('2d', {willReadFrequently: true}); eyeColCv.canvas.width = eyeColCv.canvas.height = 1; eyeColCv.clearRect(0, 0, 1, 1); eyeColCv.fillStyle = '#888'; eyeColCv.fillStyle = c; eyeColCv.fillRect(0, 0, 1, 1); const d = eyeColCv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2]]; } catch(err){ return [200, 60, 60]; }
+  }
+  function eyeTrack(){
+    if(eyeTracking) return; eyeTracking = true;
+    addEventListener('pointermove', ev => { eyeMx = ev.clientX; eyeMy = ev.clientY; eyeLastMove = performance.now(); }, {passive: true});
+  }
+  function eyeFrame(t){
+    eyeRaf = 0;
+    for(const e of [...eyeAnim]){
+      const ctx = e.ctx, cur = e.cur, T = EYE_EMOS[e.shown] || EYE_EMOS.neutral;
+      if(e.dying){ cur.open = eyeLerp(cur.open, 0, .3); if(cur.open < .03){ eyeAnim.delete(e); if(e.el) e.el.remove(); continue; } }
+      else { for(const p in EYE_D) cur[p] = eyeLerp(cur[p], T[p], .09); }
+      let bl = 1;
+      if(!e.dying){
+        if(t > e.blinkAt && e.blinkT < 0 && e.shown !== 'glare') e.blinkT = t;
+        if(e.blinkT >= 0){ const p = (t - e.blinkT) / 230; if(p >= 1){ e.blinkT = -1; e.blinkAt = t + 1800 + Math.random() * 4200; if(Math.random() < .2) e.blinkAt = t + 300; } else bl = Math.abs(1 - 2 * p); }
+      }
+      const W = EYE_W, H = EYE_H, S = Math.max(3, W / 32), half = S / 2, op = cur.open * bl, red = cur.red, cx = EYE_CW / 2, cy = EYE_CH / 2 + 2;
+      const sh = (e.shown === 'angry' ? (Math.random() - .5) * 1.4 : e.shown === 'glare' ? (Math.random() - .5) * 1 : 0) + (Math.random() - .5) * cur.shk * 2;
+      const idle = t - eyeLastMove > 1500, gl = e.shown === 'glare';
+      if(idle && t > e.wanderAt){ e.wx = Math.random() * 2 - 1; e.wy = (Math.random() * 2 - 1) * .8; e.wanderAt = t + 600 + Math.random() * 1800; }
+      const tx = gl ? 0 : idle ? e.wx * W * .42 : eyeCl((eyeMx - e.x) / (innerWidth * .3), -1, 1) * W * .4 + Math.sin(t * .0013) * 1.2;
+      const ty = gl ? 0 : idle ? e.wy * H * .4 : eyeCl((eyeMy - e.y) / (innerHeight * .3), -1, 1) * H * .4 + Math.sin(t * .0031) * .8;
+      const gw = cur.gw, sp = gl ? .35 : .17;
+      e.ix = eyeLerp(e.ix, eyeLerp(tx, cur.gx * W * .42, gw), sp); e.iy = eyeLerp(e.iy, eyeLerp(ty, cur.gy * H * .4, gw), sp);
+      const IR = H * .8 * cur.iris, PR = IR * cur.pup * (1 + .05 * Math.sin(t * .004)), icx = e.ix, icy = e.iy - H * .06;
+      const cutL = -H * (1 - cur.cut);
+      const lidT = u => { if(Math.abs(u) >= 1) return 0; const s = Math.pow(1 - u * u, .8) * (1 - .12 * u); return Math.max(-H * s * op, cutL + cur.tilt * H * u + cur.dr * H * eyeSm(u)); };
+      const lidB = u => { if(Math.abs(u) >= 1) return 0; const s = Math.pow(1 - u * u, 1.1), b = H * .62 * s * op * cur.low, hb = -H * .1 + H * 1.05 * u * u; return eyeLerp(b, Math.min(b, hb), cur.hap); };
+      const ac = e.rgb;
+      const dot = (x, y, lum, c, k) => {
+        const r = half * 1.04 * Math.sqrt(lum); if(r < .45) return;
+        let R, G, B;
+        if(k){ const hl = eyeSm((lum - .72) / .28), f = .35 + .65 * eyeCl(lum * 1.35); R = eyeLerp(ac[0] * f, 255, hl); G = eyeLerp(ac[1] * f, 255, hl); B = eyeLerp(ac[2] * f, 255, hl); }
+        else { const g = Math.round(255 - 215 * eyeCl(c)), m = cur.ti * .45; R = eyeLerp(255, cur.tr, m); G = eyeLerp(g, cur.tg, m); B = eyeLerp(g, cur.tb, m); }
+        ctx.fillStyle = 'rgb(' + (R | 0) + ',' + (G | 0) + ',' + (B | 0) + ')'; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.3); ctx.fill();
+      };
+      const SP = T.shp | 0, FAR = PR * 3, pdist = (px, py) => {
+        if(!SP) return Math.hypot(px, py);
+        const a = px / PR, b = py / PR, r = Math.hypot(a, b), an = Math.atan2(b, a);
+        if(SP === 1){ const hx = a / 1.15, hy = -(b + .15) / 1.15; return Math.pow(hx * hx + hy * hy - 1, 3) - hx * hx * hy * hy * hy < 0 ? 0 : FAR; }
+        if(SP === 2) return r < .42 + .62 * Math.pow(Math.abs(Math.cos((an + 1.5708) * 2.5)), 3) ? 0 : FAR;
+        if(SP === 3) return a * a / .16 + b * b / 1.96 < 1 ? 0 : FAR;
+        if(SP === 4) return a * a / 2.25 + b * b / .16 < 1 ? 0 : FAR;
+        if(SP === 5){ if(r > 1.3) return FAR; const v = ((r * 2.2 - an / 6.2832 - t * .0015) % 1 + 1) % 1; return v < .45 ? 0 : FAR; }
+        if(SP === 6) return Math.abs(Math.abs(a) - Math.abs(b)) < .3 && r < 1.35 ? 0 : FAR;
+        if(SP === 7) return Math.sqrt(Math.abs(a)) + Math.sqrt(Math.abs(b)) < 1.3 ? 0 : FAR;
+        return r;
+      };
+      ctx.setTransform(e.dpr, 0, 0, e.dpr, 0, 0); ctx.clearRect(0, 0, EYE_CW, EYE_CH);
+      const ox = cx + sh, oy = cy + sh * .5, rh = S * .866; let row = 0;
+      for(let Y = oy - EYE_CH / 2; Y < oy + EYE_CH / 2; Y += rh, row++){
+        const dy = Y - oy;
+        for(let X = ox - EYE_CW / 2 + (row & 1) * half; X < ox + EYE_CW / 2; X += S){
+          const dx = X - ox, u = dx / W, t0 = lidT(u), b0 = lidB(u);
+          let lum = 0, c = 0, ii = 0;
+          const inside = Math.abs(u) < 1 && dy > t0 && dy < b0;
+          if(inside){
+            const et = dy - t0, eb = b0 - dy;
+            lum = .92 * (1 - .5 * Math.pow(Math.abs(u), 2.2));
+            lum *= .45 + .55 * eyeSm(et / (H * .5)); lum *= .7 + .3 * eyeSm(eb / (H * .3)); lum *= 1 - .55 * eyeSm((-u - .72) / .28);
+            c = red * .2;
+            if(Math.abs(u) > .3 && Math.abs(Math.sin(dx * .05 + Math.sin(dy * .09 + dx * .02) * 3)) < .06){ lum *= 1 - .35 * red; c = red; }
+            const id = Math.hypot(dx - icx, dy - icy);
+            if(id < IR){
+              const a = Math.atan2(dy - icy, dx - icx), rr = id / IR, f = .5 + .5 * Math.sin(a * 46 + Math.sin(a * 5) * 2.5) * Math.sin(a * 13 + rr * 6);
+              let l = .2 + .38 * f + .4 * Math.exp(-Math.pow((rr - cur.pup * 1.5) / .12, 2));
+              l *= 1 - .85 * eyeSm((rr - .78) / .22);
+              l = eyeLerp(.02, l, eyeSm((pdist(dx - icx, dy - icy) - PR) / (S * 1.2)));
+              l *= .5 + .5 * eyeSm(et / (H * .6));
+              lum = l; c = red * .85; ii = 1;
+            }
+            const d1 = Math.hypot(dx - (icx - IR * .38), dy - (icy - IR * .42)), d2 = Math.hypot(dx - (icx + IR * .32), dy - (icy + IR * .42));
+            if(id < IR * 1.05){ lum = eyeLerp(lum, 1, 1 - eyeSm(d1 / (IR * .2))); lum = Math.max(lum, .5 * (1 - eyeSm(d2 / (IR * .1)))); }
+            if(et < S * .9) lum *= .25;
+          } else {
+            const fade = 1 - eyeSm(Math.hypot(dx / (W * 1.4), (dy + H * .5) / (H * 3.1)));
+            const n = .7 + .3 * eyeHs(Math.floor(X / S), Math.floor(Y / S));
+            const ds = t0 - dy, db = dy - b0;
+            if(ds > 0){ lum = .2 * n; if(ds > H * .42 && ds < H * .54) lum *= .2; else if(ds <= H * .42) lum *= 1.2; }
+            else lum = .17 * n * (db > H * .4 && db < H * .5 ? .3 : 1);
+            lum *= fade; c = red * .3;
+          }
+          if(lum > .02) dot(X, Y, lum, c, ii);
+        }
+      }
+      if(red > .02){ const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, W * 1.4); g.addColorStop(0, 'rgba(255,20,20,' + (.1 * red) + ')'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, EYE_CW, EYE_CH); }
+      if(cur.ti > .02){ const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, W * 1.4); g.addColorStop(0, 'rgba(' + (cur.tr | 0) + ',' + (cur.tg | 0) + ',' + (cur.tb | 0) + ',' + (.13 * cur.ti) + ')'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, EYE_CW, EYE_CH); }
+      if(T.fx && !e.dying){
+        const gs = Array.from(T.fx), dir = T.fd || -1, n = T.fn || 6;
+        ctx.save(); ctx.font = Math.max(12, W / 8) + 'px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgb(' + (cur.tr | 0) + ',' + (cur.tg | 0) + ',' + (cur.tb | 0) + ')';
+        for(let i = 0; i < n; i++){ const u = (t * .00022 * (.6 + eyeHs(i, 12)) + eyeHs(i, 13)) % 1, x = cx + (eyeHs(i, 11) - .5) * W * 1.7 + Math.sin(u * 9 + i) * 6, y = cy + (dir < 0 ? H * 1.2 - u * H * 2.6 : -H * 1.3 + u * H * 2.8); ctx.globalAlpha = Math.sin(u * 3.1416) * .85; ctx.fillText(gs[i % gs.length], x, y); }
+        ctx.restore();
+      }
+    }
+    if(eyeAnim.size) eyeRaf = requestAnimationFrame(eyeFrame);
   }
   function eyeEl(e){
     if(e.el && e.el.isConnected) return e.el;
     const el = document.createElement('div'); el.className = 'aam-eye';
-    el.innerHTML = '<div class="aam-eye-body"></div><div class="aam-eye-tag"></div>';
-    document.body.appendChild(el); e.el = el; return el;
+    const cv = document.createElement('canvas'); cv.className = 'aam-eye-cv';
+    const d = Math.min(devicePixelRatio || 1, 2); cv.width = EYE_CW * d; cv.height = EYE_CH * d; cv.style.width = EYE_CW + 'px'; cv.style.height = EYE_CH + 'px';
+    const tg = document.createElement('div'); tg.className = 'aam-eye-tag';
+    el.appendChild(cv); el.appendChild(tg); document.body.appendChild(el);
+    e.el = el; e.cv = cv; e.ctx = cv.getContext('2d'); e.dpr = d; return el;
   }
   function eyeDraw(e){
-    const el = eyeEl(e), emo = e.shown;
+    const el = eyeEl(e);
     el.style.setProperty('--ag', e.a.color);
-    el.querySelector('.aam-eye-body').innerHTML = eyeSvg(e, emo);
-    el.querySelector('.aam-eye-tag').textContent = e.a.name + ' · ' + emo;
-    el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
-    el.style.transform = 'translate(' + Math.round(e.x - 32) + 'px,' + Math.round(e.y - 32) + 'px)';
+    e.rgb = eyeRgb(e.a.color);
+    el.querySelector('.aam-eye-tag').textContent = e.a.name + ' · ' + e.shown;
+    el.style.transform = 'translate(' + Math.round(e.x - EYE_CW / 2) + 'px,' + Math.round(e.y - EYE_CH / 2) + 'px)';
+    if(!e.cur){ e.cur = Object.assign({}, EYE_EMOS.neutral, {open: 0}); e.ix = 0; e.iy = 0; e.blinkAt = performance.now() + 2500; e.blinkT = -1; e.wx = 0; e.wy = 0; e.wanderAt = 0; }
+    eyeTrack(); eyeAnim.add(e);
+    if(!eyeRaf) eyeRaf = requestAnimationFrame(eyeFrame);
   }
   function eyeShow(e, emo, secs){ // secs null = until changed
     clearTimeout(e.timer); e.timer = null; e.until = null;
@@ -6393,7 +6575,7 @@
   }
   function eyeDrop(id){
     const e = eyes.get(id); if(!e) return;
-    clearTimeout(e.timer); if(e.el) e.el.remove(); eyes.delete(id);
+    clearTimeout(e.timer); e.dying = true; eyes.delete(id); if(!e.cur || !e.ctx){ if(e.el) e.el.remove(); eyeAnim.delete(e); } else if(!eyeRaf) eyeRaf = requestAnimationFrame(eyeFrame);
   }
   function eyeDur(tokens){ // -> {secs|null, bad}
     const t = tokens.filter(x => x && x.toLowerCase() !== 'for').join(' ').trim().toLowerCase();
@@ -6414,7 +6596,7 @@
   reg('eyeopen', 'rest', 'info', 'eyeopen [x y] — open YOUR OWN eye in the editor (each agent has one). Its pupil uses your agent colour and a name tag sits under it, so everyone can tell whose eye it is. Optional x y = starting position in screen pixels or percent. You must open the eye before you can use the other eye commands.', (rest) => {
     if(!curAgent) return 'Eyes belong to agents. This command is for agents.';
     let e = eyes.get(curAgent.id);
-    if(!e){ e = {a: curAgent, n: ++eyeSeq, base: 'neutral', shown: 'neutral', until: null, timer: null, x: window.innerWidth - 110, y: 150, binds: new Map()}; eyes.set(curAgent.id, e); }
+    if(!e){ e = {a: curAgent, n: ++eyeSeq, base: 'neutral', shown: 'neutral', until: null, timer: null, x: window.innerWidth - 150, y: 130, binds: new Map()}; eyes.set(curAgent.id, e); }
     else e.a = curAgent;
     const p = String(rest || '').trim(), bad = p ? eyeGoTo(e, p) : null;
     eyeDraw(e);
@@ -6453,7 +6635,7 @@
       if(!m) return 'Could not read the position. Use "x y" (pixels, or with %), center, top, bottom, left, right, topleft, topright, bottomleft, bottomright, caret or page <n>.';
       x = parseFloat(m[1]) * (m[2] ? w / 100 : 1); y = parseFloat(m[3]) * (m[4] ? h / 100 : 1);
     }
-    e.x = Math.max(32, Math.min(w - 32, x)); e.y = Math.max(32, Math.min(h - 50, y));
+    e.x = Math.max(60, Math.min(w - 60, x)); e.y = Math.max(50, Math.min(h - 70, y));
     return null;
   }
   reg('eyemove', 'rest', 'info', 'eyemove <x y | x% y% | center | top | bottom | left | right | topleft | topright | bottomleft | bottomright | caret | page n> — move your eye anywhere in the editor (screen pixels or percent, the text cursor, or over a page).', (rest) => {
