@@ -6443,7 +6443,7 @@
   const eyes = new Map(); // agent id -> {a, el, cv, base, shown, until, timer, x, y, binds}
   const eyeAnim = new Set(); // every eye being drawn (open ones and ones still closing)
   let eyeSeq = 0, eyeRaf = 0, eyeMx = innerWidth / 2, eyeMy = innerHeight / 2, eyeLastMove = 0, eyeTracking = false;
-  const EYE_W = 96, EYE_H = 40, EYE_CW = 270, EYE_CH = 150;
+  const EYE_W = 50, EYE_H = 21, EYE_CW = 150, EYE_CH = 84;
   const eyeCl = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, eyeSm = x => { x = eyeCl(x); return x * x * (3 - 2 * x); }, eyeLerp = (a, b, t) => a + (b - a) * t;
   const eyeHs = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
   let eyeColCv = null;
@@ -6465,7 +6465,7 @@
         if(t > e.blinkAt && e.blinkT < 0 && e.shown !== 'glare') e.blinkT = t;
         if(e.blinkT >= 0){ const p = (t - e.blinkT) / 230; if(p >= 1){ e.blinkT = -1; e.blinkAt = t + 1800 + Math.random() * 4200; if(Math.random() < .2) e.blinkAt = t + 300; } else bl = Math.abs(1 - 2 * p); }
       }
-      const W = EYE_W, H = EYE_H, S = Math.max(3, W / 32), half = S / 2, op = cur.open * bl, red = cur.red, cx = EYE_CW / 2, cy = EYE_CH / 2 + 2;
+      const W = EYE_W, H = EYE_H, S = Math.max(2.2, W / 24), half = S / 2, op = cur.open * bl, red = cur.red, cx = EYE_CW / 2, cy = EYE_CH / 2 + 2;
       const sh = (e.shown === 'angry' ? (Math.random() - .5) * 1.4 : e.shown === 'glare' ? (Math.random() - .5) * 1 : 0) + (Math.random() - .5) * cur.shk * 2;
       const idle = t - eyeLastMove > 1500, gl = e.shown === 'glare';
       if(idle && t > e.wanderAt){ e.wx = Math.random() * 2 - 1; e.wy = (Math.random() * 2 - 1) * .8; e.wanderAt = t + 600 + Math.random() * 1800; }
@@ -6498,6 +6498,7 @@
         return r;
       };
       ctx.setTransform(e.dpr, 0, 0, e.dpr, 0, 0); ctx.clearRect(0, 0, EYE_CW, EYE_CH);
+      { ctx.save(); ctx.translate(cx, cy); ctx.scale(1, (H * 1.9) / (W * 1.3)); const bg = ctx.createRadialGradient(0, 0, 0, 0, 0, W * 1.3); bg.addColorStop(0, 'rgba(10,10,16,.97)'); bg.addColorStop(.78, 'rgba(10,10,16,.94)'); bg.addColorStop(1, 'rgba(10,10,16,0)'); ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(0, 0, W * 1.3, 0, 6.3); ctx.fill(); ctx.restore(); }
       const ox = cx + sh, oy = cy + sh * .5, rh = S * .866; let row = 0;
       for(let Y = oy - EYE_CH / 2; Y < oy + EYE_CH / 2; Y += rh, row++){
         const dy = Y - oy;
@@ -6538,7 +6539,7 @@
       if(cur.ti > .02){ const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, W * 1.4); g.addColorStop(0, 'rgba(' + (cur.tr | 0) + ',' + (cur.tg | 0) + ',' + (cur.tb | 0) + ',' + (.13 * cur.ti) + ')'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, EYE_CW, EYE_CH); }
       if(T.fx && !e.dying){
         const gs = Array.from(T.fx), dir = T.fd || -1, n = T.fn || 6;
-        ctx.save(); ctx.font = Math.max(12, W / 8) + 'px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgb(' + (cur.tr | 0) + ',' + (cur.tg | 0) + ',' + (cur.tb | 0) + ')';
+        ctx.save(); ctx.font = Math.max(10, W / 7) + 'px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgb(' + (cur.tr | 0) + ',' + (cur.tg | 0) + ',' + (cur.tb | 0) + ')';
         for(let i = 0; i < n; i++){ const u = (t * .00022 * (.6 + eyeHs(i, 12)) + eyeHs(i, 13)) % 1, x = cx + (eyeHs(i, 11) - .5) * W * 1.7 + Math.sin(u * 9 + i) * 6, y = cy + (dir < 0 ? H * 1.2 - u * H * 2.6 : -H * 1.3 + u * H * 2.8); ctx.globalAlpha = Math.sin(u * 3.1416) * .85; ctx.fillText(gs[i % gs.length], x, y); }
         ctx.restore();
       }
@@ -6635,7 +6636,7 @@
       if(!m) return 'Could not read the position. Use "x y" (pixels, or with %), center, top, bottom, left, right, topleft, topright, bottomleft, bottomright, caret or page <n>.';
       x = parseFloat(m[1]) * (m[2] ? w / 100 : 1); y = parseFloat(m[3]) * (m[4] ? h / 100 : 1);
     }
-    e.x = Math.max(60, Math.min(w - 60, x)); e.y = Math.max(50, Math.min(h - 70, y));
+    e.x = Math.max(40, Math.min(w - 40, x)); e.y = Math.max(30, Math.min(h - 50, y));
     return null;
   }
   reg('eyemove', 'rest', 'info', 'eyemove <x y | x% y% | center | top | bottom | left | right | topleft | topright | bottomleft | bottomright | caret | page n> — move your eye anywhere in the editor (screen pixels or percent, the text cursor, or over a page).', (rest) => {
