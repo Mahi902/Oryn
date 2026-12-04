@@ -65,6 +65,7 @@
     autoReconnect: true,      // keep retrying if the connection drops
     reconnectOnFocus: true,   // retry right away when the tab wakes up or the network returns
     agentCursors: true,       // show a labelled cursor for each agent while it acts
+    agentEyes: true,          // let agents have an eye in the editor (eye commands work)
     bridgeEnabled: false,     // Bridge mode: let MCP agents drive this tab through a relay Worker
     bridgeUrl: '',            // base URL of your relay Worker
     bridgeToken: ''           // random pairing secret; it is the password inside the connector URL
@@ -6597,9 +6598,12 @@
   reg('eyeopen', 'rest', 'info', 'eyeopen [x y] — open YOUR OWN eye in the editor (each agent has one). Its pupil uses your agent colour and a name tag sits under it, so everyone can tell whose eye it is. Optional x y = starting position in screen pixels or percent. You must open the eye before you can use the other eye commands.', (rest) => {
     if(!curAgent) return 'Eyes belong to agents. This command is for agents.';
     let e = eyes.get(curAgent.id);
-    if(!e){ e = {a: curAgent, n: ++eyeSeq, base: 'neutral', shown: 'neutral', until: null, timer: null, x: window.innerWidth - 150, y: 130, binds: new Map()}; eyes.set(curAgent.id, e); }
+    const p = String(rest || '').trim(), df = eyeDef(curAgent);
+    let bad = null;
+    if(!e){ e = eyeCreate(curAgent); if(!p && df.pos) eyeGoTo(e, df.pos); }
     else e.a = curAgent;
-    const p = String(rest || '').trim(), bad = p ? eyeGoTo(e, p) : null;
+    if(p) bad = eyeGoTo(e, p);
+    curAgent.eyeAutoDone = true;
     eyeDraw(e);
     return 'Your eye is open (pupil colour ' + e.a.color + ', tag "' + e.a.name + '") at ' + Math.round(e.x) + ',' + Math.round(e.y) + ', showing ' + e.shown + '.' + (bad ? ' ' + bad : '');
   });
@@ -6665,8 +6669,56 @@
     if(c === 'all'){ const n = e.binds.size; e.binds.clear(); return 'Removed ' + n + ' eyebind(s).'; }
     return e.binds.delete(c) ? 'Removed the eyebind for ' + c + '.' : 'No eyebind for "' + c + '".';
   });
+  // ── v2.0.57: permission gate, per-agent defaults (eyedefaults), auto-open on connect ──
+  const EYEDEF_KEY = 'aam-eye-defaults';
+  let eyeDefs = {}; try { eyeDefs = JSON.parse(localStorage.getItem(EYEDEF_KEY) || '{}') || {}; } catch(err){ eyeDefs = {}; }
+  const eyeDefSave = () => { try { localStorage.setItem(EYEDEF_KEY, JSON.stringify(eyeDefs)); } catch(err){} };
+  const eyeDefKey = a => String(a.name || 'agent').toLowerCase();
+  function eyeDef(a){ const d = eyeDefs[eyeDefKey(a)] || {}; return {auto: d.auto !== false, emo: EYE_EMOS[d.emo] ? d.emo : 'neutral', pos: d.pos || null}; }
+  const eyesOn = a => !!a && ((a.ov && a.ov.agentEyes !== undefined) ? !!a.ov.agentEyes : cfg.agentEyes !== false);
+  function eyeCreate(a){
+    const df = eyeDef(a);
+    const e = {a, n: ++eyeSeq, base: df.emo, shown: df.emo, until: null, timer: null, x: window.innerWidth - 150, y: 130, binds: new Map()};
+    eyes.set(a.id, e); return e;
+  }
+  function eyeAutoOpen(a){
+    if(!a || a.eyeAutoDone || !a.named || a.status === 'pending' || a.status === 'denied' || eyes.has(a.id)) return;
+    if(!eyesOn(a)) return;
+    const df = eyeDef(a); if(!df.auto) return;
+    a.eyeAutoDone = true;
+    const e = eyeCreate(a); if(df.pos) eyeGoTo(e, df.pos);
+    eyeDraw(e);
+  }
+  function eyeSync(){ // after the permission changes: hide eyes that are now off, bring back the ones that are on again
+    agents.forEach(a => {
+      if(!eyesOn(a)){ if(eyes.has(a.id)) eyeDrop(a.id); a.eyeAutoDone = false; }
+      else eyeAutoOpen(a);
+    });
+  }
+  const EYE_OFF = 'Eyes are turned off for you. Ask the user to turn on "Eyes for agent" in the Agent Permissions tab, then try again.';
+  reg('eyedefaults', 'rest', 'info', 'eyedefaults — choose YOUR eye defaults (remembered across reconnects). Forms: "eyedefaults" shows them; "eyedefaults load [position] [emotion]" auto-opens your eye on every connect (e.g. eyedefaults load center happy, eyedefaults load 40% 20% excited); "eyedefaults noload" turns auto-open off; also "auto on|off", "emotion <emotion>", "position <spec|none>", "reset". Auto-open is on by default; position uses the same specs as eyemove.', (rest) => {
+    if(!curAgent) return 'Eyes belong to agents.';
+    const k = eyeDefKey(curAgent), d = Object.assign({}, eyeDefs[k] || {});
+    const t = String(rest || '').trim().split(/\s+/).filter(Boolean), sub = (t[0] || '').toLowerCase();
+    const show = () => { const c = eyeDef(curAgent); return 'Eye defaults for ' + curAgent.name + ': auto-open on connect ' + (c.auto ? 'ON' : 'OFF') + ', emotion ' + c.emo + ', position ' + (c.pos || 'automatic (top right)') + '.'; };
+    if(!sub) return show();
+    const chkPos = spec => eyeGoTo({}, spec);
+    if(sub === 'reset'){ delete eyeDefs[k]; eyeDefSave(); return 'Eye defaults reset. ' + show(); }
+    if(sub === 'auto'){ const v = (t[1] || '').toLowerCase(); if(!/^(on|off|true|false|yes|no)$/.test(v)) return 'Usage: eyedefaults auto on|off'; d.auto = /^(on|true|yes)$/.test(v); }
+    else if(sub === 'emotion' || sub === 'emo'){ const v = (t[1] || '').toLowerCase(); if(!EYE_EMOS[v]) return 'Unknown emotion "' + v + '". Emotions: ' + Object.keys(EYE_EMOS).join(', ') + '.'; d.emo = v; }
+    else if(sub === 'position' || sub === 'pos'){ const v = t.slice(1).join(' '); if(!v || v.toLowerCase() === 'none' || v.toLowerCase() === 'auto') delete d.pos; else { const bad = chkPos(v); if(bad) return bad; d.pos = v; } }
+    else if(/^(load|on|loadon|autoload)$/.test(sub) || /^(noload|off|manual|dontload|unload)$/.test(sub)){
+      d.auto = /^(load|on|loadon|autoload)$/.test(sub);
+      const rest2 = t.slice(1);
+      if(rest2.length && EYE_EMOS[rest2[rest2.length - 1].toLowerCase()]) d.emo = rest2.pop().toLowerCase();
+      if(rest2.length){ const v = rest2.join(' '); const bad = chkPos(v); if(bad) return bad; d.pos = v; }
+    } else return 'Unknown form. Try: eyedefaults load center happy | eyedefaults noload | eyedefaults emotion happy | eyedefaults position center | eyedefaults reset.';
+    eyeDefs[k] = d; eyeDefSave();
+    return 'Saved. ' + show();
+  });
+  Object.keys(CMDS).filter(n => /^eye/.test(n)).forEach(n => { const run = CMDS[n].run; CMDS[n].run = function(){ if(curAgent && !eyesOn(curAgent)) return EYE_OFF; return run.apply(this, arguments); }; });
   function eyeTrigger(name){
-    if(!curAgent || /^eye/.test(name)) return;
+    if(!curAgent || /^eye/.test(name) || !eyesOn(curAgent)) return;
     const e = eyes.get(curAgent.id), b = e && e.binds.get(name);
     if(b) eyeShow(e, b.emo, b.secs);
   }
@@ -7291,6 +7343,7 @@
       COMM_KEYS.forEach(k => { if(x.perms[k] === false) a.ov[k] = false; else delete a.ov[k]; });
       saveOv();
     }
+    eyeAutoOpen(a);
     return a;
   }
   function onRelayEvent(m){
@@ -7516,6 +7569,7 @@
     }
     if(key === 'allowClicks' || key === 'allowScreenShare') clickBudget = 0;
     if(key === 'agentCursors' && !val && !a) agents.forEach(x => x.cur && x.cur.classList.remove('show'));
+    if(key === 'agentEyes') eyeSync();
     renderPerms(); renderList(); refreshModal('config');
   }
   function setEl(name, val){
@@ -7589,7 +7643,8 @@
       row('clickCooldown', 'Pace actions', 'Pauses ' + COOLDOWN_MS + ' ms between UI actions so you can follow along.') + '</div>';
     h += '<div class="aam-sec"><h4>Approval and presence</h4>' +
       row('autoExecute', 'Auto-execute', 'Runs actions without asking first. Read-only steps never ask.') +
-      row('agentCursors', 'Show cursor', 'A labelled cursor while the agent clicks or types, like a collaborator.') + '</div>';
+      row('agentCursors', 'Show cursor', 'A labelled cursor while the agent clicks or types, like a collaborator.') +
+      row('agentEyes', 'Eyes for agent', 'Lets the agent open an eye that shows emotions. Off hides its eye and every eye command answers that it is off.') + '</div>';
     if(a) h += '<div class="aam-sec"><h4>Communication</h4>' +
       row('chat', 'Post in Agent Chat', 'Turn off to mute this agent in chat.') +
       row('boardPost', 'Post to the Agent Board', 'Whether it can write to the shared board.') +
