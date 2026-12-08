@@ -93,6 +93,20 @@ body.dg iframe{pointer-events:none}
 .snapg button i{position:absolute;background:var(--ac);opacity:.55;border-radius:2px}
 .snapg button:hover i{opacity:1}
 #toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--glass2);border:1px solid var(--ln);padding:8px 16px;border-radius:8px;box-shadow:var(--sh);z-index:11000;display:none}
+.win{animation:pop .16s ease-out}@keyframes pop{from{opacity:0;transform:scale(.96)}}
+.win:not(.foc) .th{opacity:.8}
+.body.sp iframe.on{width:50%;right:auto;left:0}.body.sp iframe.sp{display:block;left:50%;width:50%;border-left:2px solid var(--ac)}
+.tab.sp{box-shadow:inset 0 -2px var(--ac)}
+#sd{width:8px;height:100%;border-left:1px solid var(--ln);margin-left:6px;border-radius:0}#sd:hover{background:var(--hv)}
+#cal{position:fixed;right:10px;bottom:calc(var(--tb) + 10px);width:300px;padding:14px;background:var(--glass);backdrop-filter:blur(40px) saturate(1.4);border:1px solid var(--ln);border-radius:12px;box-shadow:var(--sh);z-index:10000;display:none}
+#cal.open{display:block;animation:up .18s ease-out}
+#cal h3{font-size:15px;font-weight:600;margin-bottom:2px}#cal .dt{color:var(--tx2);margin-bottom:10px}
+#cal .cg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+#cal .cg span{height:34px;display:grid;place-items:center;border-radius:50%}#cal .cg .h{font-size:11px;color:var(--tx2);height:24px}#cal .cg .t{background:var(--ac);color:#fff;font-weight:600}
+#cal .nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+:focus-visible{outline:2px solid var(--ac);outline-offset:-2px}
+.menu hr{border:0;border-top:1px solid var(--ln);margin:4px 2px}
+.rec{color:var(--tx2)}
 @media(max-width:640px){#tl,#clock{display:none}.tbb{width:36px}}
 </style>
 </head>
@@ -102,10 +116,10 @@ body.dg iframe{pointer-events:none}
 <div id="tb">
   <div id="tl"><button class="pill" id="wbtn" title="Switch wallpaper"><i data-i="wall"></i></button></div>
   <div id="tc"><button class="tbb" id="start" title="Start"><svg class="lg" viewBox="0 0 24 24"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22c1ff"/><stop offset="1" stop-color="#0030d0"/></linearGradient></defs><circle cx="12" cy="12" r="9" fill="none" stroke="url(#g)" stroke-width="4.5"/></svg></button><button class="tbb" id="sbtn" title="Search"><i data-i="search"></i></button><span class="sep"></span><div id="tapps" style="display:flex;gap:3px"></div></div>
-  <div id="tr"><button class="pill" id="theme" title="Toggle theme"><i data-i="moon"></i></button><div class="pill" id="clock"></div></div>
+  <div id="tr"><button class="pill" id="theme" title="Toggle theme"><i data-i="moon"></i></button><button class="pill" id="clock" title="Calendar"></button><button class="pill" id="sd" title="Show desktop"></button></div>
 </div>
 <div id="sm"><input id="q" placeholder="Search Oryn tools" autocomplete="off"><div id="sg"></div><div id="sf"><div style="display:flex;align-items:center;gap:10px"><div class="ic s" style="background:linear-gradient(135deg,#22c1ff,#0030d0)"><i data-i="user"></i></div><b>Oryn</b></div><div style="display:flex;gap:2px"><button class="pill" id="closeall" title="Close all windows"><i data-i="power"></i></button></div></div></div>
-<div id="toast"></div>
+<div id="cal"></div><div id="toast"></div>
 <script>
 const APPS=[
 ["document-writer","Editor","doc","#0a6cff","Write"],
@@ -130,7 +144,7 @@ const APPS=[
 ["table-maker","Table Maker","table","#0284c7","Create"],
 ["chart-maker","Chart Maker","bars","#db2777","Create"],
 ["graphmaker","Graph Maker","line","#7c3aed","Create"],
-["pen","Draw","brush","#f97316","Create"],
+["draw","Draw","brush","#f97316","Create"],
 ["whiteboard","Whiteboard","board","#059669","Create"],
 ["image-editor","Image Editor","image","#d946ef","Create"],
 ["qr-code-maker","QR Maker","qr","#111827","Create"],
@@ -165,7 +179,7 @@ $('#icons').ondblclick=e=>{const d=e.target.closest('.di');d&&openApp(d.dataset.
 let lt=0;$('#icons').addEventListener('touchend',e=>{const d=e.target.closest('.di');if(d&&Date.now()-lt<400)openApp(d.dataset.a);lt=Date.now()});
 /* window mgmt */
 function openApp(id,newWin){
-  closeStart();
+  closeStart();(S.rec=[id,...(S.rec||[]).filter(x=>x!=id)].slice(0,6));save();
   const ws=Object.values(W);
   if(!newWin&&fid&&W[fid]&&!W[fid].min&&W[fid].tabs.length&&W[fid]._reuse){addTab(fid,id);return}
   const a=area(),n=wn++,w=Math.min(1000,a.w-80),h=Math.min(640,a.h-60);
@@ -175,20 +189,21 @@ function openApp(id,newWin){
   el.innerHTML=`<div class="rz n" data-d="n"></div><div class="rz s" data-d="s"></div><div class="rz e" data-d="e"></div><div class="rz w" data-d="w"></div><div class="rz ne" data-d="ne"></div><div class="rz nw" data-d="nw"></div><div class="rz se" data-d="se"></div><div class="rz sw" data-d="sw"></div>
   <div class="th"><div class="tabs"></div><button class="newtab" title="New tab"><i data-i="add"></i></button><div class="drag"></div><div class="wcs"><button class="wc sn" title="Snap layouts"><i data-i="snap"></i></button><button class="wc mn" title="Minimize"><i data-i="min"></i></button><button class="wc mx" title="Maximize"><i data-i="max"></i></button><button class="wc cl" title="Close"><i data-i="close"></i></button></div></div><div class="body"></div>`;
   $('#desk').appendChild(el);W[id2]=o;o._reuse=false;
-  wire(o);place(o);addTab(id2,id);focus(id2);tbar();
+  wire(o);place(o);addTab(id2,id);focus(id2);tbar();return id2
 }
 function place(o){const e=o.el;if(!o.max){e.style.left=o.x+'px';e.style.top=o.y+'px';e.style.width=o.w+'px';e.style.height=o.h+'px'}e.classList.toggle('max',o.max);ico(e.querySelector('.mx [data-i]'),o.max?'restore':'max')}
 function addTab(wid,app){
   const o=W[wid],t={id:'t'+(++tn),app};const f=document.createElement('iframe');f.src=app+'.html';f.allow='clipboard-read; clipboard-write; fullscreen';f.loading='eager';
   o.el.querySelector('.body').appendChild(f);t.f=f;o.tabs.push(t);setTab(wid,t.id);
 }
-function setTab(wid,tid){const o=W[wid];o.active=tid;o.tabs.forEach(t=>t.f.classList.toggle('on',t.id==tid));renderTabs(o);tbar()}
+function setTab(wid,tid){const o=W[wid];o.active=tid;if(o.split==tid)o.split=null;layout(o);renderTabs(o);tbar()}
+function layout(o){if(o.split&&!o.tabs.some(t=>t.id==o.split))o.split=null;o.tabs.forEach(t=>{t.f.classList.toggle('on',t.id==o.active);t.f.classList.toggle('sp',t.id==o.split)});o.el.querySelector('.body').classList.toggle('sp',!!o.split)}
 function renderTabs(o){
   const c=o.el.querySelector('.tabs');
-  c.innerHTML=o.tabs.map(t=>`<div class="tab ${t.id==o.active?'on':''}" data-t="${t.id}">${ic(t.app,'xs')}<b>${A[t.app][1]}</b><button class="x"><i data-i="close"></i></button></div>`).join('');
+  c.innerHTML=o.tabs.map(t=>`<div class="tab ${t.id==o.active?'on':''} ${t.id==o.split?'sp':''}" data-t="${t.id}">${ic(t.app,'xs')}<b>${A[t.app][1]}</b><button class="x"><i data-i="close"></i></button></div>`).join('');
 }
-function closeTab(wid,tid){const o=W[wid],i=o.tabs.findIndex(t=>t.id==tid);o.tabs[i].f.remove();o.tabs.splice(i,1);if(!o.tabs.length)return closeWin(wid);if(o.active==tid)o.active=o.tabs[Math.min(i,o.tabs.length-1)].id;setTab(wid,o.active)}
-function closeWin(id){W[id].el.remove();delete W[id];if(fid==id)fid=null;const top=Object.values(W).filter(w=>!w.min).sort((a,b)=>b.z-a.z)[0];top&&focus(top.id);tbar()}
+function closeTab(wid,tid){const o=W[wid],i=o.tabs.findIndex(t=>t.id==tid);o.tabs[i].f.remove();o.tabs.splice(i,1);if(!o.tabs.length)return closeWin(wid);if(o.split==tid)o.split=null;if(o.active==tid)o.active=o.tabs[Math.min(i,o.tabs.length-1)].id;setTab(wid,o.active)}
+function closeWin(id){if(!W[id])return;W[id].el.remove();delete W[id];if(fid==id)fid=null;const top=Object.values(W).filter(w=>!w.min).sort((a,b)=>b.z-a.z)[0];top&&focus(top.id);tbar()}
 function focus(id){const o=W[id];if(!o)return;o.min=false;o.el.classList.remove('min');o.z=++zc;o.el.style.zIndex=o.z;fid=id;Object.values(W).forEach(w=>w.el.classList.toggle('foc',w.id==id));tbar()}
 function minimize(id){const o=W[id];o.min=true;o.el.classList.add('min');if(fid==id){fid=null;const t=Object.values(W).filter(w=>!w.min).sort((a,b)=>b.z-a.z)[0];t&&focus(t.id)}tbar()}
 function toggleMax(id){const o=W[id];o.el.classList.add('anim');if(o.snap){o.snap=null;Object.assign(o,o.prev||{});o.max=false}else o.max=!o.max;place(o);setTimeout(()=>o.el.classList.remove('anim'),220)}
@@ -212,6 +227,16 @@ function wire(o){
   e.querySelector('.sn').onclick=ev=>{const r=ev.currentTarget.getBoundingClientRect();snapMenu(r.left-60,r.bottom+4,id)};
   e.querySelector('.tabs').onclick=ev=>{const t=ev.target.closest('.tab');if(!t)return;ev.target.closest('.x')?closeTab(id,t.dataset.t):setTab(id,t.dataset.t)};
   e.querySelector('.tabs').onauxclick=ev=>{const t=ev.target.closest('.tab');t&&ev.button==1&&closeTab(id,t.dataset.t)};
+  e.querySelector('.tabs').oncontextmenu=ev=>{const t=ev.target.closest('.tab');if(!t)return;ev.preventDefault();const tb=o.tabs.find(x=>x.id==t.dataset.t),ap=tb.app,one=o.tabs.length<2;
+    const m=mk(ev.clientX,ev.clientY,`<button data-k="dup"><i data-i="add"></i>Duplicate tab</button>${one?'':(o.split==tb.id?'<button data-k="unsplit"><i data-i="snap"></i>Exit split view</button>':'<button data-k="split"><i data-i="snap"></i>Split view</button>')}<button data-k="win"><i data-i="newwin"></i>Move to new window</button><hr>${one?'':'<button data-k="others"><i data-i="min"></i>Close other tabs</button>'}<button data-k="close"><i data-i="close"></i>Close tab</button>`);
+    m.onclick=x=>{const k=x.target.closest('button')?.dataset.k;closeMenu();if(!k)return;
+      if(k=='dup')addTab(id,ap);
+      if(k=='split'){o.split=tb.id;if(o.active==tb.id)o.active=o.tabs.find(y=>y.id!=tb.id).id;layout(o);renderTabs(o);o.max||o.snap||toggleMax(id)}
+      if(k=='unsplit'){o.split=null;layout(o);renderTabs(o)}
+      if(k=='win'){if(one)return;closeTab(id,tb.id);openApp(ap,true)}
+      if(k=='others')o.tabs.filter(y=>y.id!=tb.id).forEach(y=>closeTab(id,y.id));
+      if(k=='close')closeTab(id,tb.id)}};
+  let hv;const mx=e.querySelector('.mx');mx.onmouseenter=()=>{hv=setTimeout(()=>{if(o.max&&!o.snap&&false)return;const r=mx.getBoundingClientRect();const m=snapMenu(r.left-60,r.bottom+2,id);m&&(m.onmouseleave=closeMenu)},650)};mx.onmouseleave=()=>clearTimeout(hv);
   const th=e.querySelector('.th');th.ondblclick=ev=>{if(ev.target.closest('.drag')||ev.target==th)toggleMax(id)};
   // drag by header (empty area + tabs bar background)
   th.addEventListener('pointerdown',ev=>{
@@ -222,7 +247,7 @@ function wire(o){
       if(!moved){moved=true;document.body.classList.add('dg');if(o.max||o.snap){unsnap(o,m.clientX,m.clientY);ox=o.x;oy=o.y;sx=m.clientX;sy=m.clientY}}
       o.x=ox+m.clientX-sx;o.y=Math.max(0,Math.min(oy+m.clientY-sy,area().h-40));place(o);
       const z=zone(m.clientX,m.clientY);showSnap(z)};
-    const up=m=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);document.body.classList.remove('dg');if(moved){const z=zone(m.clientX,m.clientY);showSnap(null);if(z)snap(id,z)}};
+    const up=m=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);document.body.classList.remove('dg');if(moved){const z=zone(m.clientX,m.clientY);showSnap(null);if(z)snap(id,z);tbar()}};
     addEventListener('pointermove',mv);addEventListener('pointerup',up);
   });
   e.querySelectorAll('.rz').forEach(r=>r.addEventListener('pointerdown',ev=>{
@@ -232,7 +257,7 @@ function wire(o){
       if(d.includes('s'))o.h=Math.max(200,s.h+dy);
       if(d.includes('w')){const w=Math.max(320,s.w-dx);o.x=s.x+s.w-w;o.w=w}
       if(d.includes('n')){const h=Math.max(200,s.h-dy);o.y=s.y+s.h-h;o.h=h}place(o)};
-    const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);document.body.classList.remove('dg')};
+    const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);document.body.classList.remove('dg');tbar()};
     addEventListener('pointermove',mv);addEventListener('pointerup',up)}));
 }
 function zone(x,y){const a=area(),m=8,c=70,L=x<m,R=x>a.w-m,T=y<m,B=y>a.h-m+46;
@@ -249,10 +274,11 @@ function snapMenu(x,y,id){
   const L=[['tl','0,0,50%,50%'],['t','0,0,100%,100%'],['tr','50%,0,50%,50%'],['l','0,0,50%,100%'],['bl','0,50%,50%,50%'],['r','50%,0,50%,100%'],['br','50%,50%,50%,50%']];
   const sh=(m)=>{const [l,t,w,h]=L.find(a=>a[0]==m)[1].split(',');return `<button data-m="${m}" title="${m}"><i style="left:${l};top:${t};width:${w};height:${h}"></i></button>`};
   const m=mk(x,y,`<div class="snapg">${['l','t','r','tl','bl','br'].map(sh).join('')}</div>`);
-  m.onclick=e=>{const b=e.target.closest('button');if(b){closeMenu();snap(id,b.dataset.m)}}
+  m.onclick=e=>{const b=e.target.closest('button');if(b){closeMenu();snap(id,b.dataset.m)}};return m
 }
 /* taskbar */
-function tbar(){
+function sess(){S.sess=Object.values(W).map(o=>({t:o.tabs.map(t=>t.app),a:o.tabs.findIndex(t=>t.id==o.active),sp:o.tabs.findIndex(t=>t.id==o.split),x:o.x,y:o.y,w:o.w,h:o.h,mx:o.max,sn:o.snap,mn:o.min}));save()}
+function tbar(){clearTimeout(tbar.t);tbar.t=setTimeout(sess,300);
   const run=Object.values(W),h=[];
   PIN.forEach(a=>h.push(`<button class="tbb ${run.some(w=>w.tabs.some(t=>t.app==a))?'run':''}" data-p="${a}" title="${A[a][1]}">${ic(a,'s')}</button>`));
   const pinSet=new Set(PIN);let extra=0;
@@ -275,7 +301,7 @@ function renderStart(f=''){
   f=f.toLowerCase().trim();const cats={};
   APPS.filter(a=>!f||a[1].toLowerCase().includes(f)||a[4].toLowerCase().includes(f)).forEach(a=>(cats[a[4]]??=[]).push(a));
   const tile=a=>`<div class="app" data-a="${a[0]}">${ic(a[0])}<span>${a[1]}</span></div>`;
-  let h=!f?`<h4>Pinned</h4><div class="grid">${PIN.map(p=>tile(A[p])).join('')}</div>`:'';
+  let h=!f&&(S.rec||[]).length?`<h4>Recent</h4><div class="grid">${S.rec.filter(r=>A[r]).map(p=>tile(A[p])).join('')}</div>`:'';h+=!f?`<h4>Pinned</h4><div class="grid">${PIN.map(p=>tile(A[p])).join('')}</div>`:'';
   for(const c in cats)h+=`<h4>${f?'Results':c}</h4><div class="grid">${cats[c].map(tile).join('')}</div>`;
   $('#sg').innerHTML=h||'<p style="padding:20px;color:var(--tx2)">No tools found</p>';
 }
@@ -298,6 +324,17 @@ addEventListener('keydown',e=>{
     if(e.key=='Tab'){e.preventDefault();const i=(o.tabs.findIndex(t=>t.id==o.active)+1)%o.tabs.length;setTab(fid,o.tabs[i].id)}}
 });
 addEventListener('resize',()=>Object.values(W).forEach(o=>{if(o.snap)snap(o.id,o.snap);else if(!o.max){o.x=Math.min(o.x,innerWidth-80);o.y=Math.min(o.y,area().h-40);place(o)}}));
+$('#desk').oncontextmenu=e=>{if(e.target.closest('.win,.di'))return;e.preventDefault();
+  const m=mk(e.clientX,e.clientY,`<button data-k="new"><i data-i="add"></i>Open tool…</button><button data-k="wp"><i data-i="wall"></i>Next wallpaper</button><button data-k="th"><i data-i="${dark?'sun':'moon'}"></i>${dark?'Light':'Dark'} mode</button><hr><button data-k="sd"><i data-i="min"></i>Show desktop</button><button data-k="ca"><i data-i="close"></i>Close all windows</button>`);
+  m.onclick=x=>{const k=x.target.closest('button')?.dataset.k;closeMenu();k=='new'&&pick(e.clientX,e.clientY,a=>openApp(a,true));k=='wp'&&$('#wbtn').click();k=='th'&&$('#theme').click();k=='sd'&&$('#sd').click();k=='ca'&&$('#closeall').click()}};
+$('#sd').onclick=()=>{const ws=Object.values(W),all=ws.every(w=>w.min);all?ws.forEach(w=>{w.min=false;w.el.classList.remove('min')}):ws.forEach(w=>{w.min=true;w.el.classList.add('min')});fid=null;tbar()};
+let cm=new Date();function cal(){const c=$('#cal'),y=cm.getFullYear(),m=cm.getMonth(),n=new Date(),f=new Date(y,m,1).getDay(),dn=new Date(y,m+1,0).getDate();
+  c.innerHTML=`<h3>${n.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</h3><div class="dt">${n.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})}</div><div class="nav"><b>${cm.toLocaleDateString([],{month:'long',year:'numeric'})}</b><span><button class="pill" data-n="-1">‹</button><button class="pill" data-n="1">›</button></span></div><div class="cg">${'SMTWTFS'.split('').map(d=>`<span class="h">${d}</span>`).join('')}${'<span></span>'.repeat(f)}${Array.from({length:dn},(_,i)=>`<span class="${y==n.getFullYear()&&m==n.getMonth()&&i+1==n.getDate()?'t':''}">${i+1}</span>`).join('')}</div>`}
+$('#clock').onclick=()=>{cm=new Date();cal();$('#cal').classList.toggle('open');closeStart()};
+$('#cal').onclick=e=>{const b=e.target.closest('[data-n]');if(b){cm=new Date(cm.getFullYear(),cm.getMonth()+ +b.dataset.n,1);cal()}};
+addEventListener('pointerdown',e=>{if(!e.target.closest('#cal,#clock'))$('#cal').classList.remove('open')},true);
+// restore session
+(S.sess||[]).forEach(r=>{try{const id=openApp(r.t[0],true),o=W[id];r.t.slice(1).forEach(a=>addTab(id,a));Object.assign(o,{x:r.x,y:r.y,w:r.w,h:r.h,max:r.mx,snap:r.sn});if(r.sp>=0&&r.sp!=r.a)o.split=o.tabs[r.sp].id;setTab(id,o.tabs[Math.max(0,r.a)].id);place(o);if(r.mn)minimize(id)}catch(e){}});
 tbar();
 </script>
 </body>
