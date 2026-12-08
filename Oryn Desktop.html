@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Oryn Desktop</title>
 <link rel="icon" href="img/Icon.png">
 <style>
@@ -107,6 +107,14 @@ body.dg iframe{pointer-events:none}
 :focus-visible{outline:2px solid var(--ac);outline-offset:-2px}
 .menu hr{border:0;border-top:1px solid var(--ln);margin:4px 2px}
 .rec{color:var(--tx2)}
+.th,.rz,.drag,#tb,.di{touch-action:none;-webkit-touch-callout:none}.th,.tabs,#tb,.di{user-select:none;-webkit-user-select:none}
+.tabs{overflow-x:auto;scrollbar-width:none;touch-action:pan-x}.tabs::-webkit-scrollbar{display:none}
+@media(pointer:coarse){
+.th{height:46px}.tab{height:38px;min-width:80px}.tab .x{width:30px;height:30px}.newtab{width:38px;height:38px}.wc{width:52px}
+.rz.e,.rz.w{width:18px}.rz.n,.rz.s{height:18px}.rz.ne,.rz.nw,.rz.se,.rz.sw{width:28px;height:28px}
+.tbb{width:46px;height:42px}.pill{height:42px;min-width:42px;justify-content:center}
+.di{width:92px;padding:10px 4px}.app{padding:14px 4px 10px}.menu button{padding:12px 14px}.snapg{grid-template-columns:repeat(3,60px)}.snapg button{width:60px;height:42px}
+#q{height:46px;font-size:16px}#cal .cg span{height:40px}#sd{width:14px}}
 @media(max-width:640px){#tl,#clock{display:none}.tbb{width:36px}}
 </style>
 </head>
@@ -176,7 +184,11 @@ const area=()=>({w:innerWidth,h:innerHeight-46});
 /* desktop icons */
 $('#icons').innerHTML=DESK.map(id=>`<div class="di" data-a="${id}">${ic(id)}<span class="n">${A[id][1]}</span></div>`).join('');
 $('#icons').ondblclick=e=>{const d=e.target.closest('.di');d&&openApp(d.dataset.a)};
-let lt=0;$('#icons').addEventListener('touchend',e=>{const d=e.target.closest('.di');if(d&&Date.now()-lt<400)openApp(d.dataset.a);lt=Date.now()});
+$('#icons').addEventListener('click',e=>{if(!matchMedia('(pointer:coarse)').matches)return;const d=e.target.closest('.di');d&&openApp(d.dataset.a)});
+// long-press = right-click on touch
+(()=>{let t,x,y;addEventListener('pointerdown',e=>{if(e.pointerType=='mouse')return;x=e.clientX;y=e.clientY;const el=e.target;clearTimeout(t);t=setTimeout(()=>{el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:x,clientY:y}))},520)},true);
+addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-x,e.clientY-y)>10)clearTimeout(t)},true);addEventListener('pointerup',()=>clearTimeout(t),true);addEventListener('pointercancel',()=>clearTimeout(t),true)})();
+addEventListener('contextmenu',e=>{if(e.target.closest('.th,#tb,#desk'))e.preventDefault()});
 /* window mgmt */
 function openApp(id,newWin){
   closeStart();(S.rec=[id,...(S.rec||[]).filter(x=>x!=id)].slice(0,6));save();
@@ -240,7 +252,7 @@ function wire(o){
   const th=e.querySelector('.th');th.ondblclick=ev=>{if(ev.target.closest('.drag')||ev.target==th)toggleMax(id)};
   // drag by header (empty area + tabs bar background)
   th.addEventListener('pointerdown',ev=>{
-    if(ev.button||ev.target.closest('button,.tab'))return;
+    if(ev.button||ev.target.closest('button,.tab'))return;ev.preventDefault();
     let sx=ev.clientX,sy=ev.clientY,ox=o.x,oy=o.y,moved=false;
     const mv=m=>{
       if(!moved&&Math.hypot(m.clientX-sx,m.clientY-sy)<4)return;
