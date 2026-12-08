@@ -34,16 +34,16 @@ body:not(.dark) .di{color:#10264d;text-shadow:0 1px 3px rgba(255,255,255,.8)}
 .win.anim{transition:left .18s,top .18s,width .18s,height .18s,opacity .15s,transform .15s}
 .win.foc{box-shadow:0 18px 60px rgba(10,30,80,.38)}
 .th{height:40px;display:flex;align-items:flex-end;background:var(--glass);user-select:none;flex:none;padding-left:8px;gap:2px}
-.tabs{display:flex;align-items:flex-end;gap:2px;min-width:0;flex:0 1 auto;overflow:hidden;height:100%;padding-top:6px}
-.tab{display:flex;align-items:center;gap:7px;height:32px;padding:0 6px 0 10px;border-radius:8px 8px 0 0;min-width:60px;max-width:190px;flex:0 1 190px;color:var(--tx2);cursor:default}
+.tabs{display:flex;align-items:flex-end;gap:1px;min-width:0;flex:0 1 auto;overflow:hidden;height:100%;padding-top:6px;scroll-behavior:smooth;--ml:0px;--mr:16px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--ml),#000 calc(100% - var(--mr)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--ml),#000 calc(100% - var(--mr)),transparent)}.tabs.fl{--ml:16px}.tabs.noov{--mr:0px}
+.tab{display:flex;align-items:center;gap:7px;height:32px;padding:0 6px 0 10px;border-radius:8px 8px 0 0;min-width:132px;max-width:180px;flex:0 0 150px;color:var(--tx2);cursor:default;position:relative;transition:background .12s;animation:tin .16s ease-out}@keyframes tin{from{opacity:0;transform:translateY(6px)}}.tab+.tab::before{content:"";position:absolute;left:-1px;top:9px;bottom:9px;width:1px;background:var(--ln)}.tab.on::before,.tab.on+.tab::before,.tab:hover::before,.tab:hover+.tab::before{opacity:0}.tab.on{box-shadow:0 -1px 0 var(--ln),1px 0 0 var(--ln),-1px 0 0 var(--ln)}.tab .x{opacity:0}.tab:hover .x,.tab.on .x{opacity:.7}.tab.ld .ic{animation:pulse 1s infinite}@keyframes pulse{50%{opacity:.35}}
 .tab:hover{background:var(--hv)}
 .tab.on{background:var(--glass2);color:var(--tx)}
 .tab b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
-.tab .x{width:22px;height:22px;border-radius:5px;display:grid;place-items:center;opacity:.7}
+.tab .x{width:22px;height:22px;border-radius:5px;display:grid;place-items:center}
 .tab .x:hover{background:var(--hv);opacity:1}.tab .x svg{width:13px;height:13px}
 .newtab{width:30px;height:30px;margin:0 0 1px 2px;border-radius:6px;display:grid;place-items:center;flex:none;align-self:center}
 .newtab:hover,.wc:hover{background:var(--hv)}
-.drag{flex:1;height:100%;min-width:40px}
+.drag{flex:1;height:100%;min-width:56px}
 .wcs{display:flex;height:100%;flex:none}
 .wc{width:46px;height:100%;display:grid;place-items:center}
 .wc svg{width:15px;height:15px;stroke-width:1.5}.newtab svg{width:16px;height:16px}.pill svg{width:19px;height:19px}.tbb>[data-i] svg{width:21px;height:21px}.menu [data-i] svg{width:16px;height:16px}.wc.cl:hover{background:#e5384a;color:#fff}
@@ -109,7 +109,7 @@ body.dg iframe{pointer-events:none}
 .rec{color:var(--tx2)}
 .th,.rz,.drag,#tb,.di{touch-action:none;-webkit-touch-callout:none}.th,.tabs,#tb,.di{user-select:none;-webkit-user-select:none}
 .tabs{overflow-x:auto;scrollbar-width:none;touch-action:pan-x}.tabs::-webkit-scrollbar{display:none}
-@media(pointer:coarse){
+@media(pointer:coarse){.tab .x{opacity:.7}.tab{flex-basis:140px}
 .th{height:46px}.tab{height:38px;min-width:80px}.tab .x{width:30px;height:30px}.newtab{width:38px;height:38px}.wc{width:52px}
 .rz.e,.rz.w{width:18px}.rz.n,.rz.s{height:18px}.rz.ne,.rz.nw,.rz.se,.rz.sw{width:28px;height:28px}
 .tbb{width:46px;height:42px}.pill{height:42px;min-width:42px;justify-content:center}
@@ -194,25 +194,27 @@ function openApp(id,newWin){
   closeStart();(S.rec=[id,...(S.rec||[]).filter(x=>x!=id)].slice(0,6));save();
   const ws=Object.values(W);
   if(!newWin&&fid&&W[fid]&&!W[fid].min&&W[fid].tabs.length&&W[fid]._reuse){addTab(fid,id);return}
-  const a=area(),n=wn++,w=Math.min(1000,a.w-80),h=Math.min(640,a.h-60);
+  const a=area(),n=wn++,w=Math.min(1000,a.w-(a.w>900?140:20)),h=Math.min(640,a.h-60);
   const id2='w'+(++tn);
   const el=document.createElement('div');el.className='win';
-  const o={id:id2,el,x:Math.max(10,(a.w-w)/2+(n%6)*28-70),y:Math.max(10,(a.h-h)/2+(n%6)*28-40),w,h,max:a.w<700,min:false,tabs:[],active:null,prev:null};
+  const o={id:id2,el,x:Math.max(a.w>900?104:10,(a.w-w)/2+(n%6)*28),y:Math.max(10,(a.h-h)/2+(n%6)*28-40),w,h,max:a.w<700,min:false,tabs:[],active:null,prev:null};
   el.innerHTML=`<div class="rz n" data-d="n"></div><div class="rz s" data-d="s"></div><div class="rz e" data-d="e"></div><div class="rz w" data-d="w"></div><div class="rz ne" data-d="ne"></div><div class="rz nw" data-d="nw"></div><div class="rz se" data-d="se"></div><div class="rz sw" data-d="sw"></div>
   <div class="th"><div class="tabs"></div><button class="newtab" title="New tab"><i data-i="add"></i></button><div class="drag"></div><div class="wcs"><button class="wc sn" title="Snap layouts"><i data-i="snap"></i></button><button class="wc mn" title="Minimize"><i data-i="min"></i></button><button class="wc mx" title="Maximize"><i data-i="max"></i></button><button class="wc cl" title="Close"><i data-i="close"></i></button></div></div><div class="body"></div>`;
   $('#desk').appendChild(el);W[id2]=o;o._reuse=false;
   wire(o);place(o);addTab(id2,id);focus(id2);tbar();return id2
 }
-function place(o){const e=o.el;if(!o.max){e.style.left=o.x+'px';e.style.top=o.y+'px';e.style.width=o.w+'px';e.style.height=o.h+'px'}e.classList.toggle('max',o.max);ico(e.querySelector('.mx [data-i]'),o.max?'restore':'max')}
+function place(o){const e=o.el;if(!o.max){o.x=Math.max(-o.w+140,Math.min(o.x,innerWidth-140));o.y=Math.max(0,Math.min(o.y,area().h-46))}if(!o.max){e.style.left=o.x+'px';e.style.top=o.y+'px';e.style.width=o.w+'px';e.style.height=o.h+'px'}e.classList.toggle('max',o.max);ico(e.querySelector('.mx [data-i]'),o.max?'restore':'max')}
 function addTab(wid,app){
   const o=W[wid],t={id:'t'+(++tn),app};const f=document.createElement('iframe');f.src=app+'.html';f.allow='clipboard-read; clipboard-write; fullscreen';f.loading='eager';
-  o.el.querySelector('.body').appendChild(f);t.f=f;o.tabs.push(t);setTab(wid,t.id);
+  o.el.querySelector('.body').appendChild(f);t.f=f;t.ld=1;f.addEventListener('load',()=>{t.ld=0;const el=o.el.querySelector(`[data-t="${t.id}"]`);el&&el.classList.remove('ld')});o.tabs.push(t);setTab(wid,t.id);
 }
 function setTab(wid,tid){const o=W[wid];o.active=tid;if(o.split==tid)o.split=null;layout(o);renderTabs(o);tbar()}
 function layout(o){if(o.split&&!o.tabs.some(t=>t.id==o.split))o.split=null;o.tabs.forEach(t=>{t.f.classList.toggle('on',t.id==o.active);t.f.classList.toggle('sp',t.id==o.split)});o.el.querySelector('.body').classList.toggle('sp',!!o.split)}
+function fade(c){c.classList.toggle('fl',c.scrollLeft>2);c.classList.toggle('noov',c.scrollLeft+c.clientWidth>=c.scrollWidth-2)}
 function renderTabs(o){
   const c=o.el.querySelector('.tabs');
-  c.innerHTML=o.tabs.map(t=>`<div class="tab ${t.id==o.active?'on':''} ${t.id==o.split?'sp':''}" data-t="${t.id}">${ic(t.app,'xs')}<b>${A[t.app][1]}</b><button class="x"><i data-i="close"></i></button></div>`).join('');
+  c.innerHTML=o.tabs.map(t=>`<div class="tab ${t.id==o.active?'on':''} ${t.id==o.split?'sp':''} ${t.ld?'ld':''}" data-t="${t.id}">${ic(t.app,'xs')}<b>${A[t.app][1]}</b><button class="x"><i data-i="close"></i></button></div>`).join('');
+  requestAnimationFrame(()=>{const a=c.querySelector('.on');a&&a.scrollIntoView({inline:'nearest',block:'nearest'});setTimeout(()=>fade(c),200);fade(c)})
 }
 function closeTab(wid,tid){const o=W[wid],i=o.tabs.findIndex(t=>t.id==tid);o.tabs[i].f.remove();o.tabs.splice(i,1);if(!o.tabs.length)return closeWin(wid);if(o.split==tid)o.split=null;if(o.active==tid)o.active=o.tabs[Math.min(i,o.tabs.length-1)].id;setTab(wid,o.active)}
 function closeWin(id){if(!W[id])return;W[id].el.remove();delete W[id];if(fid==id)fid=null;const top=Object.values(W).filter(w=>!w.min).sort((a,b)=>b.z-a.z)[0];top&&focus(top.id);tbar()}
@@ -237,6 +239,7 @@ function wire(o){
   e.querySelector('.mx').onclick=()=>toggleMax(id);
   e.querySelector('.newtab').onclick=ev=>{const r=ev.currentTarget.getBoundingClientRect();pick(r.left,r.bottom+4,a=>addTab(id,a))};
   e.querySelector('.sn').onclick=ev=>{const r=ev.currentTarget.getBoundingClientRect();snapMenu(r.left-60,r.bottom+4,id)};
+  e.querySelector('.tabs').addEventListener('wheel',ev=>{ev.currentTarget.scrollLeft+=ev.deltaY+ev.deltaX;ev.preventDefault()},{passive:false});e.querySelector('.tabs').addEventListener('scroll',ev=>fade(ev.currentTarget));
   e.querySelector('.tabs').onclick=ev=>{const t=ev.target.closest('.tab');if(!t)return;ev.target.closest('.x')?closeTab(id,t.dataset.t):setTab(id,t.dataset.t)};
   e.querySelector('.tabs').onauxclick=ev=>{const t=ev.target.closest('.tab');t&&ev.button==1&&closeTab(id,t.dataset.t)};
   e.querySelector('.tabs').oncontextmenu=ev=>{const t=ev.target.closest('.tab');if(!t)return;ev.preventDefault();const tb=o.tabs.find(x=>x.id==t.dataset.t),ap=tb.app,one=o.tabs.length<2;
