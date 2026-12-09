@@ -7,7 +7,7 @@
 <title>Sugarcane Editor</title>
 <meta name="description" content="Sugarcane Editor: a powerful all-in-one online editor from the Oryn suite. Write, design and edit with add-ons and extensions.">
 <meta name="keywords" content="Sugarcane Editor, SCEditor, DocuWrite Pro, sugarcane, sca add-ons, editor add-ons, extensions, online editor, document editor, online document editor, free document editor, Word alternative, Google Docs alternative, WYSIWYG editor, rich text editor, text editor, write documents online, A4 editor, docs, office, word processor, online word processor, create documents, edit documents, format documents, export document, export PDF, export DOCX, export HTML, print document, page layout, headings, fonts, tables, lists, templates, document templates, resume maker, letter writer, report writer, essay writer, Oryn, Oryn app, Oryn online, Mohtadi Azad Mahi, Education By Mohtadi Azad, mahi902, free online tools, online tools, web tools, browser tools, no signup, no login, no ads, no credit card, free forever, works in browser, client-side, privacy friendly, offline friendly, PWA, progressive web app, productivity tools, productivity suite, document suite, all-in-one workspace, online workspace, Android app, mobile friendly, dark mode, open source, GitHub Pages, Toolstructer, instant, fast, easy to use, secure, no installation, no server upload">
-<meta name="sceditor-version" content="260">
+<meta name="sceditor-version" content="261">
 <link rel="stylesheet" id="dwi-css" href="css/01-dwi-css.css"><script>(function(){var R=new Set(["map", "location_on", "open_with", "close", "expand_more", "chevron_left", "chevron_right", "add", "remove", "check", "delete", "delete_forever", "delete_sweep", "search", "zoom_in", "push_pin", "edit", "draw", "auto_fix_high", "auto_awesome", "download", "upload", "upload_file", "note_add", "description", "text_snippet", "picture_as_pdf", "check_circle", "add_circle", "cancel", "block", "info", "warning", "play_circle", "image", "link", "refresh", "tune", "cloud", "cloud_upload", "cloud_off", "view_carousel", "article", "format_bold", "format_italic", "format_underlined", "strikethrough_s", "format_align_left", "format_align_center", "format_align_right", "format_align_justify", "format_list_bulleted", "format_list_numbered", "text_fields", "title", "table", "translate", "my_location", "lock", "lock_open", "category", "visibility", "spellcheck", "content_paste", "content_copy", "content_cut", "groups", "person", "undo", "redo", "format_clear", "functions", "more_horiz", "more_vert", "print", "save", "palette", "menu", "arrow_back", "play_arrow", "pause", "schedule", "history", "open_in_new", "dark_mode", "code", "select_all", "find_replace", "highlight", "close_fullscreen", "progress_activity", "slideshow", "add_box", "logout", "chat", "south", "vertical_align_top", "vertical_align_bottom", "grid_view", "smartphone", "align_flex_start", "align_flex_end", "bar_chart", "border_top", "border_bottom", "cancel_presentation", "crop", "drive_file_move", "dynamic_form", "eco", "electric_bolt", "extension", "format_color_text", "format_indent_increase", "format_indent_decrease", "format_size", "ink_eraser", "interests", "layers_clear", "library_add", "playlist_add", "verified", "view_agenda", "widgets", "arrow_drop_down_circle", "calendar_month", "check_box", "checklist", "notes", "paid", "percent", "radio_button_checked", "short_text", "smart_button", "tag", "unfold_more", "password", "error", "light_mode", "link_off", "keep", "horizontal_rule", "arrow_back_ios", "rotate_right", "edit_document", "edit_note", "post_add", "pageview", "add_photo_alternate", "photo_library", "unfold_less", "fit_screen", "center_focus_strong", "adjust", "ink_highlighter", "emoji_symbols", "flare", "preview", "cloud_sync", "list","brush"]);var S='.dwi,.material-symbols-outlined,.rec-search-icon';function ic(e){var t=(e.textContent||'').trim();if(R.has(t)){if(e.getAttribute('data-dwi')!==t)e.setAttribute('data-dwi',t)}else if(e.hasAttribute('data-dwi'))e.removeAttribute('data-dwi')}function scan(n){if(n.nodeType===3){var p=n.parentElement;if(p&&p.matches(S))ic(p);return}if(n.nodeType!==1)return;if(n.matches(S))ic(n);n.querySelectorAll(S).forEach(ic)}new MutationObserver(function(ms){for(var i=0;i<ms.length;i++){var m=ms[i];if(m.type==='characterData'){var p=m.target.parentElement;if(p&&p.matches(S))ic(p)}else{m.addedNodes.forEach(scan);if(m.target.matches&&m.target.matches(S))ic(m.target)}}}).observe(document.documentElement,{childList:true,subtree:true,characterData:true});window.DWI={register:function(n,d){R.add(n)},has:function(n){return R.has(n)}}})();</script>
 <link rel="stylesheet" id="dwi-mindmap" href="css/02-dwi-mindmap.css"><script>try{window.DWI&&DWI.register('mindmap')}catch(e){}</script>
 <link rel="stylesheet" id="dwi-graph" href="css/03-dwi-graph.css"><script>try{window.DWI&&DWI.register('graph')}catch(e){}</script>
@@ -74,185 +74,12 @@
   <div id="scTip" aria-live="polite"></div>
   <button id="scTipToggle" type="button"></button>
   <div class="loading-text-wrap">
-    <p class="loading-text">Loading Sugarcane v258…</p>
+    <p class="loading-text">Loading Sugarcane v261…</p>
     <div id="loadingAddonText"></div>
   </div>
 </div>
 
-<script>
-/* ═══════════════════════════════════════════════════════════════════════
-   SUGARCANE ADD-ON RUNTIME
-   Reads the same-origin library created by app.html. Enabled add-ons are
-   loaded before the editor is revealed, so their changes are immediately
-   present. A full reload is used when the library changes because CSS,
-   markup, and arbitrary add-on JS may all have side effects.
-═══════════════════════════════════════════════════════════════════════ */
-window.SugarcaneAddons = (function(){
-  const LIST_KEY = 'sugarcane_addons';
-  const ENABLED_KEY = 'sugarcane_addons_enabled';
-  const REVISION_KEY = 'sugarcane_addons_revision';
-  let applied = [];
-  let loadingPromise = null;
-  let lastRevision = null;
-
-  function enabled(){ return localStorage.getItem(ENABLED_KEY) === 'true'; }
-  function list(){ try { return JSON.parse(localStorage.getItem(LIST_KEY) || '[]') || []; } catch(e){ return []; } }
-  function setStatus(text){ const el=document.getElementById('loadingAddonText'); if(el) el.textContent=text||''; }
-  function abs(url){
-    try{
-      const u=new URL(url, location.href);
-      if(u.protocol!=='http:' && u.protocol!=='https:') return '';
-      return u.href;
-    }catch(e){ return ''; }
-  }
-  function addNode(node){ if(node) { node.dataset.sugarcaneAddon='true'; applied.push(node); } return node; }
-  async function fetchText(url){
-    const r=await fetch(url, {cache:'no-cache'});
-    if(!r.ok) throw new Error('HTTP '+r.status);
-    return await r.text();
-  }
-  async function applyOne(addon, index, total){
-    setStatus('Loading add-on: ' + (addon.name || 'Untitled') + ' (' + index + '/' + total + ')');
-    const group = [];
-    if(addon.css){
-      const href=abs(addon.css);
-      if(href){
-        const link=document.createElement('link'); link.rel='stylesheet'; link.href=href; link.dataset.sugarcaneAddon=addon.id; document.head.appendChild(link); group.push(link); applied.push(link);
-        await new Promise(resolve=>{ let done=false; const finish=()=>{if(done)return;done=true;resolve();}; link.addEventListener('load',finish,{once:true}); link.addEventListener('error',finish,{once:true}); setTimeout(finish,5000); });
-      }
-    }
-    if(addon.html){
-      const url=abs(addon.html);
-      if(url){
-        const html=await fetchText(url);
-        const holder=document.createElement('div');
-        holder.dataset.sugarcaneAddon=addon.id;
-        holder.innerHTML=html;
-        while(holder.firstChild){ const node=holder.firstChild; document.body.appendChild(node); group.push(node); applied.push(node); }
-      }
-    }
-    if(addon.js){
-      const src=abs(addon.js);
-      if(src){
-        await new Promise((resolve,reject)=>{
-          const script=document.createElement('script');
-          script.src=src; script.async=false; script.dataset.sugarcaneAddon=addon.id;
-          script.onload=()=>{ applied.push(script); resolve(); };
-          script.onerror=()=>reject(new Error('Could not load JavaScript')); document.body.appendChild(script);
-        });
-      }
-    }
-    return group;
-  }
-  function rollbackApplied(){
-    for(const node of applied.splice(0).reverse()) { try{ node.remove(); }catch(e){} }
-  }
-  async function load(){
-    if(loadingPromise) return loadingPromise;
-    loadingPromise=(async()=>{
-      // Wait until the whole editor DOM exists so add-on HTML/JS can safely
-      // target Sugarcane elements regardless of where this loader sits in the document.
-      if(document.readyState === 'loading') await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, {once:true}));
-      setStatus('Checking add-ons…');
-      lastRevision=localStorage.getItem(REVISION_KEY)||'';
-      if(!enabled()) { setStatus(''); return []; }
-      const addons=list().filter(a=>a && a.enabled);
-      if(!addons.length){ setStatus(''); return []; }
-      const loaded=[];
-      for(let i=0;i<addons.length;i++){
-        try{ await applyOne(addons[i],i+1,addons.length); loaded.push(addons[i]); }
-        catch(e){ console.error('[Sugarcane Add-on]', addons[i]?.name, e); setStatus('Add-on failed: '+(addons[i]?.name||'Untitled')); }
-      }
-      if(loaded.length) setStatus('Loaded '+loaded.length+' add-on'+(loaded.length===1?'':'s'));
-      else setStatus('');
-      return loaded;
-    })();
-    return loadingPromise;
-  }
-  function installStorageListener(){
-    window.addEventListener('storage', e=>{
-      if(e.key===ENABLED_KEY || e.key===LIST_KEY || e.key===REVISION_KEY){
-        // A reload is intentional: it guarantees add-on JS side-effects are gone.
-        location.reload();
-      }
-    });
-  }
-  installStorageListener();
-  return {load,enabled,list,rollbackApplied,get applied(){return applied.slice();}};
-})();
-window.__sugarcaneAddonReady = window.SugarcaneAddons.load();
-
-// Never allow an unreachable add-on asset to trap Sugarcane on the loading screen.
-// Failed or slow add-ons are skipped and the editor is allowed to continue.
-// Also enforces a minimum visible time for the loading screen so it never just flashes.
-/* ── Loading-screen tips ─────────────────────────────────────────────
-   Fetched from sceditortips.txt (one tip per line). If they can't be
-   loaded, neither the tips nor the Hide/Show button are displayed. */
-(function(){
-  const URL_ = 'https://mahi902.github.io/Oryn/data/text/sceditortips.txt';
-  const KEY = 'sc_hide_tips';
-  const tipEl = document.getElementById('scTip');
-  const btn = document.getElementById('scTipToggle');
-  const screen = document.getElementById('loadingScreen');
-  if (!tipEl || !btn || !screen) return;
-  let tips = [], last = -1, timer = null;
-  const hidden = () => { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } };
-  const setHidden = v => { try { v ? localStorage.setItem(KEY, '1') : localStorage.removeItem(KEY); } catch (e) {} };
-  function pick() {
-    if (tips.length < 2) return tips[0] || '';
-    let i; do { i = Math.floor(Math.random() * tips.length); } while (i === last);
-    last = i; return tips[i];
-  }
-  function showTip() {
-    if (screen.style.display === 'none') { clearInterval(timer); timer = null; return; }
-    tipEl.classList.remove('show');
-    setTimeout(() => { tipEl.textContent = pick(); tipEl.classList.add('show'); }, 250);
-  }
-  function apply() {
-    const h = hidden();
-    btn.textContent = h ? 'Show tips' : 'Hide tips';
-    clearInterval(timer); timer = null;
-    if (h) { tipEl.style.display = 'none'; tipEl.classList.remove('show'); return; }
-    tipEl.style.display = 'block';
-    tipEl.textContent = pick(); requestAnimationFrame(() => tipEl.classList.add('show'));
-    timer = setInterval(showTip, 4000);
-  }
-  btn.addEventListener('click', () => { setHidden(!hidden()); apply(); });
-  const ctrl = ('AbortController' in window) ? new AbortController() : null;
-  const to = setTimeout(() => { try { ctrl && ctrl.abort(); } catch (e) {} }, 5000);
-  fetch(URL_, ctrl ? { signal: ctrl.signal, cache: 'force-cache' } : { cache: 'force-cache' })
-    .then(r => { if (!r.ok) throw 0; return r.text(); })
-    .then(t => {
-      clearTimeout(to);
-      tips = t.split(/\r?\n/).map(x => x.trim()).filter(x => x && x[0] !== '#');
-      if (!tips.length) return;
-      btn.style.display = 'block';
-      apply();
-    })
-    .catch(() => { clearTimeout(to); /* silently skip: no tips, no button */ });
-})();
-const MIN_LOADING_SCREEN_MS = 2000;
-const __loadingScreenShownAt = Date.now();
-function waitForSugarcaneAddons(){
-  const addonPromise = Promise.resolve(window.__sugarcaneAddonReady).catch(err => {
-    console.error('[Sugarcane Add-on] startup error', err);
-    return [];
-  });
-  const addonsSettled = Promise.race([
-    addonPromise,
-    new Promise(resolve => setTimeout(() => {
-      console.warn('[Sugarcane Add-on] startup timed out; continuing without waiting further');
-      resolve([]);
-    }, 12000))
-  ]);
-  return addonsSettled.then(result => {
-    const elapsed = Date.now() - __loadingScreenShownAt;
-    const remaining = MIN_LOADING_SCREEN_MS - elapsed;
-    if (remaining <= 0) return result;
-    return new Promise(resolve => setTimeout(() => resolve(result), remaining));
-  });
-}
-</script>
+<script src="js/core/00-addon-runtime.js"></script>
 
 <!-- ═══════════════════════════════════════════════════════
      CONVERTER APP (scd2pdf / scd2jpg / old2new)
