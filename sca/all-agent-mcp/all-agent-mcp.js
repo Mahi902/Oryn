@@ -4276,7 +4276,7 @@
   });
 
   // ── Insert chart ─────────────────────────────────────────────────────
-  // The editor's chart maker is a same-origin iframe (ColorLabs/chartmaker1.html). Its wizard
+  // The editor's chart maker is a same-origin iframe (tools/colorlabs/chartmaker1.html). Its wizard
   // state is plain script variables, so this fills them in and presses its own Insert logic.
   const CHART_TYPES_OK = ['bar','line','pie','doughnut','radar','polararea'];
   reg('insertchart', 'rest', 'action', 'insertchart <type>; <title>; <label=value>; <label=value> … — insert a chart image at the cursor. type is bar, line, pie, doughnut, radar or polarArea. Use _ for spaces inside a label. Example: insertchart bar; Sales 2026; Jan=10; Feb=20; Mar=15', (src) => {

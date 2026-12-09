@@ -390,7 +390,7 @@ const POPUP_COLLAPSE_KEYS = {
    COLOR CHOOSER  — ColorLabs colorchooser1.html integration
    ════════════════════════════════════════════════════════════════ */
 (function(){
-  const CC_URL = 'https://mahi902.github.io/Oryn/ColorLabs/colorchooser1.html';
+  const CC_URL = 'https://mahi902.github.io/Oryn/tools/colorlabs/colorchooser1.html';
   let _ccTargetId = null;  // ID of the hidden <input type="color"> we're controlling
   let _ccCallback = null;  // optional extra callback after color applied
 
@@ -625,7 +625,7 @@ const POPUP_COLLAPSE_KEYS = {
    ACTION CONFIRMATION  — ColorLabs actionconfirmation1.html integration
    ════════════════════════════════════════════════════════════════ */
 (function(){
-  const AC_URL = 'https://mahi902.github.io/Oryn/ColorLabs/actionconfirmation1.html';
+  const AC_URL = 'https://mahi902.github.io/Oryn/tools/colorlabs/actionconfirmation1.html';
   let _acCallback = null;
 
   /* Theme helper */
@@ -712,7 +712,7 @@ const POPUP_COLLAPSE_KEYS = {
    INSERT DRAW  — ColorLabs draw1.html integration
    ════════════════════════════════════════════════════════════════ */
 (function(){
-  const DRAW_URL = 'https://mahi902.github.io/Oryn/ColorLabs/draw1.html';
+  const DRAW_URL = 'https://mahi902.github.io/Oryn/tools/colorlabs/draw1.html';
 
   function _drawTheme(){
     return document.body.classList.contains('dark') ? 'dark' : 'light';
@@ -1141,7 +1141,7 @@ const POPUP_COLLAPSE_KEYS = {
    INSERT CHART  — ColorLabs chartmaker1.html integration
    ════════════════════════════════════════════════════════════════ */
 (function(){
-  const CHART_URL = 'https://mahi902.github.io/Oryn/ColorLabs/chartmaker1.html';
+  const CHART_URL = 'https://mahi902.github.io/Oryn/tools/colorlabs/chartmaker1.html';
 
   function _chartTheme(){
     return document.body.classList.contains('dark') ? 'dark' : 'light';
