@@ -201,6 +201,7 @@ export class Bridge {
       case 'disable': {
         const min = parseFloat(rest[0]); this.disabled = min > 0 ? Date.now() + min * 60000 : -1;
         await this.state.storage.put('disabled', this.disabled); this.log('system', 'terminal', 'relay disabled');
+        P('relay disabled' + (min > 0 ? ' for ' + min + ' min' : ' until you run enable')); break; }
       case 'enable': this.disabled = 0; await this.state.storage.put('disabled', 0); this.log('system', 'terminal', 'relay enabled'); P('relay enabled'); break;
       case 'test': {
         if (!['on', 'off'].includes(arg)) { P('test mode is ' + (this.testMode ? 'on' : 'off') + '. use: test on|off'); break; }
