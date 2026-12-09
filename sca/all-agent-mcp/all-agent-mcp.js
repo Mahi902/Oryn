@@ -7898,7 +7898,7 @@
       '</ol>' +
       '<h4>Part 5 &middot; Control access from the relay terminal</h4>' +
       '<ol>' +
-        '<li>Open your <b>Worker URL</b> in a browser. It is a black terminal. Run ' + chip('connect YOUR-SECRET') + ' (the secret is the last part of your Connector URL), then ' + chip('help') + '.</li>' +
+        '<li>Open your <b>Worker URL</b> in a browser. It is a black terminal. Run ' + chip('connect') + ' and paste your Connector URL after it, then ' + chip('help') + '.</li>' +
         '<li>' + chip('status') + ', ' + chip('agents') + ' and ' + chip('history 30') + ' show what is connected and everything the agents and you have done.</li>' +
         '<li><b>Instead of regenerating the URL:</b> ' + chip('kick all') + ' removes every agent, ' + chip('mode locked') + ' stops new agents joining, ' + chip('mode ask') + ' makes them wait for your approval, and ' + chip('disable 10') + ' pauses the relay for 10 minutes (' + chip('enable') + ' undoes it).</li>' +
         '<li>' + chip('link') + ' prints the Connector URL again if you lose it.</li>' +
