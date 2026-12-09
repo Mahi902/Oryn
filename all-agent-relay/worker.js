@@ -100,7 +100,7 @@ async function run(line){
   if(c==='exit'){secret='';localStorage.removeItem('aam_secret');setConn();return}
   if(c==='relays'){if(!saved.length){put('none saved. use: connect <secret>');return}
     for(var i=0;i<saved.length;i++){var s2=saved[i];try{var r=await api(s2,'status');put((s2===secret?'* ':'  ')+short(s2)+'  '+r.out.filter(function(x){return /^(relay|editor|agents)/.test(x)}).map(function(x){return x.replace(/\\s+/g,' ')}).join(' | '))}catch(e){put('  '+short(s2)+'  unreachable')}}return}
-  if(!secret){put('no relay selected. run: connect <secret>');if(c==='help')put('after connect: status agents history board toasts demo test join as say leave disable enable kick relays clear exit');return}
+  if(!secret){put('no relay selected. run: connect <secret>');if(c==='help')put('after connect: status agents history board toasts demo test join as say leave disable enable kick mode link unban relays clear exit');return}
   try{var r=await api(secret,line);r.out.forEach(put)}catch(e){put('request failed: '+e.message)}
 }
 inp.addEventListener('keydown',function(e){
@@ -175,7 +175,7 @@ export class Bridge {
         P('status                 relay overview'); P('relays                 relays saved in this browser (client side)'); P('agents                 connected agents'); P('history [n] [client|agent|system]   full history'); P('board / toasts [n]    agent board / editor toasts');
         P('demo                   run a scripted demo (fake agent joins, posts, replies)'); P('test on|off           test mode (lets you act as a fake agent)'); P('join <name>           [test] join as a fake agent'); P('as <name> <tool> [json]   [test] call a relay tool as that fake agent');
         P('say <text>             [test] reply as last fake agent'); P('leave [name]          [test] remove fake agent(s)'); P('disable [minutes]     temporarily disable the relay (no minutes = until enable)'); P('enable                 turn the relay back on');
-        P('kick <#code>           remove an agent'); P('clear history | wipe board'); P('clear / connect <secret> / exit   (terminal only)'); break;
+        P('kick <#code|all>       remove an agent, or everyone'); P('mode open|ask|locked   who may join with the link'); P('link                   show the agent link'); P('unban                  allow kicked sessions back'); P('clear history | wipe board'); P('clear / connect <secret> / exit   (terminal only)'); break;
       case 'status': {
         const ag = agents(); P('relay     ' + (this.isOff() ? 'DISABLED' + (this.disabled > 0 ? ' until ' + hm(this.disabled) : '') : 'running') + '  (v' + RELAY_VERSION + ')');
         P('editor    ' + (this.tab() ? 'tab connected' : 'no tab connected')); P('join      ' + this.join); P('test mode ' + (this.testMode ? 'ON' : 'off'));
@@ -219,8 +219,15 @@ export class Bridge {
         const ids = Object.keys(this.sessions).filter(k => this.sessions[k].fake && (!arg || this.fakeSid(arg) === k));
         for (const id of ids) await this.removeAgent(id, 'kicked'); P('removed ' + ids.length + ' fake agent(s)'); break; }
       case 'kick': {
+        if (arg === 'all') { const ids = Object.keys(this.sessions); for (const id of ids) await this.removeAgent(id, 'kicked'); P('removed ' + ids.length + ' agent(s). they cannot return; use unban to allow old sessions again'); break; }
         const code = arg.replace('#', ''); const e = Object.entries(this.sessions).find(([, s]) => s.code === code);
         if (!e) { P('no agent with code ' + code); break; } await this.removeAgent(e[0], 'kicked'); P('removed ' + this.label(e[1])); break; }
+      case 'link': P('agent link (MCP): ' + this.origin + '/mcp/' + this.secret); P('editor link (ws):  ' + this.origin.replace(/^http/, 'ws') + '/ws/' + this.secret); break;
+      case 'mode': {
+        if (!['open', 'ask', 'locked'].includes(arg)) { P('join mode is ' + this.join + '. use: mode open|ask|locked'); break; }
+        this.join = arg; await this.state.storage.put('join', arg); this.log('system', 'terminal', 'join mode ' + arg);
+        P('join mode ' + arg + (arg === 'locked' ? ': no new agents can join' : arg === 'ask' ? ': new agents need your approval' : ': anyone with the link joins instantly') + '. (the editor tab may set it again when it reconnects)'); break; }
+      case 'unban': this.banned = []; await this.save(); P('ban list cleared'); break;
       case 'demo': {
         const was = this.testMode; if (!was) { this.testMode = true; await this.state.storage.put('testMode', true); }
         const sid = 'fake-' + crypto.randomUUID(); const s = this.mkSession(); s.fake = true; s.status = 'active'; this.sessions[sid] = s; this.fakeLast = sid;
