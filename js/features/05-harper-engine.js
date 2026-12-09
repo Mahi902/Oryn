@@ -1,5 +1,5 @@
 
-  import { binaryInlined, WorkerLinter } from '../vendor/harper.js';
+  import { binaryInlined, WorkerLinter } from '../../vendor/harper.js';
 
   window.HarperEngine = {
       linter: null,
