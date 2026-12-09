@@ -104,10 +104,13 @@ async function run(line){
   try{var r=await api(secret,line);r.out.forEach(put)}catch(e){put('request failed: '+e.message)}
 }
 inp.addEventListener('keydown',function(e){
-  if(e.key==='Enter'){var v=inp.value;inp.value='';if(v.trim()){hist.push(v);hi=hist.length}run(v)}
+  if(e.key==='Enter'){var v=inp.value;inp.value='';if(v.trim()){hist.push(v);hi=hist.length}runMany(v.split(' && '))}
   else if(e.key==='ArrowUp'){if(hi>0){hi--;inp.value=hist[hi]}e.preventDefault()}
   else if(e.key==='ArrowDown'){if(hi<hist.length){hi++;inp.value=hist[hi]||''}e.preventDefault()}
 });
+async function runMany(list){for(var i=0;i<list.length;i++){if(list[i].trim())await run(list[i].trim())}}
+inp.addEventListener('paste',function(e){var t=(e.clipboardData||window.clipboardData).getData('text');if(t.indexOf('\\n')<0)return;e.preventDefault();
+  var l=t.split('\\n').map(function(x){return x.trim()}).filter(Boolean);l.forEach(function(x){hist.push(x)});hi=hist.length;runMany(l)});
 document.addEventListener('click',function(){inp.focus()});
 put('All Agent MCP relay is running. Type connect, then paste your connector link. Or help.');setConn();
 if(secret)run('status');
