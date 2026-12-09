@@ -1,0 +1,1 @@
+document.addEventListener('dblclick',function(e){var i=e.target;if(i&&i.tagName==='IMG'&&i.dataset&&i.dataset.mapState){e.preventDefault();e.stopPropagation();window.openMapModal(i);}},true);
