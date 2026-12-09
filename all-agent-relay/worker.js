@@ -177,7 +177,7 @@ export class Bridge {
       case 'help':
         P('status                 relay overview'); P('relays                 relays saved in this browser (client side)'); P('agents                 connected agents'); P('history [n] [client|agent|system]   full history'); P('board / toasts [n]    agent board / editor toasts');
         P('demo                   run a scripted demo (fake agent joins, posts, replies)'); P('test on|off           test mode (lets you act as a fake agent)'); P('join <name>           [test] join as a fake agent'); P('as <name> <tool> [json]   [test] call a relay tool as that fake agent');
-        P('say <text>             [test] reply as last fake agent'); P('leave [name]          [test] remove fake agent(s)'); P('disable [minutes]     temporarily disable the relay (no minutes = until enable)'); P('enable                 turn the relay back on');
+        P('say <text>             [test] reply as last fake agent'); P('eyecycle [seconds]     [test] last fake agent cycles through every eye emotion'); P('leave [name]          [test] remove fake agent(s)'); P('disable [minutes]     temporarily disable the relay (no minutes = until enable)'); P('enable                 turn the relay back on');
         P('kick <#code|all>       remove an agent, or everyone'); P('mode open|ask|locked   who may join with the link'); P('link                   show the agent link'); P('unban                  allow kicked sessions back'); P('clear history | wipe board'); P('clear / connect <secret> / exit   (terminal only)'); break;
       case 'status': {
         const ag = agents(); P('relay     ' + (this.isOff() ? 'DISABLED' + (this.disabled > 0 ? ' until ' + hm(this.disabled) : '') : 'running') + '  (v' + RELAY_VERSION + ')');
@@ -225,6 +225,16 @@ export class Bridge {
         if (arg === 'all') { const ids = Object.keys(this.sessions); for (const id of ids) await this.removeAgent(id, 'kicked'); P('removed ' + ids.length + ' agent(s). they cannot return; use unban to allow old sessions again'); break; }
         const code = arg.replace('#', ''); const e = Object.entries(this.sessions).find(([, s]) => s.code === code);
         if (!e) { P('no agent with code ' + code); break; } await this.removeAgent(e[0], 'kicked'); P('removed ' + this.label(e[1])); break; }
+      case 'eyecycle': {
+        if (!this.testMode || !this.sessions[this.fakeLast]) { P('no fake agent. use: test on, then join <name>'); break; }
+        const secs = Math.max(0.5, Math.min(5, parseFloat(rest[0]) || 2)); const sid = this.fakeLast;
+        const run = async (n, a) => { const r = await this.callTool(sid, 'run_command', { name: n, args: a || '' }); return r.content.map(c => c.text || '').join('\n'); };
+        P(await run('eyeopen', 'center'));
+        const m = (await run('eyeemotions')).match(/Eye emotions: ([^.]*)\./);
+        if (!m) { P('could not read the emotion list. is the editor connected and Allow UI Control on?'); break; }
+        const list = m[1].split(',').map(x => x.trim()).filter(Boolean).slice(0, 40);
+        for (const e of list) { const r = await run('eyeemotion', e + ' ' + secs); P(e + ': ' + r.split('\n')[0].slice(0, 100)); await sleep(secs * 1000); }
+        P('done. ' + list.length + ' emotions. eye is still open (eyeclose to remove).'); break; }
       case 'link': P('agent link (MCP): ' + this.origin + '/mcp/' + this.secret); P('editor link (ws):  ' + this.origin.replace(/^http/, 'ws') + '/ws/' + this.secret); break;
       case 'mode': {
         if (!['open', 'ask', 'locked'].includes(arg)) { P('join mode is ' + this.join + '. use: mode open|ask|locked'); break; }
