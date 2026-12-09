@@ -78,38 +78,30 @@ export default {
 
 const TERMINAL_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>All Agent MCP</title>
 <style>
-:root{--bg:#0b0f17;--panel:#111827;--line:#1f2a3d;--fg:#d6e0f0;--dim:#7d8ca6;--acc:#4c8dff;--ok:#3ddc97;--err:#ff6b6b}
-@media(prefers-color-scheme:light){:root{--bg:#eef2f8;--panel:#fff;--line:#d5deeb;--fg:#17202e;--dim:#667389;--acc:#2563eb;--ok:#0f9d6a;--err:#d93a3a}}
-*{box-sizing:border-box}html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 ui-monospace,SFMono-Regular,Consolas,Menlo,monospace}
-.win{display:flex;flex-direction:column;height:100%;max-width:980px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
-.bar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px 12px 0 0}
-.dot{width:10px;height:10px;border-radius:50%;background:var(--dim)}.dot.on{background:var(--ok)}.dot.off{background:var(--err)}
-.ttl{font-weight:600}.sub{color:var(--dim);margin-left:auto;font-size:12px}
-#log{flex:1;overflow:auto;padding:14px;background:var(--panel);border:1px solid var(--line);border-top:0;white-space:pre-wrap;word-break:break-word}
-.row{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px}
-.p{color:var(--acc)}input{flex:1;background:transparent;border:0;outline:0;color:var(--fg);font:inherit}
-.c{color:var(--acc)}.d{color:var(--dim)}.e{color:var(--err)}.o{color:var(--ok)}
-</style></head><body><div class="win"><div class="bar"><span class="dot" id="dot"></span><span class="ttl">All Agent MCP</span><span class="sub" id="sub">relay online</span></div>
-<div id="log"></div><div class="row"><span class="p" id="ps">&gt;</span><input id="in" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus></div></div>
+html,body{height:100%;margin:0;background:#000;color:#fff;font:14px/1.4 ui-monospace,Consolas,Menlo,monospace}
+#log{height:calc(100% - 28px);overflow:auto;padding:8px;white-space:pre-wrap;word-break:break-word;box-sizing:border-box}
+.row{display:flex;height:28px;padding:0 8px;box-sizing:border-box;align-items:center}
+input{flex:1;background:#000;border:0;outline:0;color:#fff;font:inherit;margin-left:8px}
+</style></head><body><div id="log"></div><div class="row"><span id="ps">&gt;</span><input id="in" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus></div>
 <script>
-var log=document.getElementById('log'),inp=document.getElementById('in'),dot=document.getElementById('dot'),sub=document.getElementById('sub'),ps=document.getElementById('ps');
+var log=document.getElementById('log'),inp=document.getElementById('in'),ps=document.getElementById('ps');
 var secret=localStorage.getItem('aam_secret')||'',saved=[];try{saved=JSON.parse(localStorage.getItem('aam_relays')||'[]')}catch(e){}
 var hist=[],hi=0;
-function put(t,c){var d=document.createElement('div');if(c)d.className=c;d.textContent=t;log.appendChild(d);log.scrollTop=log.scrollHeight}
+function put(t){var d=document.createElement('div');d.textContent=t;log.appendChild(d);log.scrollTop=log.scrollHeight}
 function short(s){return s.slice(0,6)+'...'+s.slice(-4)}
-function setConn(){ps.textContent=secret?short(secret)+' >':'>';dot.className='dot'+(secret?' on':'');sub.textContent=secret?'connected to '+short(secret):'no relay selected'}
+function setConn(){ps.textContent=secret?short(secret)+' >':'>'}
 async function api(sec,cmd){var r=await fetch('/term/'+sec,{method:'POST',body:JSON.stringify({cmd:cmd})});if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
 async function run(line){
-  put((secret?short(secret):'')+' > '+line,'d');var a=line.trim().split(/\\s+/),c=(a[0]||'').toLowerCase();
+  put(ps.textContent+' '+line);var a=line.trim().split(/\\s+/),c=(a[0]||'').toLowerCase();
   if(!c)return;
   if(c==='clear'&&!a[1]){log.innerHTML='';return}
-  if(c==='connect'){var s=a[1]||'';if(!/^[A-Za-z0-9_-]{24,64}$/.test(s)){put('usage: connect <secret>  (the secret in your relay URL, 24-64 chars)','e');return}
-    secret=s;localStorage.setItem('aam_secret',s);if(saved.indexOf(s)<0){saved.push(s);localStorage.setItem('aam_relays',JSON.stringify(saved))}setConn();put('selected '+short(s),'o');return}
-  if(c==='exit'){secret='';localStorage.removeItem('aam_secret');setConn();put('disconnected','d');return}
-  if(c==='relays'){if(!saved.length){put('no relays saved. use: connect <secret>','d');return}
-    for(var i=0;i<saved.length;i++){var s2=saved[i];try{var r=await api(s2,'status');put((s2===secret?'* ':'  ')+short(s2)+'  '+r.out.filter(function(x){return /^(relay|editor|agents)/.test(x)}).map(function(x){return x.replace(/\\s+/g,' ')}).join(' | '))}catch(e){put('  '+short(s2)+'  unreachable','e')}}return}
-  if(!secret){put('no relay selected. run: connect <secret>   (type help)','e');if(c==='help')put('commands (after connect): status agents history board toasts demo test join as say leave disable enable kick relays clear exit','d');return}
-  try{var r=await api(secret,line);r.out.forEach(function(x){put(x,/^relay\\s+DISABLED/.test(x)?'e':'')})}catch(e){put('request failed: '+e.message,'e')}
+  if(c==='connect'){var s=a[1]||'';if(!/^[A-Za-z0-9_-]{24,64}$/.test(s)){put('usage: connect <secret>');return}
+    secret=s;localStorage.setItem('aam_secret',s);if(saved.indexOf(s)<0){saved.push(s);localStorage.setItem('aam_relays',JSON.stringify(saved))}setConn();put('selected '+short(s));return}
+  if(c==='exit'){secret='';localStorage.removeItem('aam_secret');setConn();return}
+  if(c==='relays'){if(!saved.length){put('none saved. use: connect <secret>');return}
+    for(var i=0;i<saved.length;i++){var s2=saved[i];try{var r=await api(s2,'status');put((s2===secret?'* ':'  ')+short(s2)+'  '+r.out.filter(function(x){return /^(relay|editor|agents)/.test(x)}).map(function(x){return x.replace(/\\s+/g,' ')}).join(' | '))}catch(e){put('  '+short(s2)+'  unreachable')}}return}
+  if(!secret){put('no relay selected. run: connect <secret>');if(c==='help')put('after connect: status agents history board toasts demo test join as say leave disable enable kick relays clear exit');return}
+  try{var r=await api(secret,line);r.out.forEach(put)}catch(e){put('request failed: '+e.message)}
 }
 inp.addEventListener('keydown',function(e){
   if(e.key==='Enter'){var v=inp.value;inp.value='';if(v.trim()){hist.push(v);hi=hist.length}run(v)}
@@ -117,7 +109,7 @@ inp.addEventListener('keydown',function(e){
   else if(e.key==='ArrowDown'){if(hi<hist.length){hi++;inp.value=hist[hi]||''}e.preventDefault()}
 });
 document.addEventListener('click',function(){inp.focus()});
-put('All Agent MCP relay terminal','c');put('Relay is running. Pair a tab from Sugarcane > Agent Configuration > Bridge mode.','d');put('Type connect <secret> to manage a relay, or help.','d');setConn();
+put('All Agent MCP relay is running. Type connect <secret>, or help.');setConn();
 if(secret)run('status');
 </script></body></html>`;
 
