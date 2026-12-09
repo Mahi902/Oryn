@@ -6,7 +6,7 @@
 //    NEVER_CACHE  → Network-only (live data endpoints)
 // ============================================================
 
-const SHELL_CACHE = 'dwp-shell-v5832';
+const SHELL_CACHE = 'dwp-shell-v5833';
 const LIB_CACHE   = 'dwp-libs-v5800';
 // On-device sentence-prediction runtime (vendor/ai/*, ~30 MB). Kept in its own cache that is NOT
 // versioned with the shell, so a shell version bump never forces users to re-download it.
@@ -589,6 +589,9 @@ self.addEventListener('activate', event => {
 // ─────────────────────────────────────────────────────────────
 //  FETCH — route each request to the right strategy
 // ─────────────────────────────────────────────────────────────
+// Old root URL -> current location (kept so old links / bookmarks / apps keep working)
+const LEGACY_PATHS = {"ctab.json": "data/json/ctab.json", "customlinks.json": "data/json/customlinks.json", "ffonts.json": "data/json/ffonts.json", "pmarg.json": "data/json/pmarg.json", "textstyles.json": "data/json/textstyles.json", "uib.json": "data/json/uib.json", "aed.txt": "data/text/aed.txt", "bsa.txt": "data/text/bsa.txt", "sceditortips.txt": "data/text/sceditortips.txt", "spterm.txt": "data/text/spterm.txt", "textfonts.txt": "data/text/textfonts.txt", "words.txt": "data/text/words.txt"};
+
 self.addEventListener('fetch', event => {
   const { request } = event;
   const url = request.url;
@@ -605,6 +608,15 @@ self.addEventListener('fetch', event => {
   if (url.startsWith(OWN_ORIGIN + BASE_PATH + 'vendor/ai/')) {
     event.respondWith(aiRuntime(request));
     return;
+  }
+
+  // ── Legacy root URLs (data files moved into data/): serve from the new location ──
+  if (url.startsWith(OWN_ORIGIN + BASE_PATH)) {
+    const legacyTarget = LEGACY_PATHS[decodeURIComponent(new URL(url).pathname.slice(BASE_PATH.length))];
+    if (legacyTarget) {
+      event.respondWith(cacheFirst(new Request(OWN_ORIGIN + BASE_PATH + legacyTarget), SHELL_CACHE));
+      return;
+    }
   }
 
   // ── Never-cache: live data / auth ──────────────────────────
