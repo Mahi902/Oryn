@@ -190,7 +190,7 @@ window.SCToggles=(function(){
 
 /* v152 — SCTheme: Theme Panel for users tagged "verified" in su.json */
 window.SCTheme=(function(){
-  const SU_URL='https://mahi902.github.io/Oryn/su.json';
+  const SU_URL='https://mahi902.github.io/Oryn/data/json/su.json';
   const IMG='https://mahi902.github.io/Oryn/img/verifiedonlybottomright.png';
   const PK='sc-theme-prefs', VK='sc-theme-verified';
   const t0=Date.now();

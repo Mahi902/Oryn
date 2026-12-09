@@ -5480,7 +5480,7 @@
       if(!elAllowed('content')) throw new Error(denyMsg('document content'));
       if(eff('commandAccess') === 'off') throw new Error('Exporting is off for you: commands are turned off in Agent Permissions.');
       if(typeof S === 'undefined' || typeof doExportWithOpts !== 'function') throw new Error('The export engine is not ready yet.');
-      if(relayVer < 2) throw new Error('Your relay Worker is out of date, so files cannot be sent. Tell the user to re-deploy the all-agent-relay folder of their Oryn fork on Cloudflare, then try again.');
+      if(relayVer < 2) throw new Error('Your relay Worker is out of date, so files cannot be sent. Tell the user to re-deploy the relays/all-agent-relay folder of their Oryn fork on Cloudflare, then try again.');
       hookDownloads();
       const total = document.querySelectorAll('#editorArea .page').length;
       const prevFilter = S.exportPageFilter, prevTech = EXP.pdfTech, prevTxt = EXP.txtFmt, prevImg = EXP.jpgFmt;
@@ -7883,7 +7883,7 @@
       '<ol>' +
         '<li>Go to <b>github.com/mahi902/Oryn</b> and tap <b>Fork</b>, then <b>Create fork</b>.</li>' +
         '<li>Go to <b>dash.cloudflare.com</b> &rarr; <b>Workers &amp; Pages</b> &rarr; <b>Create application</b> &rarr; <b>Import a repository</b>, choose <b>GitHub</b> and pick your forked <b>Oryn</b>.</li>' +
-        '<li>Fill the boxes by hand, lowercase, no spaces:<br>Project name: ' + chip('all-agent-mcp') + '<br>Root directory: ' + chip('all-agent-relay') + '<br>Deploy command: ' + chip('npx wrangler deploy') + '<br>Build command: leave empty</li>' +
+        '<li>Fill the boxes by hand, lowercase, no spaces:<br>Project name: ' + chip('all-agent-mcp') + '<br>Root directory: ' + chip('relays/all-agent-relay') + '<br>Deploy command: ' + chip('npx wrangler deploy') + '<br>Build command: leave empty</li>' +
         '<li>Tap <b>Save and Deploy</b>, then copy the address ending in <code>workers.dev</code>. That is your <b>Worker URL</b>.</li>' +
       '</ol>' +
       '<h4>Part 2 &middot; Link the relay to this editor (once)</h4>' +
@@ -7927,7 +7927,7 @@
         '<li><b>&ldquo;Retrying&hellip;&rdquo;</b>: the Relay Worker URL has a typo or the relay is not deployed.</li>' +
         '<li><b>Agent says the tab is not connected</b>: turn Bridge mode on and keep the tab awake.</li>' +
         '<li><b>Agent says a permission is off</b>: turn on the switch it names.</li>' +
-        '<li><b>Cloudflare build fails</b>: check that Root directory is all-agent-relay.</li>' +
+        '<li><b>Cloudflare build fails</b>: check that Root directory is relays/all-agent-relay.</li>' +
       '</ul>' +
       '<p class="aam-g-note">Agents only act within the switches you turn on and cannot change them. Turn Bridge mode off when not in use. Never share your Connector URL or any token. If an agent should no longer have access, kick it rather than changing the URL.</p>' +
       '<p class="aam-g-note">Open this guide any time with <code>/guide</code>.</p>';

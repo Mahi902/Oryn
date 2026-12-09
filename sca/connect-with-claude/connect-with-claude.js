@@ -2275,7 +2275,7 @@
         '<li>Go to <b>dash.cloudflare.com</b> and sign in.</li>' +
         '<li>Tap <b>Workers &amp; Pages</b> &rarr; <b>Create application</b> &rarr; <b>Import a repository</b> (it may say &ldquo;Connect to Git&rdquo;).</li>' +
         '<li>Choose <b>GitHub</b>, allow access, and pick your forked <b>Oryn</b>.</li>' +
-        '<li>Fill the boxes, typing by hand in lowercase with no spaces:<br>Project name: ' + chip('sugarcane-claude') + '<br>Root directory: ' + chip('claude-relay') + '<br>Deploy command: ' + chip('npx wrangler deploy') + ' (or leave the default)<br>Build command: leave empty</li>' +
+        '<li>Fill the boxes, typing by hand in lowercase with no spaces:<br>Project name: ' + chip('sugarcane-claude') + '<br>Root directory: ' + chip('relays/claude-relay') + '<br>Deploy command: ' + chip('npx wrangler deploy') + ' (or leave the default)<br>Build command: leave empty</li>' +
         '<li>Tap <b>Save and Deploy</b> and wait one or two minutes.</li>' +
         '<li>Copy the address ending in <code>workers.dev</code>. That is your <b>Worker URL</b>. If you cannot see it: Workers &amp; Pages &rarr; sugarcane-claude &rarr; Settings &rarr; Domains &amp; Routes.</li>' +
       '</ol>' +
@@ -2306,7 +2306,7 @@
         '<li><b>Claude says the tab is not connected</b>: turn Bridge mode on and keep the tab open and awake.</li>' +
         '<li><b>Claude says a permission is off</b>: turn on the switch it names in Claude Configuration.</li>' +
         '<li><b>Cloudflare rejects the project name</b>: type it by hand, using only lowercase letters, numbers and dashes.</li>' +
-        '<li><b>The Cloudflare build fails</b>: open the failed build and read the last red lines. Check that Root directory is claude-relay.</li>' +
+        '<li><b>The Cloudflare build fails</b>: open the failed build and read the last red lines. Check that Root directory is relays/claude-relay.</li>' +
       '</ul>' +
       '<p class="cc-g-note">Safety: Claude only acts within the switches you turn on, and it cannot change them itself. Turn Bridge mode off when you are not using it. Never share your Connector URL, GitHub token or Cloudflare token.</p>' +
       '<p class="cc-g-note">Open this guide any time with the button in Claude Configuration, or by typing <code>/guide</code> in the chat.</p>';
