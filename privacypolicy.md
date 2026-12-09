@@ -45,7 +45,7 @@ We may update this policy from time to time to reflect changes in the Service, h
 <small> *We will let you know when we update our site policy through your dashboard.* </small>
 
 ## 13. Contact information
-If you have questions, complaints, or requests about privacy at Oryn, contact us through the website's [Contact Page](https://mahi902.github.io/Oryn/contact.html)
+If you have questions, complaints, or requests about privacy at Oryn, contact us through the website's [Contact Page](https://mahi902.github.io/Oryn/pages/contact.html)
 
 ## 14. Additional clarifications and illustrative examples
 The following items are included to provide clarity on scenarios users frequently ask about:

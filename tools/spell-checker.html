@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="canonical" href="https://mahi902.github.io/Oryn/tools/spell-checker.html">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spell Checker</title>
+<meta name="description" content="Spell Checker: check spelling and grammar in your text online. Find mistakes, get suggestions and fix them fast. Free, no sign-up.">
+<meta name="keywords" content="spell checker, online spell checker, grammar checker, spelling check, check spelling, proofreading, proofread online, grammar check, typo finder, writing assistant, free spell check, English spell checker, text correction, Grammarly alternative, Oryn, Oryn app, Oryn online, Mohtadi Azad Mahi, Education By Mohtadi Azad, mahi902, free online tools, online tools, web tools, browser tools, no signup, no login, no ads, no credit card, free forever, works in browser, client-side, privacy friendly, offline friendly, PWA, progressive web app, productivity tools, productivity suite, document suite, all-in-one workspace, online workspace, Android app, mobile friendly, dark mode, open source, GitHub Pages, Toolstructer, instant, fast, easy to use, secure, no installation, no server upload">
+
+  <!-- Google Fonts: Material Symbols Rounded (filled) -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" />
+  <!-- Google Fonts: Material Symbols Outlined -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0"/>
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+  <!-- Inter font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Prevent theme flash -->
+  <script>
+    (function() {
+      const match = document.cookie.split('; ').find(r => r.startsWith('toolsuite_theme='));
+      if (match && match.split('=')[1] === 'dark') {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
+
+  <style>
+    /* ── Scrollbars hidden globally ── */
+    * { scrollbar-width: none; }
+    *::-webkit-scrollbar { display: none; }
+
+    /* ── Box model reset ── */
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    /* ── Body ── */
+    body {
+      font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+      background: #f0f4f8;
+      overflow: hidden;
+      height: 100vh;
+    }
+    html.dark body, body.dark { background: #111; }
+
+    /* ── Loading Screen ── */
+    #loadingScreen {
+      display: flex;
+      position: fixed;
+      inset: 0;
+      background: #fff;
+      z-index: 10000;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 20px;
+    }
+    body.dark #loadingScreen, html.dark #loadingScreen { background: #1a1a1a; }
+    .spinner {
+      width: 56px; height: 56px;
+      border: 4px solid #e3f2fd;
+      border-top-color: #1976d2;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-text { font-size: 17px; color: #666; }
+    body.dark .loading-text, html.dark .loading-text { color: #aaa; }
+
+    /* ── App Container ── */
+    #appContainer {
+      display: none;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* ── Top Bar ── */
+    .top-bar {
+      background: #fff;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      z-index: 200;
+      flex-shrink: 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      white-space: nowrap;
+    }
+    body.dark .top-bar { background: #1a1a1a; box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
+
+    .tool-title {
+      font-size: 17px;
+      font-weight: 500;
+      color: #1a1a2e;
+      flex-shrink: 0;
+    }
+    body.dark .tool-title { color: #e0e0e0; }
+
+    .top-spacer { flex: 1; min-width: 8px; }
+
+    .icon-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 7px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      color: #1976d2;
+      transition: background 0.2s;
+      flex-shrink: 0;
+    }
+    .icon-btn:hover { background: #e3f2fd; }
+    .icon-btn .material-symbols-outlined { font-size: 22px; }
+    body.dark .icon-btn:hover { background: #1a2a3a; }
+
+    /* ── Toolbar ── */
+    .toolbar {
+      background: #fff;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.06);
+      flex-shrink: 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      white-space: nowrap;
+    }
+    body.dark .toolbar { background: #1a1a1a; }
+
+    .toolbar-sep {
+      width: 1px; height: 26px;
+      background: #e0e0e0;
+      margin: 0 4px;
+      flex-shrink: 0;
+    }
+    body.dark .toolbar-sep { background: #333; }
+
+    .tbtn {
+      background: transparent;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: background 0.15s;
+      flex-shrink: 0;
+      font-family: inherit;
+      font-size: 13px;
+      color: #333;
+    }
+    .tbtn:hover { background: #e3f2fd; }
+    .tbtn.active { background: #bbdefb; }
+    .tbtn .material-symbols-outlined { font-size: 19px; color: #333; }
+    body.dark .tbtn { color: #bbb; }
+    body.dark .tbtn .material-symbols-outlined { color: #bbb; }
+    body.dark .tbtn:hover { background: #2a2a2a; }
+
+    .tbtn-label { font-size: 13px; font-weight: 500; }
+
+    /* ── Main Content ── */
+    .main-content {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: 255px;
+      min-width: 255px;
+      background: #fff;
+      padding: 14px;
+      overflow-y: auto;
+      box-shadow: 2px 0 8px rgba(0,0,0,0.06);
+      transition: transform 0.3s, width 0.3s, min-width 0.3s, padding 0.3s;
+      flex-shrink: 0;
+    }
+    .sidebar.collapsed {
+      transform: translateX(-255px);
+      width: 0; min-width: 0; padding: 0;
+      overflow: hidden;
+    }
+    body.dark .sidebar { background: #1a1a1a; border-color: #333; }
+
+    .sb-section { margin-bottom: 18px; }
+    .sb-title {
+      font-size: 11px; font-weight: 700;
+      color: #888;
+      margin-bottom: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+    body.dark .sb-title { color: #666; }
+
+    .sb-label { display: block; font-size: 12px; color: #777; margin-bottom: 3px; }
+    body.dark .sb-label { color: #aaa; }
+
+    .sb-toggle-row {
+      display: flex; align-items: center;
+      justify-content: space-between;
+      margin-bottom: 9px;
+    }
+    .sb-toggle-label { font-size: 13px; color: #444; }
+    body.dark .sb-toggle-label { color: #bbb; }
+
+    .toggle-switch { position: relative; width: 40px; height: 22px; flex-shrink: 0; }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+    .toggle-slider {
+      position: absolute; cursor: pointer; inset: 0;
+      background: #ccc; border-radius: 11px; transition: 0.3s;
+    }
+    .toggle-slider::before {
+      position: absolute; content: "";
+      height: 16px; width: 16px;
+      left: 3px; bottom: 3px;
+      background: #fff; border-radius: 50%; transition: 0.3s;
+    }
+    input:checked + .toggle-slider { background: #1976d2; }
+    input:checked + .toggle-slider::before { transform: translateX(18px); }
+    body.dark .toggle-slider { background: #444; }
+
+    /* Stat cards */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      margin-bottom: 14px;
+    }
+    .stat-card {
+      background: #f0f7ff;
+      border: 1px solid #dceeff;
+      border-radius: 10px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    body.dark .stat-card { background: #1a2a3a; border-color: #1e3a5a; }
+    .stat-val {
+      font-size: 22px; font-weight: 700;
+      color: #1976d2; line-height: 1;
+    }
+    body.dark .stat-val { color: #90caf9; }
+    .stat-lbl { font-size: 11px; color: #777; margin-top: 3px; }
+    body.dark .stat-lbl { color: #888; }
+
+    /* Error list */
+    .error-list { display: flex; flex-direction: column; gap: 4px; }
+    .error-item {
+      background: #fafafa;
+      border: 1px solid #f0f0f0;
+      border-radius: 8px;
+      padding: 8px 10px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .error-item:hover {
+      background: #fce4ec;
+      border-color: #ef9a9a;
+    }
+    .error-item.highlighted {
+      background: #fce4ec;
+      border-color: #d32f2f;
+    }
+    body.dark .error-item { background: #252525; border-color: #333; }
+    body.dark .error-item:hover { background: #3a1a1a; border-color: #c62828; }
+    body.dark .error-item.highlighted { background: #3a1a1a; border-color: #ef9a9a; }
+    .error-word {
+      font-size: 13px; font-weight: 600;
+      color: #d32f2f;
+    }
+    body.dark .error-word { color: #ef9a9a; }
+    .error-pos { font-size: 11px; color: #999; margin-top: 1px; }
+    body.dark .error-pos { color: #666; }
+
+    .no-errors {
+      text-align: center;
+      padding: 20px 0;
+      font-size: 13px;
+      color: #999;
+    }
+    body.dark .no-errors { color: #666; }
+    .no-errors .material-symbols-outlined { font-size: 32px; color: #4caf50; display: block; margin-bottom: 6px; }
+
+    /* Collapse btn */
+    .collapse-btn {
+      width: 100%; padding: 8px;
+      background: #e3f2fd; border: none;
+      border-radius: 8px; cursor: pointer;
+      display: flex; align-items: center;
+      justify-content: center; gap: 6px;
+      font-size: 13px; color: #1976d2;
+      font-weight: 600; margin-top: 6px;
+      transition: background 0.15s;
+      font-family: inherit;
+    }
+    .collapse-btn:hover { background: #bbdefb; }
+    body.dark .collapse-btn { background: #1a2a4a !important; color: #1976d2 !important; }
+
+    .expand-btn {
+      position: fixed; left: 10px; top: 50%;
+      transform: translateY(-50%);
+      background: #fff; border: none;
+      border-radius: 8px; padding: 10px 5px;
+      cursor: pointer;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+      z-index: 50; display: none;
+    }
+    body.dark .expand-btn { background: #1a1a1a; }
+
+    /* ── Content Area ── */
+    .content-area {
+      flex: 1; overflow: auto;
+      display: flex;
+      justify-content: center;
+      background: #f0f4f8;
+      min-width: 0;
+      padding: 28px 20px;
+    }
+    body.dark .content-area { background: #111; }
+
+    /* ── Editor workspace ── */
+    .workspace {
+      width: 100%; max-width: 820px;
+      display: flex; flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Drop zone / upload area */
+    .drop-zone {
+      border: 2px dashed #1976d2;
+      border-radius: 12px;
+      padding: 28px 16px;
+      text-align: center;
+      cursor: pointer;
+      background: #fafafa;
+      transition: background 0.15s, border-color 0.15s;
+      flex-shrink: 0;
+    }
+    .drop-zone:hover, .drop-zone.dragover {
+      background: #e3f2fd;
+      border-color: #1565c0;
+    }
+    body.dark .drop-zone {
+      background: #222; border-color: #555; color: #aaa;
+    }
+    body.dark .drop-zone:hover, body.dark .drop-zone.dragover {
+      background: #1a2a3a;
+    }
+    .drop-zone .material-symbols-outlined {
+      font-size: 32px; color: #1976d2;
+      display: block; margin-bottom: 8px;
+    }
+    .drop-zone p { font-size: 13px; color: #777; }
+    body.dark .drop-zone p { color: #aaa; }
+    .drop-zone strong { color: #1976d2; cursor: pointer; }
+
+    /* Editor */
+    .editor-card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+      overflow: hidden;
+      flex: 1;
+    }
+    body.dark .editor-card { background: #1a1a1a; }
+
+    .editor-header {
+      padding: 10px 16px;
+      border-bottom: 1px solid #f0f0f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    body.dark .editor-header { border-color: #2a2a2a; }
+    .editor-header-label {
+      font-size: 12px; font-weight: 600;
+      color: #888; text-transform: uppercase; letter-spacing: 0.6px;
+    }
+    body.dark .editor-header-label { color: #666; }
+
+    #textInput {
+      width: 100%;
+      min-height: 360px;
+      padding: 20px;
+      border: none;
+      outline: none;
+      font-family: inherit;
+      font-size: 16px;
+      color: #333;
+      background: transparent;
+      resize: none;
+      line-height: 1.7;
+    }
+    body.dark #textInput { color: #ddd; }
+    #textInput::placeholder { color: #bbb; }
+    body.dark #textInput::placeholder { color: #555; }
+
+    /* Highlighted output */
+    #highlightOutput {
+      width: 100%;
+      min-height: 360px;
+      padding: 20px;
+      font-family: inherit;
+      font-size: 16px;
+      color: #333;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-break: break-word;
+      display: none;
+    }
+    body.dark #highlightOutput { color: #ddd; }
+
+    .misspelled {
+      color: #d32f2f;
+      text-decoration: underline;
+      text-decoration-color: #d32f2f;
+      text-decoration-style: wavy;
+      text-underline-offset: 3px;
+      cursor: pointer;
+      border-radius: 2px;
+      position: relative;
+    }
+    body.dark .misspelled { color: #ef9a9a; text-decoration-color: #ef9a9a; }
+    .misspelled.highlight-active {
+      background: rgba(211,47,47,0.12);
+      border-radius: 3px;
+    }
+
+    /* Suggestion popup */
+    #suggestPopup {
+      position: fixed;
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.18);
+      z-index: 9500;
+      display: none;
+      padding: 6px;
+      border: 1px solid #e8e8e8;
+      min-width: 180px;
+      max-width: 240px;
+    }
+    body.dark #suggestPopup {
+      background: #1e1e1e; border-color: #333;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.5);
+    }
+    #suggestPopup.open { display: block; }
+
+    .suggest-header {
+      font-size: 11px; font-weight: 700;
+      color: #888; text-transform: uppercase;
+      letter-spacing: 0.6px; padding: 4px 8px 6px;
+    }
+    body.dark .suggest-header { color: #666; }
+
+    .suggest-item {
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      color: #333;
+      cursor: pointer;
+      transition: background 0.12s;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .suggest-item:hover { background: #e3f2fd; color: #1565c0; }
+    body.dark .suggest-item { color: #ddd; }
+    body.dark .suggest-item:hover { background: #1a2a3a; color: #90caf9; }
+    .suggest-sep { height: 1px; background: #eee; margin: 4px 0; }
+    body.dark .suggest-sep { background: #333; }
+    .suggest-ignore {
+      padding: 7px 10px; border-radius: 6px;
+      font-size: 12px; color: #999; cursor: pointer;
+      display: flex; align-items: center; gap: 6px;
+      transition: background 0.12s;
+    }
+    .suggest-ignore:hover { background: #f5f5f5; color: #555; }
+    body.dark .suggest-ignore { color: #666; }
+    body.dark .suggest-ignore:hover { background: #2a2a2a; color: #999; }
+
+    /* ── Progress bar ── */
+    .prog-track {
+      width: 100%; height: 6px;
+      background: #e0e0e0; border-radius: 3px;
+      overflow: hidden; margin: 8px 0 4px;
+    }
+    .prog-fill {
+      height: 100%; background: #1976d2; transition: width 0.3s;
+      border-radius: 3px;
+    }
+    body.dark .prog-track { background: #333; }
+
+    /* ── Toast ── */
+    #toastStack { pointer-events: none; }
+    .toast {
+      position: fixed; bottom: 28px; left: 50%;
+      transform: translateX(-50%) translateY(60px);
+      padding: 11px 20px; border-radius: 8px;
+      color: #fff; font-size: 13px; font-weight: 500;
+      display: flex; align-items: center; gap: 8px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.15);
+      z-index: 10002; opacity: 0;
+      transition: transform 0.3s, opacity 0.3s;
+      pointer-events: none; white-space: nowrap;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    .toast.success, .toast.info { background: #1976d2; }
+    .toast.error { background: #d32f2f; }
+
+    /* ── Tip Box ── */
+    #tipBox {
+      position: fixed; bottom: 80px; right: 18px;
+      width: 284px; background: #1976d2; color: #fff;
+      border-radius: 14px; padding: 14px;
+      box-shadow: 0 8px 24px rgba(25,118,210,0.3);
+      z-index: 9990; opacity: 0; transform: translateY(8px);
+      transition: opacity 0.3s, transform 0.3s;
+      font-family: inherit; pointer-events: none;
+    }
+    #tipBox.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+    #tipBox.hide { opacity: 0; transform: translateY(8px); pointer-events: none; }
+    body.dark #tipBox { background: #0d47a1; }
+    .tip-prog { height: 3px; background: rgba(255,255,255,0.2); border-radius: 99px; overflow: hidden; margin-bottom: 11px; }
+    .tip-bar { height: 100%; background: #fff; transition: width 0.3s; }
+    .tip-text { font-size: 13px; line-height: 1.5; min-height: 58px; }
+    .tip-actions { display: flex; gap: 7px; margin-top: 11px; }
+    .tip-btn { flex: 1; border: none; padding: 6px; border-radius: 7px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .tip-prev { background: rgba(255,255,255,0.15); color: #fff; }
+    .tip-next { background: #fff; color: #1976d2; }
+
+    /* custom dictionary tag */
+    .dict-tag {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: #e3f2fd; color: #1976d2;
+      border-radius: 6px; padding: 3px 8px 3px 6px;
+      font-size: 12px; font-weight: 500;
+      margin: 2px; flex-shrink: 0;
+    }
+    body.dark .dict-tag { background: #1a2a3a; color: #90caf9; }
+    .dict-tag button {
+      background: none; border: none; cursor: pointer;
+      color: inherit; opacity: 0.7; font-size: 13px;
+      display: flex; align-items: center; padding: 0; line-height: 1;
+    }
+    .dict-tag button:hover { opacity: 1; }
+    #dictWords { display: flex; flex-wrap: wrap; gap: 0; margin-bottom: 8px; min-height: 24px; }
+
+    .sb-input {
+      width: 100%; padding: 7px 9px;
+      border: 1px solid #e0e0e0; border-radius: 8px;
+      font-size: 13px; background: #fafafa;
+      font-family: inherit; outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s; color: #333;
+    }
+    .sb-input:focus {
+      border-color: #1976d2;
+      box-shadow: 0 0 0 3px rgba(25,118,210,0.1);
+      background: #fff;
+    }
+    body.dark .sb-input { background: #252525 !important; color: #ddd !important; border-color: #444 !important; }
+
+    .action-btn {
+      background: #1976d2; color: #fff; border: none;
+      padding: 8px 18px; border-radius: 8px; cursor: pointer;
+      font-size: 13px; display: flex; align-items: center;
+      gap: 6px; transition: background 0.2s; white-space: nowrap;
+      font-family: inherit; flex-shrink: 0;
+    }
+    .action-btn:hover { background: #1565c0; }
+    .action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .action-btn.secondary { background: #546e7a; }
+    .action-btn.secondary:hover { background: #37474f; }
+
+    /* Loading state indicator */
+    .dict-loading {
+      font-size: 12px; color: #1976d2;
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 0;
+    }
+    .dict-loading .mini-spin {
+      width: 14px; height: 14px;
+      border: 2px solid #e3f2fd;
+      border-top-color: #1976d2;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    body.dark .dict-loading { color: #90caf9; }
+  </style>
+</head>
+<body>
+
+<!-- Loading Screen -->
+<div id="loadingScreen">
+  <div class="spinner"></div>
+  <div class="loading-text" id="loadingMsg">Fetching English word library…</div>
+</div>
+
+<!-- App Container -->
+<div id="appContainer">
+
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <span class="material-symbols-outlined" style="font-size:22px;color:#1976d2;flex-shrink:0;">spellcheck</span>
+    <span class="tool-title">Spell Checker</span>
+    <div class="top-spacer"></div>
+    <button class="icon-btn" id="themeToggle" onclick="toggleDarkMode()" title="Toggle dark mode">
+      <span class="material-symbols-outlined" id="themeIcon">dark_mode</span>
+    </button>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <button class="tbtn" onclick="runCheck()" id="btnCheck" title="Check spelling">
+      <span class="material-symbols-outlined">spellcheck</span>
+      <span class="tbtn-label">Check</span>
+    </button>
+    <button class="tbtn" onclick="clearAll()" title="Clear text">
+      <span class="material-symbols-outlined">delete_sweep</span>
+      <span class="tbtn-label">Clear</span>
+    </button>
+    <div class="toolbar-sep"></div>
+    <button class="tbtn" onclick="triggerUpload()" title="Upload .txt file">
+      <span class="material-symbols-outlined">upload_file</span>
+      <span class="tbtn-label">Upload .txt</span>
+    </button>
+    <button class="tbtn" onclick="copyText()" title="Copy text">
+      <span class="material-symbols-outlined">content_copy</span>
+      <span class="tbtn-label">Copy</span>
+    </button>
+    <div class="toolbar-sep"></div>
+    <button class="tbtn" id="btnEdit" onclick="switchToEdit()" title="Edit mode" style="display:none">
+      <span class="material-symbols-outlined">edit</span>
+      <span class="tbtn-label">Edit Mode</span>
+    </button>
+    <input type="file" id="fileInput" accept=".txt" style="display:none" onchange="loadFile(event)">
+  </div>
+
+  <!-- Main Content -->
+  <div class="main-content">
+
+    <!-- Sidebar -->
+    <div class="sidebar" id="sidebar">
+
+      <!-- Stats -->
+      <div class="sb-section">
+        <div class="sb-title">Results</div>
+        <div class="stat-grid">
+          <div class="stat-card">
+            <div class="stat-val" id="statWords">0</div>
+            <div class="stat-lbl">Total Words</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val" id="statErrors" style="color:#d32f2f">0</div>
+            <div class="stat-lbl">Misspelled</div>
+          </div>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-card">
+            <div class="stat-val" id="statIgnored">0</div>
+            <div class="stat-lbl">Ignored</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val" id="statScore" style="color:#4caf50">—</div>
+            <div class="stat-lbl">Accuracy</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Options -->
+      <div class="sb-section">
+        <div class="sb-title">Options</div>
+        <div class="sb-toggle-row">
+          <span class="sb-toggle-label">Ignore numbers</span>
+          <label class="toggle-switch">
+            <input type="checkbox" id="optNumbers" checked onchange="rerunIfDone()">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+        <div class="sb-toggle-row">
+          <span class="sb-toggle-label">Ignore ALL CAPS</span>
+          <label class="toggle-switch">
+            <input type="checkbox" id="optCaps" checked onchange="rerunIfDone()">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+        <div class="sb-toggle-row">
+          <span class="sb-toggle-label">Ignore URLs</span>
+          <label class="toggle-switch">
+            <input type="checkbox" id="optUrls" checked onchange="rerunIfDone()">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Custom Dictionary -->
+      <div class="sb-section">
+        <div class="sb-title">Custom Dictionary</div>
+        <div id="dictWords"></div>
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+          <input class="sb-input" type="text" id="dictInput" placeholder="Add word…" style="flex:1" onkeydown="if(event.key==='Enter')addDictWord()">
+          <button class="action-btn" onclick="addDictWord()" style="padding:7px 12px;flex-shrink:0">
+            <span class="material-symbols-outlined" style="font-size:16px">add</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Error List -->
+      <div class="sb-section">
+        <div class="sb-title">Misspelled Words</div>
+        <div class="error-list" id="errorList">
+          <div class="no-errors">
+            <span class="material-symbols-outlined">check_circle</span>
+            Run a check to see results
+          </div>
+        </div>
+      </div>
+
+      <button class="collapse-btn" onclick="toggleSidebar()">
+        <span class="material-symbols-outlined">chevron_left</span>
+        Hide Panel
+      </button>
+    </div>
+
+    <!-- Expand Button (when sidebar collapsed) -->
+    <button class="expand-btn" id="expandBtn" onclick="toggleSidebar()" title="Show panel">
+      <span class="material-symbols-outlined" style="color:#1976d2;font-size:20px;">chevron_right</span>
+    </button>
+
+    <!-- Content Area -->
+    <div class="content-area">
+      <div class="workspace">
+
+        <!-- Drop Zone -->
+        <div class="drop-zone" id="dropZone"
+             ondragover="event.preventDefault();this.classList.add('dragover')"
+             ondragleave="this.classList.remove('dragover')"
+             ondrop="handleDrop(event)"
+             onclick="triggerUpload()">
+          <span class="material-symbols-outlined">upload_file</span>
+          <p><strong>Click to upload</strong> or drag &amp; drop a <strong>.txt</strong> file</p>
+        </div>
+
+        <!-- Editor Card -->
+        <div class="editor-card">
+          <div class="editor-header">
+            <span class="editor-header-label" id="editorLabel">Input — paste or type text here</span>
+            <span id="charCount" style="font-size:11px;color:#aaa;">0 chars</span>
+          </div>
+          <textarea id="textInput" placeholder="Paste or type your text here, then click Check…" oninput="updateCharCount()"></textarea>
+          <div id="highlightOutput"></div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Suggestion Popup -->
+<div id="suggestPopup">
+  <div class="suggest-header">Suggestions</div>
+  <div id="suggestList"></div>
+  <div class="suggest-sep"></div>
+  <div class="suggest-ignore" onclick="ignoreWord()">
+    <span class="material-symbols-outlined" style="font-size:15px">visibility_off</span>
+    Ignore this word
+  </div>
+</div>
+
+<!-- Toast Stack -->
+<div id="toastStack"></div>
+
+<!-- Tip Box -->
+<div id="tipBox">
+  <div class="tip-prog"><div class="tip-bar" id="tipBar" style="width:0%"></div></div>
+  <div class="tip-text" id="tipText"></div>
+  <div class="tip-actions">
+    <button class="tip-btn tip-prev" onclick="tipNav(-1)">← Prev</button>
+    <button class="tip-btn tip-next" onclick="tipNav(1)">Next →</button>
+  </div>
+</div>
+
+<script>
+/* ════════════════════════════════════════
+   THEME — Cookie-based
+════════════════════════════════════════ */
+function setThemeCookie(v) {
+  document.cookie = 'toolsuite_theme=' + v + '; path=/; max-age=31536000; SameSite=Lax';
+}
+function getThemeCookie() {
+  const m = document.cookie.split('; ').find(r => r.startsWith('toolsuite_theme='));
+  return m ? m.split('=')[1] : null;
+}
+function toggleDarkMode() {
+  const isDark = document.body.classList.toggle('dark');
+  const icon = document.getElementById('themeIcon');
+  if (icon) icon.textContent = isDark ? 'light_mode' : 'dark_mode';
+  setThemeCookie(isDark ? 'dark' : 'light');
+}
+(function applyThemeOnLoad() {
+  if (getThemeCookie() === 'dark') {
+    document.body.classList.add('dark');
+    document.addEventListener('DOMContentLoaded', () => {
+      const icon = document.getElementById('themeIcon');
+      if (icon) icon.textContent = 'light_mode';
+    });
+  }
+})();
+
+/* ════════════════════════════════════════
+   WORD DICTIONARY — fetch from DWYL
+════════════════════════════════════════ */
+let wordSet = null;
+let loadError = false;
+
+async function loadDictionary() {
+  const url = 'https://raw.githubusercontent.com/dwyl/english-words/master/words_alpha.txt';
+  try {
+    document.getElementById('loadingMsg').textContent = 'Fetching English word library…';
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const text = await res.text();
+    wordSet = new Set(text.split('\n').map(w => w.trim().toLowerCase()).filter(Boolean));
+    document.getElementById('loadingScreen').style.display = 'none';
+    document.getElementById('appContainer').style.display = 'flex';
+    showToast('Dictionary loaded — ' + wordSet.size.toLocaleString() + ' words', 'success');
+    if (!localStorage.getItem('tips_seen')) {
+      setTimeout(() => showTip(0), 1200);
+    }
+  } catch (e) {
+    loadError = true;
+    document.getElementById('loadingMsg').textContent = 'Failed to load dictionary. Check your connection.';
+    document.querySelector('#loadingScreen .spinner').style.borderTopColor = '#d32f2f';
+    setTimeout(() => {
+      // still show app with empty set
+      wordSet = new Set();
+      document.getElementById('loadingScreen').style.display = 'none';
+      document.getElementById('appContainer').style.display = 'flex';
+      showToast('Dictionary unavailable — limited functionality', 'error', 4000);
+    }, 2500);
+  }
+}
+
+/* ════════════════════════════════════════
+   SPELL CHECK ENGINE
+════════════════════════════════════════ */
+let customDict = new Set();
+let ignoredWords = new Set();
+let lastErrors = []; // [{word, startIdx, endIdx, tokenIdx}]
+let checkedText = '';
+let isChecked = false;
+let currentPopupWord = null;
+let currentPopupEls = [];
+
+function isWordValid(word) {
+  const lower = word.toLowerCase();
+  if (customDict.has(lower)) return true;
+  if (ignoredWords.has(lower)) return true;
+  if (wordSet && wordSet.has(lower)) return true;
+  return false;
+}
+
+function tokenize(text) {
+  // Returns array of {word, start, end, isWord}
+  const tokens = [];
+  const re = /[A-Za-z''\u2019\u2018-]+|[^A-Za-z''\u2019\u2018-]+/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const raw = m[0];
+    const start = m.index;
+    const end = start + raw.length;
+    // treat as a word token only if it starts with a letter
+    const isWord = /^[A-Za-z]/.test(raw);
+    tokens.push({ raw, start, end, isWord });
+  }
+  return tokens;
+}
+
+function shouldIgnore(word) {
+  const optNumbers = document.getElementById('optNumbers').checked;
+  const optCaps = document.getElementById('optCaps').checked;
+  const optUrls = document.getElementById('optUrls').checked;
+  if (optUrls && /^https?:\/\//i.test(word)) return true;
+  if (optNumbers && /\d/.test(word)) return true;
+  if (optCaps && word === word.toUpperCase() && word.length > 1) return true;
+  return false;
+}
+
+function runCheck() {
+  const text = document.getElementById('textInput').value;
+  if (!text.trim()) { showToast('Nothing to check!', 'error'); return; }
+  checkedText = text;
+  isChecked = true;
+
+  const tokens = tokenize(text);
+  lastErrors = [];
+  let wordCount = 0;
+
+  tokens.forEach((tok, idx) => {
+    if (!tok.isWord) return;
+    // Strip surrounding apostrophes
+    const clean = tok.raw.replace(/^['''\u2019\u2018]+|['''\u2019\u2018]+$/g, '');
+    if (!clean || clean.length < 2) return;
+    wordCount++;
+    if (shouldIgnore(clean)) return;
+    if (!isWordValid(clean)) {
+      lastErrors.push({ word: clean, raw: tok.raw, start: tok.start, end: tok.end, tokenIdx: idx });
+    }
+  });
+
+  // Update stats
+  document.getElementById('statWords').textContent = wordCount;
+  document.getElementById('statErrors').textContent = lastErrors.length;
+  document.getElementById('statIgnored').textContent = ignoredWords.size;
+  const accuracy = wordCount > 0 ? Math.round(((wordCount - lastErrors.length) / wordCount) * 100) : 100;
+  document.getElementById('statScore').textContent = accuracy + '%';
+
+  renderHighlight(tokens);
+  renderErrorList();
+
+  document.getElementById('textInput').style.display = 'none';
+  document.getElementById('highlightOutput').style.display = 'block';
+  document.getElementById('editorLabel').textContent = 'Result — click a red word for suggestions';
+  document.getElementById('btnEdit').style.display = 'inline-flex';
+
+  if (lastErrors.length === 0) {
+    showToast('No spelling mistakes found!', 'success');
+  } else {
+    showToast(lastErrors.length + ' misspelling' + (lastErrors.length > 1 ? 's' : '') + ' found', 'info');
+  }
+}
+
+function renderHighlight(tokens) {
+  const out = document.getElementById('highlightOutput');
+  let html = '';
+  tokens.forEach((tok) => {
+    if (!tok.isWord) {
+      html += escHtml(tok.raw);
+      return;
+    }
+    const clean = tok.raw.replace(/^['''\u2019\u2018]+|['''\u2019\u2018]+$/g, '');
+    const err = lastErrors.find(e => e.start === tok.start);
+    if (err) {
+      html += `<span class="misspelled" data-word="${escAttr(clean)}" onclick="openSuggest(event,this)">${escHtml(tok.raw)}</span>`;
+    } else {
+      html += escHtml(tok.raw);
+    }
+  });
+  out.innerHTML = html;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function escAttr(s) {
+  return s.replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+function renderErrorList() {
+  const list = document.getElementById('errorList');
+  if (lastErrors.length === 0) {
+    list.innerHTML = `<div class="no-errors"><span class="material-symbols-outlined">check_circle</span>All words look correct!</div>`;
+    return;
+  }
+  // Deduplicate by word
+  const seen = new Set();
+  const unique = lastErrors.filter(e => { if (seen.has(e.word.toLowerCase())) return false; seen.add(e.word.toLowerCase()); return true; });
+  list.innerHTML = unique.map(e =>
+    `<div class="error-item" onclick="highlightInText('${escAttr(e.word.toLowerCase())}')" data-word="${escAttr(e.word.toLowerCase())}">
+      <div class="error-word">${escHtml(e.word)}</div>
+      <div class="error-pos">${countOccurrences(e.word.toLowerCase())} occurrence${countOccurrences(e.word.toLowerCase())>1?'s':''}</div>
+    </div>`
+  ).join('');
+}
+
+function countOccurrences(w) {
+  return lastErrors.filter(e => e.word.toLowerCase() === w).length;
+}
+
+function highlightInText(word) {
+  // Scroll to first occurrence and flash it
+  document.querySelectorAll('.misspelled').forEach(el => el.classList.remove('highlight-active'));
+  const targets = [...document.querySelectorAll('.misspelled')].filter(el => el.dataset.word.toLowerCase() === word);
+  if (targets.length > 0) {
+    targets.forEach(t => t.classList.add('highlight-active'));
+    targets[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  // highlight error list item
+  document.querySelectorAll('.error-item').forEach(el => {
+    el.classList.toggle('highlighted', el.dataset.word === word);
+  });
+}
+
+/* ════════════════════════════════════════
+   SUGGESTIONS
+════════════════════════════════════════ */
+function openSuggest(event, el) {
+  event.stopPropagation();
+  const word = el.dataset.word;
+  currentPopupWord = word;
+  currentPopupEls = [...document.querySelectorAll(`.misspelled[data-word="${CSS.escape(word)}"]`)];
+
+  const suggestions = getSuggestions(word);
+  const list = document.getElementById('suggestList');
+  if (suggestions.length === 0) {
+    list.innerHTML = `<div class="suggest-item" style="color:#999;cursor:default"><span class="material-symbols-outlined" style="font-size:15px">search_off</span>No suggestions</div>`;
+  } else {
+    list.innerHTML = suggestions.map(s =>
+      `<div class="suggest-item" onclick="applySuggestion('${escAttr(s)}')">
+        <span class="material-symbols-outlined" style="font-size:15px;color:#1976d2">spellcheck</span>${escHtml(s)}
+      </div>`
+    ).join('');
+  }
+
+  const popup = document.getElementById('suggestPopup');
+  popup.classList.add('open');
+
+  // Position popup
+  const rect = el.getBoundingClientRect();
+  let top = rect.bottom + 6;
+  let left = rect.left;
+  const pw = 240, ph = 200;
+  if (left + pw > window.innerWidth - 10) left = window.innerWidth - pw - 10;
+  if (top + ph > window.innerHeight - 10) top = rect.top - ph - 6;
+  popup.style.top = top + 'px';
+  popup.style.left = left + 'px';
+}
+
+function getSuggestions(word) {
+  if (!wordSet) return [];
+  const w = word.toLowerCase();
+  const results = [];
+
+  // 1) Keyboard-adjacent substitutions + deletion + insertion (limited scan)
+  const candidates = new Set();
+
+  // Single char deletion
+  for (let i = 0; i < w.length; i++) {
+    const c = w.slice(0, i) + w.slice(i + 1);
+    if (wordSet.has(c)) candidates.add(c);
+  }
+
+  // Transposition
+  for (let i = 0; i < w.length - 1; i++) {
+    const c = w.slice(0, i) + w[i+1] + w[i] + w.slice(i + 2);
+    if (wordSet.has(c)) candidates.add(c);
+  }
+
+  // Single char substitution (a-z)
+  for (let i = 0; i < w.length; i++) {
+    for (let cc = 97; cc <= 122; cc++) {
+      const c = w.slice(0, i) + String.fromCharCode(cc) + w.slice(i + 1);
+      if (c !== w && wordSet.has(c)) candidates.add(c);
+    }
+  }
+
+  // Single insertion
+  for (let i = 0; i <= w.length; i++) {
+    for (let cc = 97; cc <= 122; cc++) {
+      const c = w.slice(0, i) + String.fromCharCode(cc) + w.slice(i);
+      if (wordSet.has(c)) candidates.add(c);
+    }
+  }
+
+  candidates.forEach(c => results.push(c));
+  return results.slice(0, 6);
+}
+
+function applySuggestion(replacement) {
+  if (!currentPopupWord || !isChecked) return;
+  const word = currentPopupWord;
+
+  // Replace in the textarea value
+  const textArea = document.getElementById('textInput');
+  // Build regex to replace all exact occurrences preserving case
+  const escapedWord = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp('\\b' + escapedWord + '\\b', 'gi');
+  textArea.value = textArea.value.replace(re, (match) => {
+    if (match[0] === match[0].toUpperCase()) {
+      return replacement.charAt(0).toUpperCase() + replacement.slice(1);
+    }
+    return replacement;
+  });
+
+  closeSuggest();
+  showToast('"' + word + '" → "' + replacement + '"', 'success');
+  // Re-run check
+  setTimeout(runCheck, 80);
+}
+
+function ignoreWord() {
+  if (!currentPopupWord) return;
+  ignoredWords.add(currentPopupWord.toLowerCase());
+  closeSuggest();
+  if (isChecked) setTimeout(runCheck, 80);
+}
+
+function closeSuggest() {
+  document.getElementById('suggestPopup').classList.remove('open');
+  currentPopupWord = null;
+}
+
+document.addEventListener('click', (e) => {
+  if (!document.getElementById('suggestPopup').contains(e.target)) closeSuggest();
+});
+
+/* ════════════════════════════════════════
+   CUSTOM DICTIONARY
+════════════════════════════════════════ */
+function addDictWord() {
+  const inp = document.getElementById('dictInput');
+  const word = inp.value.trim().toLowerCase();
+  if (!word) return;
+  if (customDict.has(word)) { showToast('Word already in dictionary', 'info'); inp.value = ''; return; }
+  customDict.add(word);
+  inp.value = '';
+  renderDictTags();
+  if (isChecked) setTimeout(runCheck, 80);
+  showToast('"' + word + '" added to dictionary', 'success');
+}
+
+function removeDictWord(word) {
+  customDict.delete(word);
+  renderDictTags();
+  if (isChecked) setTimeout(runCheck, 80);
+}
+
+function renderDictTags() {
+  const container = document.getElementById('dictWords');
+  if (customDict.size === 0) {
+    container.innerHTML = '';
+    return;
+  }
+  container.innerHTML = [...customDict].map(w =>
+    `<span class="dict-tag">${escHtml(w)}<button onclick="removeDictWord('${escAttr(w)}')" title="Remove">✕</button></span>`
+  ).join('');
+}
+
+/* ════════════════════════════════════════
+   UTILITY
+════════════════════════════════════════ */
+function switchToEdit() {
+  document.getElementById('textInput').style.display = 'block';
+  document.getElementById('highlightOutput').style.display = 'none';
+  document.getElementById('editorLabel').textContent = 'Input — paste or type text here';
+  document.getElementById('btnEdit').style.display = 'none';
+  isChecked = false;
+}
+
+function clearAll() {
+  document.getElementById('textInput').value = '';
+  document.getElementById('highlightOutput').innerHTML = '';
+  document.getElementById('textInput').style.display = 'block';
+  document.getElementById('highlightOutput').style.display = 'none';
+  document.getElementById('btnEdit').style.display = 'none';
+  document.getElementById('editorLabel').textContent = 'Input — paste or type text here';
+  document.getElementById('charCount').textContent = '0 chars';
+  isChecked = false;
+  lastErrors = [];
+  ignoredWords.clear();
+  document.getElementById('statWords').textContent = '0';
+  document.getElementById('statErrors').textContent = '0';
+  document.getElementById('statIgnored').textContent = '0';
+  document.getElementById('statScore').textContent = '—';
+  document.getElementById('errorList').innerHTML = `<div class="no-errors"><span class="material-symbols-outlined">check_circle</span>Run a check to see results</div>`;
+  showToast('Cleared', 'info');
+}
+
+function triggerUpload() {
+  document.getElementById('fileInput').click();
+}
+
+function loadFile(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  if (!file.name.endsWith('.txt')) { showToast('Only .txt files are supported', 'error'); return; }
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    switchToEdit();
+    document.getElementById('textInput').value = e.target.result;
+    updateCharCount();
+    showToast('"' + file.name + '" loaded', 'success');
+    setTimeout(runCheck, 150);
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+function handleDrop(event) {
+  event.preventDefault();
+  document.getElementById('dropZone').classList.remove('dragover');
+  const file = event.dataTransfer.files[0];
+  if (!file) return;
+  if (!file.name.endsWith('.txt')) { showToast('Only .txt files are supported', 'error'); return; }
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    switchToEdit();
+    document.getElementById('textInput').value = e.target.result;
+    updateCharCount();
+    showToast('"' + file.name + '" loaded', 'success');
+    setTimeout(runCheck, 150);
+  };
+  reader.readAsText(file);
+}
+
+function copyText() {
+  const text = document.getElementById('textInput').value;
+  if (!text) { showToast('Nothing to copy', 'error'); return; }
+  navigator.clipboard.writeText(text).then(() => showToast('Copied to clipboard', 'success'));
+}
+
+function updateCharCount() {
+  const len = document.getElementById('textInput').value.length;
+  document.getElementById('charCount').textContent = len.toLocaleString() + ' char' + (len !== 1 ? 's' : '');
+}
+
+function rerunIfDone() {
+  if (isChecked) setTimeout(runCheck, 80);
+}
+
+/* ════════════════════════════════════════
+   SIDEBAR
+════════════════════════════════════════ */
+function toggleSidebar() {
+  const sidebar = document.getElementById('sidebar');
+  const expandBtn = document.getElementById('expandBtn');
+  const isCollapsed = sidebar.classList.contains('collapsed');
+  sidebar.classList.toggle('collapsed');
+  expandBtn.style.display = isCollapsed ? 'none' : 'block';
+}
+
+/* ════════════════════════════════════════
+   TOAST
+════════════════════════════════════════ */
+function showToast(message, type = 'info', duration = 2800) {
+  const stack = document.getElementById('toastStack');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.innerHTML = `<span class="material-symbols-outlined" style="font-size:16px">${type === 'error' ? 'error' : 'check_circle'}</span>${message}`;
+  stack.appendChild(toast);
+  requestAnimationFrame(() => { requestAnimationFrame(() => toast.classList.add('show')); });
+  setTimeout(() => {
+    toast.classList.remove('show');
+    setTimeout(() => toast.remove(), 350);
+  }, duration);
+}
+
+/* ════════════════════════════════════════
+   TIP BOX
+════════════════════════════════════════ */
+const TIPS = [
+  " Welcome! Paste text or upload a .txt file, then click <strong>Check</strong> in the toolbar.",
+  " Misspelled words appear <strong>red with a wavy underline</strong>. Click any red word to see suggestions.",
+  " The <strong>sidebar</strong> shows all misspelled words at once — click any to jump to it in the text.",
+  " Add words to your <strong>Custom Dictionary</strong> so they're never flagged again.",
+  " Toggle <strong>dark mode</strong> with the moon icon in the top bar.  You're all set!"
+];
+let tipIndex = 0;
+
+function showTip(index) {
+  const box = document.getElementById('tipBox');
+  const text = document.getElementById('tipText');
+  const bar = document.getElementById('tipBar');
+  text.innerHTML = TIPS[index];
+  bar.style.width = ((index + 1) / TIPS.length * 100) + '%';
+  box.classList.remove('hide');
+  box.classList.add('show');
+}
+function tipNav(dir) {
+  tipIndex = Math.max(0, Math.min(TIPS.length - 1, tipIndex + dir));
+  if (tipIndex === TIPS.length - 1 && dir === 1) {
+    dismissTips();
+  } else {
+    showTip(tipIndex);
+  }
+}
+function dismissTips() {
+  const box = document.getElementById('tipBox');
+  box.classList.remove('show');
+  box.classList.add('hide');
+  localStorage.setItem('tips_seen', '1');
+}
+
+/* ════════════════════════════════════════
+   INIT
+════════════════════════════════════════ */
+window.addEventListener('DOMContentLoaded', () => {
+  loadDictionary();
+});
+</script>
+</body>
+</html>

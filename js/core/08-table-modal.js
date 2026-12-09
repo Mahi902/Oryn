@@ -455,7 +455,7 @@ function updateLinkDestVisibility() {
 }
 
 /* Toggle between a plain URL destination and a "Definitive Word" dictionary
-   link (mahi902.github.io/Oryn/defw.html#l|d + word). Definitive
+   link (mahi902.github.io/Oryn/misc/defw.html#l|d + word). Definitive
    Word links always bypass Redirection Preview and open directly — this
    also works inside exported PDFs since it's a normal <a href>. */
 function switchLinkDestType(type) {
@@ -487,7 +487,7 @@ function _defwUrlPreview() {
 
 function _buildDefwUrl(word) {
   const theme = document.body.classList.contains('dark') ? 'd' : 'l';
-  return 'https://mahi902.github.io/Oryn/defw.html#' + theme + encodeURIComponent(word.trim());
+  return 'https://mahi902.github.io/Oryn/misc/defw.html#' + theme + encodeURIComponent(word.trim());
 }
 
 function switchLinkType(type) {
@@ -697,7 +697,7 @@ function openEditLinkAttrs() {
     lnkChipSelById('lnkUnderline', td === 'none' ? 'none' : 'underline');
   }
   updateLinkDestVisibility();
-  const wasDefw = anchor.dataset.noRedir === 'true' && (anchor.getAttribute('href') || '').includes('/Oryn/defw.html#');
+  const wasDefw = anchor.dataset.noRedir === 'true' && (anchor.getAttribute('href') || '').includes('/Oryn/misc/defw.html#');
   if (wasDefw) switchLinkDestType('defw'); else switchLinkDestType('url');
   updateLinkPreview();
   SCFlow.togglePreview('linkMdl', false); openMdl('linkMdl');

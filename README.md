@@ -25,9 +25,9 @@ Oryn is a completely client side document editor. No need to go to different sit
 <summary><strong>Quicklinks</strong></summary>
 
 - [Lander →](https://mahi902.github.io/Oryn/)
-- [Dashboard →](https://mahi902.github.io/Oryn/Dashboard.html)
-- [Download →](https://mahi902.github.io/Oryn/instapp.html)
-- [Legal Documents →](https://mahi902.github.io/Oryn/legal-documents.html)
+- [Dashboard →](https://mahi902.github.io/Oryn/pages/Dashboard.html)
+- [Download →](https://mahi902.github.io/Oryn/pages/instapp.html)
+- [Legal Documents →](https://mahi902.github.io/Oryn/pages/legal-documents.html)
 
 </details>
 
@@ -162,14 +162,14 @@ The Oryn Sugercane Editor allows you to seamlessly share your documents. You can
 
 
  ## Clone or use Oryn
- Either you want to use the Oryn [web](https://mahi902.github.io/Oryn/Dashboard.html), [app](https://mahi902.github.io/Oryn/instapp.html) or clone the repository locally onto your device is completely up to you.
+ Either you want to use the Oryn [web](https://mahi902.github.io/Oryn/pages/Dashboard.html), [app](https://mahi902.github.io/Oryn/pages/instapp.html) or clone the repository locally onto your device is completely up to you.
 
 - How to use Oryn (instructions):
 
 | Method | How to Use | Requirements | Link |
 |------|-----------|-------------|------|
-| Website | Use the web version of Oryn directly in your browser without installing anything. | Internet connection | https://mahi902.github.io/Oryn/Dashboard.html |
-| Mobile App (PWA) | Install and use the Progressive Web App (PWA) version of the full editing suite on your device by following the installation guide. | Internet connection, PWA-supported browser | https://mahi902.github.io/Oryn/instapp.html |
+| Website | Use the web version of Oryn directly in your browser without installing anything. | Internet connection | https://mahi902.github.io/Oryn/pages/Dashboard.html |
+| Mobile App (PWA) | Install and use the Progressive Web App (PWA) version of the full editing suite on your device by following the installation guide. | Internet connection, PWA-supported browser | https://mahi902.github.io/Oryn/pages/instapp.html |
 | Local Desktop (Clone Repo) | Clone the entire Oryn repository to your desktop and run it locally by following GitHub’s official cloning guide. | Git, Desktop environment | https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository |
 
 
@@ -229,7 +229,7 @@ https://mahi902.github.io/Oryn/tpn.md
 • Requirements: The main condition is that the original copyright notice and the license text must be included with any distribution of the software.
 
 ### Legal Info
-Learn more about Oryn's Privacy Policy, Terms of Use & Third Party Policies at [Legal Documents](https://mahi902.github.io/Oryn/legal-documents.html). Oryn uses services from third party providers and Java Script libararies. Check Oryn API usage [here](https://mahi902.github.io/Oryn/ctpn.html).
+Learn more about Oryn's Privacy Policy, Terms of Use & Third Party Policies at [Legal Documents](https://mahi902.github.io/Oryn/pages/legal-documents.html). Oryn uses services from third party providers and Java Script libararies. Check Oryn API usage [here](https://mahi902.github.io/Oryn/pages/ctpn.html).
 
 ## Statistics
 ![Stat](https://repobeats.axiom.co/api/embed/e85f2269179da6102705120a79edb3c33b1515bd.svg "Repobeats analytics image")
