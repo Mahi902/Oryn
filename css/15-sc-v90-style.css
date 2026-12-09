@@ -1,0 +1,118 @@
+
+/* ═══════════════════════════════════════════════════════════════════
+   v90
+   A) Desktop minimized (pill) versions of the horizontal-line popup and
+      the table menu — same pattern as the select-text popup.
+   B) Small screens: sheet handles ("tabs") are tappable and dock the
+      sheet to the top of the screen; sheets fade down/up when closed
+      instead of snapping away.
+═══════════════════════════════════════════════════════════════════ */
+
+/* ── A) minimized popups (desktop) ─────────────────────────────── */
+@media(min-width:769px){
+  #hrPopup > .popup-collapse-btn,#tableCtxMenu > .popup-collapse-btn{
+    position:static;inset:auto;display:flex;align-items:center;justify-content:center;
+    width:30px;height:30px;margin:6px 0 0 0;padding:0;opacity:.85;border-radius:50%;background:var(--ui-chip);
+  }
+  #hrPopup > .popup-collapse-btn:hover,#tableCtxMenu > .popup-collapse-btn:hover{opacity:1;background:var(--ui-chip);filter:brightness(.95);}
+  #hrPopup > .popup-collapse-btn .material-symbols-outlined,#tableCtxMenu > .popup-collapse-btn .material-symbols-outlined{font-size:18px;color:var(--ui-muted);}
+
+  /* the pill: expand button pinned left, tool icons in one row */
+  #hrPopup.collapsed-popup,#tableCtxMenu.collapsed-popup{width:auto;max-width:calc(100vw - 16px);padding:4px 8px 4px 42px;border-radius:999px;}
+  #hrPopup.collapsed-popup > .popup-collapse-btn,#tableCtxMenu.collapsed-popup > .popup-collapse-btn{
+    position:absolute;left:6px;top:50%;margin:0;transform:translateY(-50%);opacity:.9;
+  }
+  #hrPopup.collapsed-popup .popup-inner-scroll{display:flex;flex-direction:row;align-items:center;max-height:none;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;}
+  #hrPopup.collapsed-popup .popup-inner-scroll::-webkit-scrollbar{display:none;}
+  #hrPopup.collapsed-popup .popup-inner-scroll > :not(.popup-collapsed-row){display:none!important;}
+  #tableCtxMenu.collapsed-popup > :not(.popup-collapsed-row):not(.popup-collapse-btn){display:none!important;}
+  #hrPopup.collapsed-popup .popup-collapsed-row,#tableCtxMenu.collapsed-popup .popup-collapsed-row{
+    display:flex!important;flex-wrap:nowrap;max-width:none;overflow:visible;gap:1px;align-items:center;margin:0;
+  }
+  #hrPopup .popup-collapsed-row .cpp-btn{padding:6px 7px;font-size:0;gap:0;}
+  #tableCtxMenu .popup-collapsed-row .ctx-item{flex-direction:row;padding:6px 7px;font-size:0;gap:0;}
+  #hrPopup .popup-collapsed-row .material-symbols-outlined,#tableCtxMenu .popup-collapsed-row .material-symbols-outlined{font-size:18px;}
+  .popup-collapsed-row .cm-sep{width:1px;height:18px;background:var(--ui-divider);margin:0 4px;flex:0 0 auto;}
+}
+/* never show the minimize controls on the small-screen sheet */
+#tableCtxMenu.bottom-sheet > .popup-collapse-btn,#tableCtxMenu.bottom-sheet > .popup-collapsed-row{display:none!important;}
+#tableCtxMenu:not(.collapsed-popup) > .popup-collapsed-row{display:none;}
+
+/* ── B) closing: fade instead of snap ──────────────────────────── */
+.modal{transition:opacity .22s ease;}
+#mobileSheetBackdrop{display:block;opacity:0;pointer-events:none;transition:opacity .24s ease;}
+#mobileSheetBackdrop.open{opacity:1;pointer-events:auto;}
+.sheet-ghost,.sheet-ghost *{animation:none!important;transition:none!important;}
+.sheet-ghost{pointer-events:none!important;}
+
+/* ── B) small screens: sheet handle → dock to top (sticky preference) ──
+   --sheet-top-offset (set from JS) = bottom edge of the toolbar and any
+   visible banner, so a top-docked sheet slides out from underneath them
+   and never covers them. */
+@keyframes sheetSlideDown{
+  from{transform:translateY(-100%);clip-path:inset(100% -40px -40px -40px);}
+  to{transform:translateY(0);clip-path:inset(0 -40px -40px -40px);}
+}
+@media(max-width:600px){
+  .mbox{transition:transform .3s cubic-bezier(.4,0,.2,1),opacity .24s ease,clip-path .3s cubic-bezier(.4,0,.2,1);}
+  .modal.modal-closing .mbox{opacity:0!important;}
+  .mbox::before{cursor:pointer;}
+  .modal.sheet-top-host{align-items:flex-start;padding-top:var(--sheet-top-offset,0px);box-sizing:border-box;}
+  .mbox.sheet-top,.mbox.split-wide.sheet-top{
+    border-radius:0 0 20px 20px!important;padding:18px 18px 22px;
+    max-height:min(85vh,calc(100vh - var(--sheet-top-offset,0px) - 12px));
+    transform:translateY(-100%);clip-path:inset(100% -40px -40px -40px);
+  }
+  .modal.sheet-top-host.modal-visible .mbox.sheet-top{transform:translateY(0);clip-path:inset(0 -40px -40px -40px);}
+  .mbox.sheet-top::before{display:none;}
+  .mbox.sheet-top::after{content:'';display:block;position:sticky;bottom:-12px;width:36px;height:4px;background:#ccc;border-radius:2px;margin:18px auto -4px;cursor:pointer;}
+  body.dark .mbox.sheet-top::after{background:#444;}
+  .modal.sheet-top-host.modal-closing .mbox.sheet-top{transform:translateY(-100%)!important;clip-path:inset(100% -40px -40px -40px)!important;opacity:1!important;}
+}
+@media(max-width:768px){
+  .ctx-popup.bottom-sheet.sheet-top,#tableCtxMenu.bottom-sheet.sheet-top,
+  #insertDropdown.bottom-sheet.sheet-top,#formatBlockDropdown.bottom-sheet.sheet-top{
+    top:var(--sheet-top-offset,0px)!important;bottom:auto!important;
+    border-radius:0 0 18px 18px!important;border-top:none!important;border-bottom:1px solid #e0e0e0!important;
+    box-shadow:0 4px 28px rgba(0,0,0,.18)!important;
+    padding-top:8px!important;
+  }
+  .ctx-popup.bottom-sheet.sheet-top:not(.sheet-moved),#tableCtxMenu.bottom-sheet.sheet-top:not(.sheet-moved),
+  #insertDropdown.bottom-sheet.sheet-top:not(.sheet-moved),#formatBlockDropdown.bottom-sheet.sheet-top:not(.sheet-moved){
+    animation:sheetSlideDown .28s cubic-bezier(.22,1,.36,1)!important;
+  }
+  .ctx-popup.bottom-sheet.sheet-top::before,#tableCtxMenu.bottom-sheet.sheet-top::before,
+  #insertDropdown.bottom-sheet.sheet-top::before,#formatBlockDropdown.bottom-sheet.sheet-top::before{display:none!important;}
+  .ctx-popup.bottom-sheet.sheet-top::after,#tableCtxMenu.bottom-sheet.sheet-top::after,
+  #insertDropdown.bottom-sheet.sheet-top::after,#formatBlockDropdown.bottom-sheet.sheet-top::after{
+    content:'';display:block;position:sticky;bottom:6px;width:36px;height:4px;background:#ccc;border-radius:2px;margin:10px auto 2px;
+  }
+  body.dark .ctx-popup.bottom-sheet.sheet-top::after,body.dark #tableCtxMenu.bottom-sheet.sheet-top::after,
+  body.dark #insertDropdown.bottom-sheet.sheet-top::after,body.dark #formatBlockDropdown.bottom-sheet.sheet-top::after{background:#555;}
+  body.dark .ctx-popup.bottom-sheet.sheet-top,body.dark #tableCtxMenu.bottom-sheet.sheet-top{border-bottom-color:#333!important;}
+  .ctx-popup.bottom-sheet.sheet-moved,#tableCtxMenu.bottom-sheet.sheet-moved,
+  #insertDropdown.bottom-sheet.sheet-moved,#formatBlockDropdown.bottom-sheet.sheet-moved{animation:none!important;}
+  .ctx-popup.bottom-sheet.sheet-top .popup-inner-scroll{max-height:min(68vh,calc(100vh - var(--sheet-top-offset,0px) - 60px));}
+
+  /* HR / image / table / link navigators */
+  #hrNavMenu.sheet-top-host,#imgNavMenu.sheet-top-host,#tableNavMenu.sheet-top-host,#linkNavMenu.sheet-top-host{
+    align-items:flex-start!important;padding-top:var(--sheet-top-offset,0px);box-sizing:border-box;
+  }
+  .hrnav-panel.sheet-top{border-radius:0 0 18px 18px!important;box-shadow:0 4px 28px rgba(0,0,0,.22)!important;padding-bottom:16px;max-height:min(70vh,calc(100vh - var(--sheet-top-offset,0px) - 12px))!important;}
+  .hrnav-panel.sheet-top .sheet-handle{top:auto!important;bottom:7px!important;}
+  .hrnav-panel .sheet-handle{cursor:pointer;}
+}
+/* top-docked: the strip over the toolbar/banner gets a whitish blur instead of the dark dim */
+@media(max-width:768px){
+  .modal.sheet-top-host{background:linear-gradient(to bottom,rgba(255,255,255,.6) var(--sheet-top-offset,0px),hsl(calc(var(--sc-h,210) + 12.2) calc(47.4% * var(--sc-s,1)) calc(11.2% + var(--sc-l,0%) * 0) / 0.5) var(--sheet-top-offset,0px))!important;}
+  body.dark .modal.sheet-top-host{background:linear-gradient(to bottom,rgba(255,255,255,.2) var(--sheet-top-offset,0px),hsl(calc(var(--sc-h,210) + 12.2) calc(47.4% * var(--sc-s,1)) calc(11.2% + var(--sc-l,0%) * 0) / 0.5) var(--sheet-top-offset,0px))!important;}
+  html.sc-sheets-top #mobileSheetBackdrop{background:linear-gradient(to bottom,rgba(255,255,255,.6) var(--sheet-top-offset,0px),rgba(0,0,0,.35) var(--sheet-top-offset,0px));-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);}
+  html.sc-sheets-top body.dark #mobileSheetBackdrop{background:linear-gradient(to bottom,rgba(255,255,255,.2) var(--sheet-top-offset,0px),rgba(0,0,0,.55) var(--sheet-top-offset,0px));}
+  #hrNavMenu.sheet-top-host > div:first-child,#imgNavMenu.sheet-top-host > div:first-child,
+  #tableNavMenu.sheet-top-host > div:first-child,#linkNavMenu.sheet-top-host > div:first-child{
+    background:linear-gradient(to bottom,rgba(255,255,255,.6) var(--sheet-top-offset,0px),rgba(0,0,0,.35) var(--sheet-top-offset,0px))!important;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);}
+}
+@media(prefers-reduced-motion:reduce){
+  .modal,#mobileSheetBackdrop{transition-duration:.01s;}
+}
+
