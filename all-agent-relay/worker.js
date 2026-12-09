@@ -95,12 +95,12 @@ async function run(line){
   put(ps.textContent+' '+line);var a=line.trim().split(/\\s+/),c=(a[0]||'').toLowerCase();
   if(!c)return;
   if(c==='clear'&&!a[1]){log.innerHTML='';return}
-  if(c==='connect'){var s=a[1]||'';if(!/^[A-Za-z0-9_-]{24,64}$/.test(s)){put('usage: connect <secret>');return}
+  if(c==='connect'){var s=(a[1]||'').split('?')[0].split('#')[0].split('/').filter(Boolean).pop()||'';if(!/^[A-Za-z0-9_-]{24,64}$/.test(s)){put('usage: connect <connector link>  (paste the full link from the editor)');return}
     secret=s;localStorage.setItem('aam_secret',s);if(saved.indexOf(s)<0){saved.push(s);localStorage.setItem('aam_relays',JSON.stringify(saved))}setConn();put('selected '+short(s));return}
   if(c==='exit'){secret='';localStorage.removeItem('aam_secret');setConn();return}
-  if(c==='relays'){if(!saved.length){put('none saved. use: connect <secret>');return}
+  if(c==='relays'){if(!saved.length){put('none saved. use: connect <connector link>');return}
     for(var i=0;i<saved.length;i++){var s2=saved[i];try{var r=await api(s2,'status');put((s2===secret?'* ':'  ')+short(s2)+'  '+r.out.filter(function(x){return /^(relay|editor|agents)/.test(x)}).map(function(x){return x.replace(/\\s+/g,' ')}).join(' | '))}catch(e){put('  '+short(s2)+'  unreachable')}}return}
-  if(!secret){put('no relay selected. run: connect <secret>');if(c==='help')put('after connect: status agents history board toasts demo test join as say leave disable enable kick mode link unban relays clear exit');return}
+  if(!secret){put('no relay selected. run: connect <connector link>');if(c==='help')put('after connect: status agents history board toasts demo test join as say leave disable enable kick mode link unban relays clear exit');return}
   try{var r=await api(secret,line);r.out.forEach(put)}catch(e){put('request failed: '+e.message)}
 }
 inp.addEventListener('keydown',function(e){
@@ -109,7 +109,7 @@ inp.addEventListener('keydown',function(e){
   else if(e.key==='ArrowDown'){if(hi<hist.length){hi++;inp.value=hist[hi]||''}e.preventDefault()}
 });
 document.addEventListener('click',function(){inp.focus()});
-put('All Agent MCP relay is running. Type connect <secret>, or help.');setConn();
+put('All Agent MCP relay is running. Type connect, then paste your connector link. Or help.');setConn();
 if(secret)run('status');
 </script></body></html>`;
 
