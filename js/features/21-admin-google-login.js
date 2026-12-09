@@ -1,7 +1,7 @@
 
 /* v150 — SCAdmin: Google login + su.json "Admin" role gates Admin Ability */
 window.SCAdmin=(function(){
-  const SU_URL='https://mahi902.github.io/Oryn/su.json';
+  const SU_URL='https://mahi902.github.io/Oryn/data/json/su.json';
   let state={status:'nologin',msg:'Sign in with Google to use Admin Ability.'}, busy=null, sel='', open=false, lastEmail='', wasAdmin=false, lastTry=0;
   const E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const gu=()=>(typeof _googleUser!=='undefined')?_googleUser:null;

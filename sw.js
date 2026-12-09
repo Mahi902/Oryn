@@ -6,7 +6,7 @@
 //    NEVER_CACHE  → Network-only (live data endpoints)
 // ============================================================
 
-const SHELL_CACHE = 'dwp-shell-v5835';
+const SHELL_CACHE = 'dwp-shell-v5836';
 const LIB_CACHE   = 'dwp-libs-v5800';
 // On-device sentence-prediction runtime (vendor/ai/*, ~30 MB). Kept in its own cache that is NOT
 // versioned with the shell, so a shell version bump never forces users to re-download it.
@@ -590,7 +590,7 @@ self.addEventListener('activate', event => {
 //  FETCH — route each request to the right strategy
 // ─────────────────────────────────────────────────────────────
 // Old root URL -> current location (kept so old links / bookmarks / apps keep working)
-const LEGACY_PATHS = {"ctab.json": "data/json/ctab.json", "customlinks.json": "data/json/customlinks.json", "ffonts.json": "data/json/ffonts.json", "pmarg.json": "data/json/pmarg.json", "textstyles.json": "data/json/textstyles.json", "uib.json": "data/json/uib.json", "aed.txt": "data/text/aed.txt", "bsa.txt": "data/text/bsa.txt", "sceditortips.txt": "data/text/sceditortips.txt", "spterm.txt": "data/text/spterm.txt", "textfonts.txt": "data/text/textfonts.txt", "words.txt": "data/text/words.txt", "mit.md": "docs/mit.md", "privacypolicy.md": "docs/privacypolicy.md", "tos.md": "docs/tos.md", "tpn.md": "docs/tpn.md", "scaguide.md": "docs/scaguide.md", "whatsnew.md": "docs/whatsnew.md", "ColorLabs/actionconfirmation1.html": "tools/colorlabs/actionconfirmation1.html", "ColorLabs/asset/000.txt": "tools/colorlabs/asset/000.txt", "ColorLabs/asset/001.png": "tools/colorlabs/asset/001.png", "ColorLabs/asset/002.png": "tools/colorlabs/asset/002.png", "ColorLabs/chartmaker1.html": "tools/colorlabs/chartmaker1.html", "ColorLabs/colorchooser1.html": "tools/colorlabs/colorchooser1.html", "ColorLabs/draw1.html": "tools/colorlabs/draw1.html"};
+const LEGACY_PATHS = {"ctab.json": "data/json/ctab.json", "customlinks.json": "data/json/customlinks.json", "ffonts.json": "data/json/ffonts.json", "pmarg.json": "data/json/pmarg.json", "textstyles.json": "data/json/textstyles.json", "uib.json": "data/json/uib.json", "aed.txt": "data/text/aed.txt", "bsa.txt": "data/text/bsa.txt", "sceditortips.txt": "data/text/sceditortips.txt", "spterm.txt": "data/text/spterm.txt", "textfonts.txt": "data/text/textfonts.txt", "words.txt": "data/text/words.txt", "mit.md": "docs/mit.md", "privacypolicy.md": "docs/privacypolicy.md", "tos.md": "docs/tos.md", "tpn.md": "docs/tpn.md", "scaguide.md": "docs/scaguide.md", "whatsnew.md": "docs/whatsnew.md", "ColorLabs/actionconfirmation1.html": "tools/colorlabs/actionconfirmation1.html", "ColorLabs/asset/000.txt": "tools/colorlabs/asset/000.txt", "ColorLabs/asset/001.png": "tools/colorlabs/asset/001.png", "ColorLabs/asset/002.png": "tools/colorlabs/asset/002.png", "ColorLabs/chartmaker1.html": "tools/colorlabs/chartmaker1.html", "ColorLabs/colorchooser1.html": "tools/colorlabs/colorchooser1.html", "ColorLabs/draw1.html": "tools/colorlabs/draw1.html", "current.txt": "data/text/current.txt", "su.json": "data/json/su.json", "conv.json": "data/json/conv.json", "aidata.json": "data/json/aidata.json", "dppack.js": "apps/dppack.js", "Vurminal.apk": "apps/Vurminal.apk"};
 
 self.addEventListener('fetch', event => {
   const { request } = event;
