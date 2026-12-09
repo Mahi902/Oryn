@@ -6620,6 +6620,23 @@
     eyeShow(e, emo, d.secs);
     return 'Eye shows ' + emo + (d.secs == null ? ' until you change it.' : ' for ' + d.secs + 's, then goes back to ' + e.base + '.');
   });
+  reg('eyecycle', 'rest', 'info', 'eyecycle [seconds | stop] — your eye shows every emotion in turn (default 2s each, max 10s), then goes back to your base emotion. It runs in the background so you can keep working; "eyecycle stop" or eyeclose ends it. Open your eye first with eyeopen.', (rest) => {
+    const e = eyeMine(); if(!e) return curAgent ? EYE_NEED : 'Eyes belong to agents.';
+    const arg = String(rest || '').trim().toLowerCase();
+    if(e.cycleT){ clearTimeout(e.cycleT); e.cycleT = 0; if(arg === 'stop'){ eyeShow(e, e.base, null); return 'Eye cycle stopped.'; } }
+    if(arg === 'stop') return 'No eye cycle is running.';
+    const secs = Math.max(.5, Math.min(10, parseFloat(arg) || 2)), id = curAgent.id, seen = new Set(), list = [];
+    Object.keys(EYE_EMOS).forEach(n => { if(!seen.has(EYE_EMOS[n])){ seen.add(EYE_EMOS[n]); list.push(n); } });
+    let i = 0;
+    const step = () => {
+      if(eyes.get(id) !== e){ e.cycleT = 0; return; }
+      if(i >= list.length){ e.cycleT = 0; return; }
+      eyeShow(e, list[i++], secs);
+      e.cycleT = setTimeout(step, secs * 1000 + 150);
+    };
+    step();
+    return 'Eye cycle started: ' + list.length + ' emotions, ' + secs + 's each (about ' + Math.round(list.length * (secs + .15)) + 's): ' + list.join(', ') + '. "eyecycle stop" ends it.';
+  });
   reg('eyestate', 'none', 'info', 'Check your eye: whether it is open, its current emotion, how long that emotion will last (or that it lasts until changed), its position and its eyebinds.', () => {
     if(!curAgent) return 'Eyes belong to agents.';
     const e = eyes.get(curAgent.id); if(!e) return 'Your eye is closed.';
