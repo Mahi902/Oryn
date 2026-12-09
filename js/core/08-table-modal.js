@@ -415,7 +415,7 @@ let _customLinkPresets = null, _linkEditTarget = null;
 async function loadCustomLinkPresets() {
   if (_customLinkPresets) return _customLinkPresets;
   try {
-    const r = await fetch('customlinks.json');
+    const r = await fetch('data/json/customlinks.json');
     _customLinkPresets = await r.json();
   } catch(e) {
     _customLinkPresets = [];

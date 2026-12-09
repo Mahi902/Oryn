@@ -540,7 +540,7 @@ function switchFcTab(tab) {
 
 async function loadFcStyles() {
   try {
-    const resp = await fetch('https://mahi902.github.io/Oryn/textstyles.json');
+    const resp = await fetch('https://mahi902.github.io/Oryn/data/json/textstyles.json');
     _fcTextStyles = await resp.json();
     // Load Google Fonts for all styles
     const families = [...new Set(_fcTextStyles.map(s => s.font).filter(Boolean))];
@@ -650,7 +650,7 @@ function applyFcStyle(style) {
 
 async function loadFcOnlineFonts() {
   try {
-    const resp = await fetch('https://mahi902.github.io/Oryn/textfonts.txt');
+    const resp = await fetch('https://mahi902.github.io/Oryn/data/text/textfonts.txt');
     const text = await resp.text();
     _fcOnlineFonts = text.split('\n').map(l => l.trim()).filter(Boolean);
     // Auto-load pinned fonts
@@ -672,7 +672,7 @@ async function loadFcOnlineFonts() {
 async function loadFcFancyFonts() {
   const custom = _fcLoadPersistedCustomFonts();
   try {
-    const resp = await fetch('https://mahi902.github.io/Oryn/ffonts.json');
+    const resp = await fetch('https://mahi902.github.io/Oryn/data/json/ffonts.json');
     const base = await resp.json();
     const baseNames = new Set(base.map(f => f.name));
     _fcFancyFonts = base.concat(custom.filter(f => !baseNames.has(f.name)));
