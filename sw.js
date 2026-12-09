@@ -6,7 +6,7 @@
 //    NEVER_CACHE  → Network-only (live data endpoints)
 // ============================================================
 
-const SHELL_CACHE = 'dwp-shell-v5824';
+const SHELL_CACHE = 'dwp-shell-v5825';
 const LIB_CACHE   = 'dwp-libs-v5800';
 // On-device sentence-prediction runtime (vendor/ai/*, ~30 MB). Kept in its own cache that is NOT
 // versioned with the shell, so a shell version bump never forces users to re-download it.
@@ -352,6 +352,7 @@ const OFFLINE_ASSETS = [
   'css/52-sc-md-style.css',
   'css/53-sc-ev-style.css',
   // sceditor.html scripts (split out of the single file)
+  'js/core/00-addon-runtime.js',
   'js/core/01-state-spellcheck-prediction.js',
   'js/core/02-recents-collab-landing.js',
   'js/core/03-pagination-insert-menu.js',
