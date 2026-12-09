@@ -1,0 +1,1 @@
+setInterval(() => { if(typeof AW !== 'undefined' && AW.grammarCheck) runGrammarCheck(); }, 5000);
