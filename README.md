@@ -220,7 +220,7 @@ The project is under the [MIT](https://choosealicense.com/licenses/mit/) License
 ⓘ This project may include or depend on services, libraries, or tools provided by third-party providers. The licenses and legal notices for these third-party components are listed separately.
 
 You can view the complete list of third-party licenses here:
-https://mahi902.github.io/Oryn/tpn.md
+https://mahi902.github.io/Oryn/docs/tpn.md
 
 
 ### Notes
