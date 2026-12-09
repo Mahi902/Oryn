@@ -995,7 +995,7 @@ function toggleCustomMargins(enabled) {
 async function loadCmargLibrary() {
   CMARG._libraryLoaded = true;
   try {
-    const r = await fetch('https://mahi902.github.io/Oryn/pmarg.json');
+    const r = await fetch('https://mahi902.github.io/Oryn/data/json/pmarg.json');
     if (!r.ok) throw new Error('Network error');
     const data = await r.json();
     CMARG.library = Array.isArray(data) ? data : (data.margins || []);

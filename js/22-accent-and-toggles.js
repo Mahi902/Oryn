@@ -3,7 +3,7 @@
 window._scAcc=function(){ try{ const p=document.createElement('span'); p.style.cssText='position:absolute;visibility:hidden;pointer-events:none;color:var(--ui-link)'; document.body.appendChild(p); const c=getComputedStyle(p).color; p.remove(); return c||'#1976d2'; }catch(e){ return '#1976d2'; } };
 /* v246 — SCToggles: animated toggle designs for verified users, fetched from uib.json */
 window.SCToggles=(function(){
-  const URL_='uib.json', KEY='sc-toggle-design';
+  const URL_='data/json/uib.json', KEY='sc-toggle-design';
   const SEL='.toggle-switch,.cls-switch,.c-toggle,.fp-switch';
   const ADAPT=[
     {sel:'.toggle-switch',host:':scope>.toggle-slider',box:0},

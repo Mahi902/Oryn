@@ -602,14 +602,14 @@ function awDeletePlaceholder(key) {
 
 /* ═══════════════════════════════════════════════════════
    AUTOFILL EXAMPLE DATA (AED)
-   Fetches mahi902.github.io/Oryn/aed.txt
+   Fetches mahi902.github.io/Oryn/data/text/aed.txt
    Format per line:  fieldname="val1","val2","val3"
 ═══════════════════════════════════════════════════════ */
 const AED = {
   data: null,          // parsed { fieldname: [val1, val2, ...] }
   loading: false,
   error: null,
-  AED_URL: 'https://mahi902.github.io/Oryn/aed.txt',
+  AED_URL: 'https://mahi902.github.io/Oryn/data/text/aed.txt',
 
   /* Parse the raw aed.txt text into a map */
   parse(raw) {
@@ -4754,7 +4754,7 @@ authInitFromCookie();
    The last downloaded list is kept on-device (and by the service worker) so toasts also work offline;
    it is refreshed whenever a connection is available. ── */
 (function(){
-  var URL_='https://mahi902.github.io/Oryn/spterm.txt', KEY='sc_promo_toasts', SKEY='sc_promo_terms';
+  var URL_='https://mahi902.github.io/Oryn/data/text/spterm.txt', KEY='sc_promo_toasts', SKEY='sc_promo_terms';
   var entries=[], fresh=false, loading=false, lastShown=0;
   var BOUND=/[\s.,;:!?()\[\]{}"'“”‘’\-–—\/\\]/, WORD=/[\p{L}\p{N}]/u;
   function enabled(){ try{ return localStorage.getItem(KEY)!=='0'; }catch(e){ return true; } }

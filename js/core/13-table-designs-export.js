@@ -33,7 +33,7 @@ function toggleCustomTableDesign(enabled) {
 async function loadCtabLibrary() {
   CTAB._libraryLoaded = true;
   try {
-    const r = await fetch('https://mahi902.github.io/Oryn/ctab.json');
+    const r = await fetch('https://mahi902.github.io/Oryn/data/json/ctab.json');
     if (!r.ok) throw new Error('Network error');
     const data = await r.json();
     CTAB.library = Array.isArray(data) ? data : (data.tables || data.designs || []);

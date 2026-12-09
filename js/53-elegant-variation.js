@@ -9,7 +9,7 @@
 (function () {
   var ea = document.getElementById('editorArea');
   if (!ea) return;
-  var LS_KEY = 'sc_ev_cfg', BSA_URL = 'https://mahi902.github.io/Oryn/bsa.txt', WIN = 100, IDLE = 4000;
+  var LS_KEY = 'sc_ev_cfg', BSA_URL = 'https://mahi902.github.io/Oryn/data/text/bsa.txt', WIN = 100, IDLE = 4000;
   var HOST_SEL = '#editorArea .page-content[contenteditable="true"]';
   var SKIP_SEL = 'pre,code,a,script,style,[contenteditable="false"],.katex,.watermark,.page-break-ui,.sc-remote-caret,.fw-field';
   var HEAD_SEL = 'h1,h2,h3,h4,h5,h6';

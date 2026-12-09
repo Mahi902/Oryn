@@ -80,7 +80,7 @@ async function loadDictionary() {
   statusEl.style.display = 'block';
   statusEl.textContent = 'Loading dictionary…';
   try {
-    const res = await fetch('https://mahi902.github.io/Oryn/words.txt');
+    const res = await fetch('https://mahi902.github.io/Oryn/data/text/words.txt');
     const text = await res.text();
     AW.dictionary = new Set(text.split('\n').map(w => w.trim().toLowerCase()).filter(Boolean));
     AW.dictLoaded = true;
