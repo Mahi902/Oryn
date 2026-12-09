@@ -54,7 +54,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/' || url.pathname === '/health') {
-      return new Response('All Agent MCP relay is running.\nOpen Sugarcane > Agent Configuration > Bridge mode to pair a tab.\n', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+      if (url.pathname === '/health') return new Response('All Agent MCP relay is running.\n', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+      return new Response(TERMINAL_HTML, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
     }
     const fm = url.pathname.match(/^\/f\/([^/]+)\/(f[a-z0-9]{4,24})(?:\/[^/]*)?$/);
     if (fm && SECRET.test(fm[1])) {
@@ -62,17 +63,63 @@ export default {
       const ft = new URL(request.url); ft.pathname = '/file/' + fm[2];
       return fstub.fetch(new Request(ft.toString(), request));
     }
-    const m = url.pathname.match(/^\/(mcp|ws)\/([^/]+)$/);
+    const m = url.pathname.match(/^\/(mcp|ws|term)\/([^/]+)$/);
     if (!m || !SECRET.test(m[2])) return new Response('Not found', { status: 404 });
     const stub = env.BRIDGE.get(env.BRIDGE.idFromName(m[2]));
     const target = new URL(request.url);
-    target.pathname = m[1] === 'ws' ? '/ws' : '/rpc';
+    target.pathname = m[1] === 'ws' ? '/ws' : m[1] === 'term' ? '/term' : '/rpc';
     const fwd = new Request(target.toString(), request);
     fwd.headers.set('x-bridge-origin', url.origin);
     fwd.headers.set('x-bridge-secret', m[2]);
     return stub.fetch(fwd);
   }
 };
+
+
+const TERMINAL_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>All Agent MCP</title>
+<style>
+:root{--bg:#0b0f17;--panel:#111827;--line:#1f2a3d;--fg:#d6e0f0;--dim:#7d8ca6;--acc:#4c8dff;--ok:#3ddc97;--err:#ff6b6b}
+@media(prefers-color-scheme:light){:root{--bg:#eef2f8;--panel:#fff;--line:#d5deeb;--fg:#17202e;--dim:#667389;--acc:#2563eb;--ok:#0f9d6a;--err:#d93a3a}}
+*{box-sizing:border-box}html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 ui-monospace,SFMono-Regular,Consolas,Menlo,monospace}
+.win{display:flex;flex-direction:column;height:100%;max-width:980px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px 12px 0 0}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--dim)}.dot.on{background:var(--ok)}.dot.off{background:var(--err)}
+.ttl{font-weight:600}.sub{color:var(--dim);margin-left:auto;font-size:12px}
+#log{flex:1;overflow:auto;padding:14px;background:var(--panel);border:1px solid var(--line);border-top:0;white-space:pre-wrap;word-break:break-word}
+.row{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px}
+.p{color:var(--acc)}input{flex:1;background:transparent;border:0;outline:0;color:var(--fg);font:inherit}
+.c{color:var(--acc)}.d{color:var(--dim)}.e{color:var(--err)}.o{color:var(--ok)}
+</style></head><body><div class="win"><div class="bar"><span class="dot" id="dot"></span><span class="ttl">All Agent MCP</span><span class="sub" id="sub">relay online</span></div>
+<div id="log"></div><div class="row"><span class="p" id="ps">&gt;</span><input id="in" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus></div></div>
+<script>
+var log=document.getElementById('log'),inp=document.getElementById('in'),dot=document.getElementById('dot'),sub=document.getElementById('sub'),ps=document.getElementById('ps');
+var secret=localStorage.getItem('aam_secret')||'',saved=[];try{saved=JSON.parse(localStorage.getItem('aam_relays')||'[]')}catch(e){}
+var hist=[],hi=0;
+function put(t,c){var d=document.createElement('div');if(c)d.className=c;d.textContent=t;log.appendChild(d);log.scrollTop=log.scrollHeight}
+function short(s){return s.slice(0,6)+'...'+s.slice(-4)}
+function setConn(){ps.textContent=secret?short(secret)+' >':'>';dot.className='dot'+(secret?' on':'');sub.textContent=secret?'connected to '+short(secret):'no relay selected'}
+async function api(sec,cmd){var r=await fetch('/term/'+sec,{method:'POST',body:JSON.stringify({cmd:cmd})});if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
+async function run(line){
+  put((secret?short(secret):'')+' > '+line,'d');var a=line.trim().split(/\\s+/),c=(a[0]||'').toLowerCase();
+  if(!c)return;
+  if(c==='clear'&&!a[1]){log.innerHTML='';return}
+  if(c==='connect'){var s=a[1]||'';if(!/^[A-Za-z0-9_-]{24,64}$/.test(s)){put('usage: connect <secret>  (the secret in your relay URL, 24-64 chars)','e');return}
+    secret=s;localStorage.setItem('aam_secret',s);if(saved.indexOf(s)<0){saved.push(s);localStorage.setItem('aam_relays',JSON.stringify(saved))}setConn();put('selected '+short(s),'o');return}
+  if(c==='exit'){secret='';localStorage.removeItem('aam_secret');setConn();put('disconnected','d');return}
+  if(c==='relays'){if(!saved.length){put('no relays saved. use: connect <secret>','d');return}
+    for(var i=0;i<saved.length;i++){var s2=saved[i];try{var r=await api(s2,'status');put((s2===secret?'* ':'  ')+short(s2)+'  '+r.out.filter(function(x){return /^(relay|editor|agents)/.test(x)}).map(function(x){return x.replace(/\\s+/g,' ')}).join(' | '))}catch(e){put('  '+short(s2)+'  unreachable','e')}}return}
+  if(!secret){put('no relay selected. run: connect <secret>   (type help)','e');if(c==='help')put('commands (after connect): status agents history board toasts demo test join as say leave disable enable kick relays clear exit','d');return}
+  try{var r=await api(secret,line);r.out.forEach(function(x){put(x,/^relay\\s+DISABLED/.test(x)?'e':'')})}catch(e){put('request failed: '+e.message,'e')}
+}
+inp.addEventListener('keydown',function(e){
+  if(e.key==='Enter'){var v=inp.value;inp.value='';if(v.trim()){hist.push(v);hi=hist.length}run(v)}
+  else if(e.key==='ArrowUp'){if(hi>0){hi--;inp.value=hist[hi]}e.preventDefault()}
+  else if(e.key==='ArrowDown'){if(hi<hist.length){hi++;inp.value=hist[hi]||''}e.preventDefault()}
+});
+document.addEventListener('click',function(){inp.focus()});
+put('All Agent MCP relay terminal','c');put('Relay is running. Pair a tab from Sugarcane > Agent Configuration > Bridge mode.','d');put('Type connect <secret> to manage a relay, or help.','d');setConn();
+if(secret)run('status');
+</script></body></html>`;
 
 const json = (obj, status = 200, extra = {}) =>
   new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json', ...extra } });
@@ -93,6 +140,7 @@ export class Bridge {
     this.toasts = []; this.toastSeq = 0;   // every toast the editor showed (memory only)
     this.parts = new Map(); this.files = new Map();   // files being received / finished
     this.origin = ''; this.secret = '';
+    this.disabled = 0; this.testMode = false; this.history = []; this.hseq = 0; this.fakeLast = '';
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     state.blockConcurrencyWhile(async () => {
       this.sessions = (await state.storage.get('sessions')) || {};
@@ -101,6 +149,10 @@ export class Bridge {
       this.boardSeq = this.board.length ? this.board[this.board.length - 1].n : 0;
       this.banned = (await state.storage.get('banned')) || [];
       this.join = (await state.storage.get('join')) || 'ask';
+      this.disabled = (await state.storage.get('disabled')) || 0;
+      this.testMode = !!(await state.storage.get('testMode'));
+      this.history = (await state.storage.get('history')) || [];
+      this.hseq = this.history.length ? this.history[this.history.length - 1].n : 0;
       for (const s of Object.values(this.sessions)) {   // sessions saved by an older version
         if (!s.code) s.code = this.newCode();
         if (!s.status) s.status = 'active';
@@ -109,6 +161,84 @@ export class Bridge {
         if (typeof s.calls !== 'number') s.calls = s.named ? 1 : 0;
       }
     });
+  }
+  log(kind, who, text) {
+    this.history.push({ n: ++this.hseq, kind, who, text: String(text).slice(0, 300), at: Date.now() });
+    if (this.history.length > 500) this.history = this.history.slice(-500);
+    this.state.storage.put('history', this.history);
+  }
+  isOff() { return this.disabled === -1 || (this.disabled > 0 && Date.now() < this.disabled); }
+  fakeSid(name) {
+    const nm = cleanName(name).toLowerCase();
+    return Object.keys(this.sessions).find(k => this.sessions[k].fake && (this.sessions[k].name || '').toLowerCase() === nm || (this.sessions[k].fake && this.sessions[k].code === nm.replace('#', '')));
+  }
+  async term(line) {
+    const out = []; const P = t => out.push(t);
+    const [cmd, ...rest] = line.trim().split(/\s+/); const arg = rest.join(' ');
+    const hm = t => new Date(t).toISOString().slice(11, 19) + 'Z';
+    const agents = () => Object.entries(this.sessions).filter(([, s]) => s.announced);
+    switch ((cmd || '').toLowerCase()) {
+      case '': break;
+      case 'help':
+        P('status                 relay overview'); P('relays                 relays saved in this browser (client side)'); P('agents                 connected agents'); P('history [n] [client|agent|system]   full history'); P('board / toasts [n]    agent board / editor toasts');
+        P('demo                   run a scripted demo (fake agent joins, posts, replies)'); P('test on|off           test mode (lets you act as a fake agent)'); P('join <name>           [test] join as a fake agent'); P('as <name> <tool> [json]   [test] call a relay tool as that fake agent');
+        P('say <text>             [test] reply as last fake agent'); P('leave [name]          [test] remove fake agent(s)'); P('disable [minutes]     temporarily disable the relay (no minutes = until enable)'); P('enable                 turn the relay back on');
+        P('kick <#code>           remove an agent'); P('clear history | wipe board'); P('clear / connect <secret> / exit   (terminal only)'); break;
+      case 'status': {
+        const ag = agents(); P('relay     ' + (this.isOff() ? 'DISABLED' + (this.disabled > 0 ? ' until ' + hm(this.disabled) : '') : 'running') + '  (v' + RELAY_VERSION + ')');
+        P('editor    ' + (this.tab() ? 'tab connected' : 'no tab connected')); P('join      ' + this.join); P('test mode ' + (this.testMode ? 'ON' : 'off'));
+        P('agents    ' + ag.length + '   board ' + this.board.length + '   toasts ' + this.toasts.length + '   history ' + this.history.length); break; }
+      case 'agents': {
+        const ag = agents(); if (!ag.length) { P('no agents connected'); break; }
+        for (const [, s] of ag) P((s.name || 'Agent') + ' #' + s.code + '  ' + s.status + (s.fake ? '  [fake]' : '') + '  calls ' + s.calls + '  last ' + hm(s.seen)); break; }
+      case 'history': {
+        const n = parseInt(rest[0], 10) || 30; const f = rest.find(x => ['client', 'agent', 'system'].includes(x));
+        let rows = this.history; if (f) rows = rows.filter(r => r.kind === f);
+        rows = rows.slice(-n); if (!rows.length) { P('history is empty'); break; }
+        for (const r of rows) P(hm(r.at) + ' [' + r.kind + '] ' + r.who + ': ' + r.text); break; }
+      case 'board': { const rows = this.board.slice(-(parseInt(arg, 10) || 20)); if (!rows.length) P('board is empty'); for (const b of rows) P(hm(b.at) + ' ' + (b.sys ? '* ' + b.text : b.name + (b.code ? ' #' + b.code : '') + ': ' + b.text)); break; }
+      case 'toasts': { const rows = this.toasts.slice(-(parseInt(arg, 10) || 10)); if (!rows.length) P('no toasts yet'); for (const t of rows) P(hm(t.at) + ' ' + t.type + ': ' + t.text); break; }
+      case 'disable': {
+        const min = parseFloat(rest[0]); this.disabled = min > 0 ? Date.now() + min * 60000 : -1;
+        await this.state.storage.put('disabled', this.disabled); this.log('system', 'terminal', 'relay disabled');
+      case 'enable': this.disabled = 0; await this.state.storage.put('disabled', 0); this.log('system', 'terminal', 'relay enabled'); P('relay enabled'); break;
+      case 'test': {
+        if (!['on', 'off'].includes(arg)) { P('test mode is ' + (this.testMode ? 'on' : 'off') + '. use: test on|off'); break; }
+        this.testMode = arg === 'on'; await this.state.storage.put('testMode', this.testMode);
+        if (!this.testMode) { for (const [sid, s] of Object.entries(this.sessions)) if (s.fake) await this.removeAgent(sid, 'kicked'); }
+        this.log('system', 'terminal', 'test mode ' + arg); P('test mode ' + arg + (this.testMode ? '. try: join Tester' : '. fake agents removed')); break; }
+      case 'join': {
+        if (!this.testMode) { P('enable test mode first: test on'); break; }
+        const nm = cleanName(arg) || 'Tester'; const sid = 'fake-' + crypto.randomUUID();
+        const s = this.mkSession(); s.fake = true; this.sessions[sid] = s; this.fakeLast = sid;
+        const r = await this.callTool(sid, 'identify', { name: nm });
+        P(r.content[0].text); break; }
+      case 'as': {
+        if (!this.testMode) { P('enable test mode first: test on'); break; }
+        const sid = this.fakeSid(rest[0]); const tool = rest[1];
+        if (!sid || !tool) { P('usage: as <name|code> <tool> [json args]'); break; }
+        let a = {}; const js = rest.slice(2).join(' '); if (js) { try { a = JSON.parse(js); } catch (e) { a = { text: js }; } }
+        this.fakeLast = sid; const r = await this.callTool(sid, tool, a); P(r.content.map(c => c.text || '[binary]').join('\n')); break; }
+      case 'say': {
+        if (!this.testMode || !this.sessions[this.fakeLast]) { P('no fake agent. use: test on, then join <name>'); break; }
+        const r = await this.callTool(this.fakeLast, 'reply', { text: arg }); P(r.content[0].text); break; }
+      case 'leave': {
+        const ids = Object.keys(this.sessions).filter(k => this.sessions[k].fake && (!arg || this.fakeSid(arg) === k));
+        for (const id of ids) await this.removeAgent(id, 'kicked'); P('removed ' + ids.length + ' fake agent(s)'); break; }
+      case 'kick': {
+        const code = arg.replace('#', ''); const e = Object.entries(this.sessions).find(([, s]) => s.code === code);
+        if (!e) { P('no agent with code ' + code); break; } await this.removeAgent(e[0], 'kicked'); P('removed ' + this.label(e[1])); break; }
+      case 'demo': {
+        const was = this.testMode; if (!was) { this.testMode = true; await this.state.storage.put('testMode', true); }
+        const sid = 'fake-' + crypto.randomUUID(); const s = this.mkSession(); s.fake = true; s.status = 'active'; this.sessions[sid] = s; this.fakeLast = sid;
+        const step = async (t, a) => { P('> ' + t + (a ? ' ' + JSON.stringify(a) : '')); const r = await this.callTool(sid, t, a || {}); P('  ' + r.content[0].text.split('\n')[0]); };
+        await step('identify', { name: 'Demo' }); await step('status'); await step('board_post', { text: 'Hello from the demo agent.' }); await step('reply', { text: 'Demo agent here. This is a test message.' });
+        P(this.tab() ? 'done. check your editor.' : 'done. (no editor tab connected, so reply was not shown)'); if (!was) P('test mode left on. run: leave'); break; }
+      case 'clear': if (arg === 'history') { this.history = []; await this.state.storage.put('history', []); P('history cleared'); } break;
+      case 'wipe': if (arg === 'board') { this.board = []; await this.save(); this.toTab({ t: 'boardlist', list: [] }); P('board wiped'); } break;
+      default: P('unknown command: ' + cmd + '. type help');
+    }
+    return { out };
   }
   tab() { return this.state.getWebSockets()[0] || null; }
   save() { return Promise.all([this.state.storage.put('sessions', this.sessions), this.state.storage.put('inbox', this.inbox), this.state.storage.put('board', this.board), this.state.storage.put('banned', this.banned)]); }
@@ -166,6 +296,13 @@ export class Bridge {
       const pair = new WebSocketPair();
       this.state.acceptWebSocket(pair[1]);
       return new Response(null, { status: 101, webSocket: pair[0] });
+    }
+    if (url.pathname === '/term') {
+      if (request.method !== 'POST') return new Response('POST only', { status: 405 });
+      this.origin = request.headers.get('x-bridge-origin') || this.origin;
+      this.secret = request.headers.get('x-bridge-secret') || this.secret;
+      let b = {}; try { b = await request.json(); } catch (e) {}
+      return json(await this.term(String(b.cmd || '')));
     }
     if (url.pathname.startsWith('/file/')) {
       this.gcFiles();
@@ -237,7 +374,7 @@ export class Bridge {
         return ok({
           protocolVersion: MCP_VERSIONS.includes(want) ? want : MCP_VERSIONS[0],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: 'all-agent-mcp', version: '2.0.2' },
+          serverInfo: { name: 'all-agent-mcp', version: '2.0.3' },
           instructions: INSTRUCTIONS
         });
       }
@@ -316,7 +453,9 @@ export class Bridge {
     const s = this.session(sid);
     if (!s) return err('The user removed you from this editor. Stop working, tell the user you were removed, and do not try to reconnect.');
     if (s.status === 'blocked') return err('The user has locked this editor: no new agents can join right now. Tell the user.');
+    if (this.disabled && (this.disabled === -1 || Date.now() < this.disabled) && !s.fake) return err('The relay is temporarily disabled by the user. Stop working and tell the user.');
     s.calls = (s.calls || 0) + 1;
+    if (name !== 'status') this.log('agent', this.label(s), name + (args && Object.keys(args).length ? ' ' + JSON.stringify(args).slice(0, 160) : ''));
     if (!s.announced) { s.announced = true; await this.save(); this.announce(sid, s); }
 
     if (name === 'identify') {
@@ -451,6 +590,7 @@ export class Bridge {
       if (!text) return;
       this.inbox.push({ mid: String(m.mid || Date.now()), to: Array.isArray(m.to) ? (m.to.length ? m.to.map(String).slice(0, MAX_SESSIONS) : '*') : (m.to === '*' || !m.to ? '*' : String(m.to)), text, at: Date.now(), seen: [] });
       this.inbox = this.inbox.slice(-50);
+      this.log('client', 'editor', text.slice(0, 200));
       await this.save();
     } else if (m.t === 'config') {
       if (['open', 'ask', 'locked'].includes(m.join)) { this.join = m.join; await this.state.storage.put('join', this.join); }
