@@ -7875,7 +7875,7 @@
         '<li>Paste your Worker URL into <b>Relay Worker URL</b>, turn <b>Bridge mode</b> on and wait for <i>Connected</i>.</li>' +
         '<li>Tap the <b>copy</b> button next to <b>Connector URL</b>.</li>' +
       '</ol>' +
-      '<p class="aam-g-warn"><b>The Connector URL is a password.</b> Anyone who has it can control this tab. If it leaks, tap the circular-arrows button to make a new one.</p>' +
+      '<p class="aam-g-warn"><b>The Connector URL is a password.</b> Anyone who has it can control this tab. You only copy it once: keep the same URL in your agents and do not regenerate it. To cut agents off, use <b>Kick</b>, the <b>Master switch</b> or the relay terminal instead (see Part 5). Make a new one with the circular-arrows button only if it is truly exposed.</p>' +
       '<h4>Part 3 &middot; Add the connector to each agent</h4>' +
       '<ol>' +
         '<li><b>Claude:</b> claude.ai &rarr; Settings &rarr; Connectors &rarr; Add custom connector.</li>' +
@@ -7896,6 +7896,15 @@
         '<li>Agents also have <code>batch</code>, <code>find_ui</code>, <code>read_page</code>, <code>read_selection</code>, <code>list_pages</code>, <code>select_text</code>, <code>open_dialog</code> / <code>fill_form</code>, <code>checkpoint</code> / <code>revert</code> and <code>import_document</code> (empty documents only).</li>' +
         '<li>Agents can export the document as a file (<code>export_file</code>), pick colours in Color Labs (<code>color</code>), scroll, pan and drag, send images and files (<code>insert_image</code>, <code>upload_file</code>), use right-click menus (<code>rightclick</code>) and run the Document Quality check (<code>quality</code>).</li>' +
       '</ol>' +
+      '<h4>Part 5 &middot; Control access from the relay terminal</h4>' +
+      '<ol>' +
+        '<li>Open your <b>Worker URL</b> in a browser. It is a black terminal. Run ' + chip('connect YOUR-SECRET') + ' (the secret is the last part of your Connector URL), then ' + chip('help') + '.</li>' +
+        '<li>' + chip('status') + ', ' + chip('agents') + ' and ' + chip('history 30') + ' show what is connected and everything the agents and you have done.</li>' +
+        '<li><b>Instead of regenerating the URL:</b> ' + chip('kick all') + ' removes every agent, ' + chip('mode locked') + ' stops new agents joining, ' + chip('mode ask') + ' makes them wait for your approval, and ' + chip('disable 10') + ' pauses the relay for 10 minutes (' + chip('enable') + ' undoes it).</li>' +
+        '<li>' + chip('link') + ' prints the Connector URL again if you lose it.</li>' +
+        '<li>Test without a real agent: ' + chip('test on') + ' then ' + chip('demo') + ', or ' + chip('join Tester') + ' and ' + chip('say hello') + '. Finish with ' + chip('leave') + ' and ' + chip('test off') + '.</li>' +
+        '<li>After updating the add-on, redeploy the relay (push your fork) so the terminal and commands are current.</li>' +
+      '</ol>' +
       '<h4>If something goes wrong</h4>' +
       '<ul>' +
         '<li><b>&ldquo;Retrying&hellip;&rdquo;</b>: the Relay Worker URL has a typo or the relay is not deployed.</li>' +
@@ -7903,7 +7912,7 @@
         '<li><b>Agent says a permission is off</b>: turn on the switch it names.</li>' +
         '<li><b>Cloudflare build fails</b>: check that Root directory is all-agent-relay.</li>' +
       '</ul>' +
-      '<p class="aam-g-note">Agents only act within the switches you turn on and cannot change them. Turn Bridge mode off when not in use. Never share your Connector URL or any token.</p>' +
+      '<p class="aam-g-note">Agents only act within the switches you turn on and cannot change them. Turn Bridge mode off when not in use. Never share your Connector URL or any token. If an agent should no longer have access, kick it rather than changing the URL.</p>' +
       '<p class="aam-g-note">Open this guide any time with <code>/guide</code>.</p>';
   }
   let guideEl = null;
