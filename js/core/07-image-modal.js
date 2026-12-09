@@ -810,7 +810,7 @@ function resetImgCrop() {
    current src, so editing/cropping the image changes the link automatically. Images whose
    link would exceed ENL_MAX_URL (after re-encoding a smaller copy) cannot use Enlarge.
 ═══════════════════════════════════════════════════════ */
-const ENL_PAGE = 'https://mahi902.github.io/Oryn/enlimg.html';
+const ENL_PAGE = 'https://mahi902.github.io/Oryn/misc/enlimg.html';
 const ENL_MAX_URL = 100000;                       // max characters in the encoded link
 const _enlCache = new Map(), _enlPending = new Map();
 let _enlWebpOk = null;

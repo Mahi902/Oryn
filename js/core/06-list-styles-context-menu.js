@@ -687,7 +687,7 @@ let _bannerImageData = null;
 let _editingBanner = null;
 let _bannerSavedRange = null;
 
-const BANNER_COPY_BASE = 'https://mahi902.github.io/Oryn/copy.html';
+const BANNER_COPY_BASE = 'https://mahi902.github.io/Oryn/misc/copy.html';
 const BANNER_TEXT_LIMIT = 1500;
 const BANNER_LINK_LIMIT = 2000;
 

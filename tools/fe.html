@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="canonical" href="https://mahi902.github.io/Oryn/tools/fe.html">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- UPDATED CSP: allow Bootstrap Icons and Google Fonts -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ibb.co.com; connect-src 'none'; frame-src 'none'; object-src 'none';">
+  <title>File Encryptor · zero‑knowledge</title>
+  <!-- ========== META (preserved from original) ========== -->
+  <meta name="description" content="File Encryptor: encrypt and decrypt files in your browser with zero-knowledge, client-side encryption. Your files and password never leave your device.">
+  <meta name="keywords" content="Oryn, Mohtadi Azad Mahi, AI writer, document editor, online text tool, GitHub project, Document, Editor, PDF, JPG, Edit, Text, Change File Type, File Changer, Format, Format Changer, Office, Docs, A4, General document editing, Collab, Editing documents together, Document Viewer, Viewing documents, Word Finder, Searching for specific words, Translator, Language translation, Document Signer, Electronically signing documents, Page Number Adder, Adding page numbers to documents, Chart Maker, Creating data charts, Table Maker, Creating tables, Watermark Adder, Adding watermarks to files, Email Writer, Assisting with writing emails, Spell Checker, Checking spelling and grammar, File Extractor, Extracting contents from files, QR Maker, Creating QR codes, ID Card Maker, Designing and creating ID cards, File Zipper, Compressing or zipping files, PDF Converter, Converting files to or from PDF format, Context Field, Analyzing text (e.g., word count, frequency), Gift Card Maker, Creating custom gift cards, Share File, Uploading or sharing a file, Text Extractor, Extracting text from sources (e.g., images), Keyboard Click Test, Testing keyboard functionality, Frontend IDE, Integrated Development Environment for frontend coding, HTML Editor, Editing HTML code, HTML Writer, Writing or generating HTML content, Button Designer, Designing user interface buttons, HTML Splitter, Splitting HTML files or elements, GoTo Code, Navigation feature in an IDE/editor, Code Snipper, Storing or managing code snippets, Image Editor, Editing images, Image Generator, Generating new images, Drawing Board, A simple drawing or sketching tool, HTML, CSS, JS, Online, Fast, Easy, No login, No signup, Free, No credit card required, Mohtadi, Azad, Mahi, Mohtadi Azad, mahi902, file encryptor, encrypt files online, decrypt files, file encryption, AES encryption, zero knowledge encryption, client-side encryption, password protect files, secure files, privacy tool, encrypt PDF, encrypt documents, secure file sharing, browser encryption, free encryption tool, Oryn app, Oryn online, Education By Mohtadi Azad, free online tools, online tools, web tools, browser tools, no ads, no credit card, free forever, works in browser, client-side, privacy friendly, offline friendly, PWA, progressive web app, productivity tools, productivity suite, document suite, all-in-one workspace, online workspace, Android app, mobile friendly, dark mode, open source, GitHub Pages, Toolstructer, instant, easy to use, secure, no installation, no server upload">
+  <meta name="author" content="Mohtadi Azad Mahi">
+  <meta name="robots" content="index, follow">
+  <!-- Favicon (external image now allowed by CSP) -->
+  <link rel="icon" type="image/png" sizes="16x16" href="https://i.ibb.co.com/k2QvnvMz/IMG-20251010-111934.jpg">
+  <link rel="icon" type="image/png" sizes="32x32" href="https://i.ibb.co.com/k2QvnvMz/IMG-20251010-111934.jpg">
+  <link rel="apple-touch-icon" href="https://i.ibb.co.com/k2QvnvMz/IMG-20251010-111934.jpg">
+  <meta name="theme-color" content="#ffffff">
+
+  <!-- ========== CDNs (exactly as TOOLSTRUCTER) ========= -->
+  <!-- Bootstrap Icons (primary icon set) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+  <!-- Inter font (UI) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Material Symbols (optional, but kept for completeness; not used in UI) -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0"/>
+  <!-- Fabric.js (optional, kept) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+
+  <!-- ========== EARLY THEME SCRIPT (cookie, prevents flash) ========= -->
+  <script>
+    (function() {
+      const cookie = document.cookie.split('; ').find(row => row.startsWith('toolsuite_theme='));
+      if (cookie && cookie.split('=')[1] === 'dark') {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
+
+  <!-- ========== STYLE (fully compliant with TOOLSTRUCTER, Bootstrap icons only) ========= -->
+  <style>
+    /* ---------- GLOBAL RESET & SCROLLBAR HIDE ---------- */
+    * { scrollbar-width: none; }
+    *::-webkit-scrollbar { display: none; }
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+      background: #f0f4f8;
+      overflow: hidden;
+      height: 100vh;
+      color: #333;
+    }
+    body.dark { background: #111; }
+
+    /* ---------- LOADING SCREEN ---------- */
+    #loadingScreen {
+      position: fixed; inset: 0; background: #fff; z-index: 10000;
+      display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 20px;
+    }
+    body.dark #loadingScreen { background: #1a1a1a; }
+    .spinner {
+      width: 56px; height: 56px;
+      border: 4px solid #e3f2fd; border-top-color: #1976d2;
+      border-radius: 50%; animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-text { font-size: 17px; color: #666; }
+    body.dark .loading-text { color: #aaa; }
+
+    /* ---------- APP CONTAINER (hidden until load) ---------- */
+    #appContainer {
+      display: none;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* ---------- TOP BAR ---------- */
+    .top-bar {
+      background: #fff; padding: 10px 16px; display: flex; align-items: center; gap: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1); z-index: 200; flex-shrink: 0;
+      overflow-x: auto; overflow-y: hidden; white-space: nowrap;
+    }
+    body.dark .top-bar { background: #1a1a1a; box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
+    .tool-title {
+      font-size: 17px; font-weight: 500; color: #1a1a2e; padding: 0 8px;
+    }
+    body.dark .tool-title { color: #e0e0e0; }
+    .top-spacer { flex: 1; min-width: 8px; }
+
+    /* icon button (theme toggle) */
+    .icon-btn {
+      background: none; border: none; cursor: pointer; padding: 7px; border-radius: 8px;
+      display: flex; align-items: center; color: #1976d2; transition: background 0.2s; flex-shrink: 0;
+    }
+    .icon-btn:hover { background: #e3f2fd; }
+    body.dark .icon-btn:hover { background: #1a2a3a; }
+    .icon-btn i { font-size: 1.5rem; }
+
+    /* ---------- TOOLBAR ---------- */
+    .toolbar {
+      background: #fff; padding: 6px 12px; display: flex; align-items: center; gap: 3px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.06); flex-shrink: 0; overflow-x: auto; overflow-y: hidden; white-space: nowrap;
+    }
+    body.dark .toolbar { background: #1a1a1a; }
+    .tbtn {
+      background: transparent; border: none; border-radius: 6px; padding: 6px 10px;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+      transition: background 0.15s; flex-shrink: 0; gap: 6px; font-size: 13px; color: #333;
+    }
+    .tbtn i { font-size: 1.2rem; color: #333; }
+    body.dark .tbtn i { color: #bbb; }
+    body.dark .tbtn { color: #ddd; }
+    .tbtn:hover { background: #e3f2fd; }
+    body.dark .tbtn:hover { background: #1a2a3a; }
+    .tbtn.active { background: #bbdefb; color: #1976d2; }
+    body.dark .tbtn.active { background: #0d2a4a; color: #90caf9; }
+    .tbtn.active i { color: #1976d2; }
+    body.dark .tbtn.active i { color: #90caf9; }
+
+    /* ---------- MAIN CONTENT ---------- */
+    .main-content {
+      display: flex; flex: 1; overflow: hidden; min-height: 0;
+    }
+
+    /* ---------- SIDEBAR ---------- */
+    .sidebar {
+      width: 255px; min-width: 255px; background: #fff; padding: 14px;
+      overflow-y: auto; box-shadow: 2px 0 8px rgba(0,0,0,0.06);
+      transition: transform 0.3s, width 0.3s, min-width 0.3s, padding 0.3s;
+      flex-shrink: 0;
+    }
+    body.dark .sidebar { background: #1a1a1a; box-shadow: 2px 0 8px rgba(0,0,0,0.3); }
+    .sidebar.collapsed {
+      transform: translateX(-255px); width: 0; min-width: 0; padding: 0; overflow: hidden;
+    }
+
+    .sb-section { margin-bottom: 18px; }
+    .sb-title {
+      font-size: 11px; font-weight: 700; color: #888; margin-bottom: 9px;
+      text-transform: uppercase; letter-spacing: 0.6px;
+    }
+    body.dark .sb-title { color: #666; }
+    .sb-label { display: block; font-size: 12px; color: #777; margin-bottom: 3px; }
+    body.dark .sb-label { color: #aaa; }
+    .sb-value { font-size: 13px; color: #333; margin-bottom: 8px; }
+    body.dark .sb-value { color: #ddd; }
+
+    /* security feature list with Bootstrap icons */
+    .security-item { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; color: #444; }
+    body.dark .security-item { color: #bbb; }
+    .security-item i { color: #1976d2; font-size: 1rem; }
+
+    .file-info-side { 
+      background: #f5f5f5; border-radius: 8px; padding: 10px; margin-top: 6px;
+      font-size: 12px; color: #333; word-break: break-word;
+    }
+    body.dark .file-info-side { background: #252525; color: #ddd; }
+
+    /* collapse button */
+    .collapse-btn {
+      width: 100%; padding: 8px; background: #e3f2fd; border: none; border-radius: 8px;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
+      font-size: 13px; color: #1976d2; font-weight: 600; margin-top: 12px;
+      transition: background 0.15s; font-family: inherit;
+    }
+    .collapse-btn:hover { background: #bbdefb; }
+    body.dark .collapse-btn { background: #1a2a4a; color: #90caf9; }
+    body.dark .collapse-btn:hover { background: #1e3350; }
+    .collapse-btn i { font-size: 1.2rem; }
+
+    /* expand button (shown when collapsed) */
+    .expand-btn {
+      position: fixed; left: 10px; top: 50%; transform: translateY(-50%);
+      background: #fff; border: none; border-radius: 8px; padding: 10px 5px;
+      cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,0.15); z-index: 50;
+      display: none;
+    }
+    body.dark .expand-btn { background: #1a1a1a; }
+    .expand-btn i { color: #1976d2; font-size: 1.5rem; }
+
+    /* ---------- CONTENT AREA ---------- */
+    .content-area {
+      flex: 1; overflow: auto; display: flex; justify-content: center;
+      background: #f0f4f8; min-width: 0; padding: 36px 20px;
+    }
+    body.dark .content-area { background: #111; }
+
+    .workspace-card {
+      background: #fff; border-radius: 16px; box-shadow: 0 16px 48px rgba(0,0,0,0.25);
+      width: 100%; max-width: 700px; padding: 32px; align-self: flex-start;
+    }
+    body.dark .workspace-card { background: #1e1e1e; color: #ddd; box-shadow: 0 16px 48px rgba(0,0,0,0.5); }
+
+    /* form elements */
+    .frow { margin-bottom: 24px; }
+    .frow label { display: block; font-size: 12px; color: #777; margin-bottom: 6px; font-weight: 500; }
+    body.dark .frow label { color: #aaa; }
+    .finput, .code-input {
+      width: 100%; padding: 10px 12px; border: 1px solid #e0e0e0; border-radius: 8px;
+      font-size: 13px; font-family: inherit; outline: none; transition: border 0.2s;
+      background: #fafafa; color: #333;
+    }
+    .finput:focus, .code-input:focus { border-color: #1976d2; box-shadow: 0 0 0 3px rgba(25,118,210,0.1); background: #fff; }
+    body.dark .finput, body.dark .code-input { background: #252525; border-color: #444; color: #ddd; }
+    body.dark .finput:focus { background: #2a2a2a; }
+
+    .drop-zone {
+      border: 2px dashed #1976d2; border-radius: 12px; padding: 32px 16px;
+      text-align: center; cursor: pointer; background: #fafafa;
+      transition: background 0.15s, border-color 0.15s; position: relative;
+    }
+    .drop-zone:hover, .drop-zone.active { background: #e3f2fd; border-color: #1565c0; }
+    body.dark .drop-zone { background: #222; border-color: #555; color: #aaa; }
+    body.dark .drop-zone:hover { background: #1a2a3a; border-color: #1976d2; }
+    .drop-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .file-info { display: none; margin-top: 12px; font-size: 13px; color: #1976d2; font-weight: 500; }
+
+    .input-group { position: relative; display: flex; }
+    .code-input { padding-right: 100px; }
+    .btn-generate {
+      position: absolute; right: 6px; top: 6px; bottom: 6px; background: #1976d2;
+      border: none; padding: 0 16px; border-radius: 6px; color: white; font-weight: 600;
+      font-size: 12px; cursor: pointer; transition: background 0.15s;
+    }
+    .btn-generate:hover { background: #1565c0; }
+
+    .action-btn {
+      background: #1976d2; color: #fff; border: none; padding: 10px 20px;
+      border-radius: 8px; cursor: pointer; font-size: 13px; display: inline-flex;
+      align-items: center; gap: 8px; transition: background 0.2s; font-family: inherit;
+    }
+    .action-btn:hover { background: #1565c0; }
+    .action-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .action-btn i { font-size: 1.2rem; }
+
+    /* encryption animation (unchanged, uses no icons) */
+    .encryption-animation { display: none; text-align: center; padding: 40px 20px; }
+    .lock-animation { width: 80px; height: 80px; margin: 0 auto 20px; position: relative; }
+    .lock-body { width: 60px; height: 40px; background: #1976d2; border-radius: 10px; margin: 0 auto; }
+    .lock-shackle { width: 50px; height: 30px; border: 8px solid #1976d2; border-radius: 50%; position: absolute; top: -25px; left: 5px; border-bottom: none; border-right: none; border-left: none; transform-origin: center; }
+    .encrypting .lock-shackle { animation: lockShake 1.5s infinite; }
+    .decrypting .lock-shackle { animation: unlockShake 1.5s infinite; }
+    @keyframes lockShake { 0%,100%{ transform:translateX(0) rotate(0deg); } 25%{ transform:translateX(-5px) rotate(-5deg); } 75%{ transform:translateX(5px) rotate(5deg); } }
+    @keyframes unlockShake { 0%,100%{ transform:translateX(0) rotate(0deg); } 25%{ transform:translateX(5px) rotate(5deg); } 75%{ transform:translateX(-5px) rotate(-5deg); } }
+    .progress-ring { width: 100px; height: 100px; margin: 20px auto; }
+    .progress-ring-circle { stroke: #1976d2; stroke-width: 4; fill: none; stroke-dasharray: 283; stroke-dashoffset: 283; transform: rotate(-90deg); transform-origin: center; }
+    .encrypting .progress-ring-circle { animation: progressFill 2s ease-out forwards; }
+    .decrypting .progress-ring-circle { animation: progressFillReverse 2s ease-out forwards; }
+    @keyframes progressFill { from { stroke-dashoffset: 283; } to { stroke-dashoffset: 0; } }
+    @keyframes progressFillReverse { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 283; } }
+
+    /* ---------- TOAST (with Bootstrap icons) ---------- */
+    #toastStack { position: fixed; bottom: 28px; left: 0; right: 0; pointer-events: none; z-index: 10002; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .toast {
+      padding: 11px 20px; border-radius: 8px; color: #fff; font-size: 13px; font-weight: 500;
+      display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(0,0,0,0.15);
+      transform: translateY(60px); opacity: 0; transition: transform 0.3s, opacity 0.3s; max-width: 400px;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast.success { background: #1976d2; }
+    .toast.error { background: #d32f2f; }
+    .toast.info { background: #1976d2; }
+    .toast i { font-size: 1.1rem; }
+
+    /* ---------- TIP BOX (no emojis, Bootstrap icons for arrows) ---------- */
+    #tipBox {
+      position: fixed; bottom: 80px; right: 18px; width: 284px; background: #1976d2; color: #fff;
+      border-radius: 14px; padding: 14px; box-shadow: 0 8px 24px rgba(25,118,210,0.3); z-index: 9990;
+      opacity: 0; transform: translateY(8px); transition: opacity 0.3s, transform 0.3s; pointer-events: none;
+    }
+    #tipBox.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+    #tipBox.hide { opacity: 0; transform: translateY(8px); pointer-events: none; }
+    body.dark #tipBox { background: #0d47a1; }
+    .tip-prog { height: 3px; background: rgba(255,255,255,0.2); border-radius: 99px; overflow: hidden; margin-bottom: 11px; }
+    .tip-bar { height: 100%; background: #fff; transition: width 0.3s; }
+    .tip-text { font-size: 13px; line-height: 1.5; min-height: 58px; }
+    .tip-actions { display: flex; gap: 7px; margin-top: 11px; }
+    .tip-btn {
+      flex: 1; border: none; padding: 6px; border-radius: 7px; font-size: 12px; font-weight: 700;
+      cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    }
+    .tip-prev { background: rgba(255,255,255,0.15); color: #fff; }
+    .tip-next { background: #fff; color: #1976d2; }
+    .tip-btn i { font-size: 1rem; }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <!-- loading screen -->
+  <div id="loadingScreen">
+    <div class="spinner"></div>
+    <div class="loading-text">Loading secure environment...</div>
+  </div>
+
+  <!-- main app container -->
+  <div id="appContainer">
+    <!-- top bar -->
+    <div class="top-bar">
+      <span class="tool-title">File Encryptor</span>
+      <div class="top-spacer"></div>
+      <button class="icon-btn" id="themeToggle" onclick="toggleDarkMode()" title="Toggle dark mode">
+        <i class="bi bi-moon-fill" id="themeIcon"></i>
+      </button>
+    </div>
+
+    <!-- toolbar (mode switcher) -->
+    <div class="toolbar">
+      <button class="tbtn active" id="modeEncryptBtn" onclick="switchMode('encrypt')">
+        <i class="bi bi-lock-fill"></i> Encrypt
+      </button>
+      <button class="tbtn" id="modeDecryptBtn" onclick="switchMode('decrypt')">
+        <i class="bi bi-unlock-fill"></i> Decrypt
+      </button>
+    </div>
+
+    <!-- main content (sidebar + content area) -->
+    <div class="main-content">
+      <!-- sidebar -->
+      <div class="sidebar" id="sidebar">
+        <div class="sb-section">
+          <div class="sb-title">encryption parameters</div>
+          <div class="sb-label">Iterations</div>
+          <div class="sb-value">1,000,000 PBKDF2</div>
+          <div class="sb-label">Hash</div>
+          <div class="sb-value">SHA-512</div>
+          <div class="sb-label">Key length</div>
+          <div class="sb-value">256-bit AES-GCM</div>
+        </div>
+        <div class="sb-section">
+          <div class="sb-title">security features</div>
+          <div class="security-item"><i class="bi bi-check-circle-fill"></i> Zero‑knowledge</div>
+          <div class="security-item"><i class="bi bi-check-circle-fill"></i> All offline</div>
+          <div class="security-item"><i class="bi bi-check-circle-fill"></i> Filename encrypted</div>
+          <div class="security-item"><i class="bi bi-check-circle-fill"></i> Metadata hidden</div>
+        </div>
+        <div class="sb-section">
+          <div class="sb-title">selected file</div>
+          <div id="sidebarFileInfo" class="file-info-side">No file selected</div>
+        </div>
+        <button class="collapse-btn" onclick="toggleSidebar()">
+          <i class="bi bi-chevron-left"></i> Hide panel
+        </button>
+      </div>
+
+      <!-- expand button (hidden by default) -->
+      <button class="expand-btn" id="expandBtn" onclick="toggleSidebar()" title="Show panel">
+        <i class="bi bi-chevron-right"></i>
+      </button>
+
+      <!-- content area (dynamic workspace) -->
+      <div class="content-area" id="contentArea">
+        <div class="workspace-card">
+          <!-- encryption animation (hidden by default) -->
+          <div class="encryption-animation" id="encryption-animation">
+            <div class="lock-animation" id="lock-animation"><div class="lock-body"></div><div class="lock-shackle"></div></div>
+            <div class="progress-ring"><svg viewBox="0 0 100 100"><circle class="progress-ring-circle" cx="50" cy="50" r="45"></circle></svg></div>
+            <h3 id="animation-text">Processing...</h3>
+            <p id="animation-subtext" style="color: var(--text-muted); margin-top:8px;">This may take a moment</p>
+          </div>
+
+          <!-- ENCRYPT VIEW -->
+          <div id="view-encrypt">
+            <div class="frow">
+              <label>1. Select file</label>
+              <div class="drop-zone" id="dz-enc">
+                <i class="bi bi-cloud-upload" style="font-size:2rem; color:#1976d2; display:block; margin-bottom:8px;"></i>
+                <p>Click or drag file here</p>
+                <p style="font-size:0.9rem; color:#777; margin-top:8px;">Any file up to 2GB</p>
+                <div id="file-name-enc" class="file-info"></div>
+                <input type="file" id="file-enc">
+              </div>
+            </div>
+            <div class="frow">
+              <label>2. Secure code (20 digits)</label>
+              <div class="input-group">
+                <input type="text" id="pass-enc" class="code-input" placeholder="Generate random code" autocomplete="off" maxlength="20">
+                <button class="btn-generate" onclick="generateStrongCode()">GENERATE</button>
+              </div>
+              <p style="font-size:11px; color:#d32f2f; margin-top:6px;"><i class="bi bi-exclamation-triangle-fill" style="margin-right:4px;"></i>SAVE THIS CODE — if lost, file unrecoverable</p>
+            </div>
+            <button class="action-btn" onclick="processEncryption()" id="btn-enc">
+              <i class="bi bi-shield-lock-fill"></i> Encrypt & download
+            </button>
+          </div>
+
+          <!-- DECRYPT VIEW (hidden initially) -->
+          <div id="view-decrypt" class="hidden">
+            <div class="frow">
+              <label>1. Select .vault file</label>
+              <div class="drop-zone" id="dz-dec">
+                <i class="bi bi-file-earmark-lock2" style="font-size:2rem; color:#1976d2; display:block; margin-bottom:8px;"></i>
+                <p>Click or drag .vault file here</p>
+                <div id="file-name-dec" class="file-info"></div>
+                <input type="file" id="file-dec" accept=".vault">
+              </div>
+            </div>
+            <div class="frow">
+              <label>2. Enter decryption code</label>
+              <input type="password" id="pass-dec" class="finput" placeholder="20‑digit code" autocomplete="off">
+            </div>
+            <button class="action-btn" onclick="processDecryption()" id="btn-dec">
+              <i class="bi bi-unlock-fill"></i> Decrypt & restore
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- tip box (no emojis, Bootstrap icons for navigation) -->
+  <div id="tipBox" class="hide">
+    <div class="tip-prog"><div class="tip-bar" id="tipBar" style="width:0%"></div></div>
+    <div class="tip-text" id="tipText">Welcome! Let's encrypt safely.</div>
+    <div class="tip-actions">
+      <button class="tip-btn tip-prev" onclick="tipNav(-1)"><i class="bi bi-arrow-left"></i> Prev</button>
+      <button class="tip-btn tip-next" onclick="tipNav(1)">Next <i class="bi bi-arrow-right"></i></button>
+    </div>
+  </div>
+
+  <!-- toast stack -->
+  <div id="toastStack"></div>
+
+  <!-- ========== JAVASCRIPT (encryption core + UI) ========= -->
+  <script>
+    // ---------- TOOLSTRUCTER: COOKIE THEME ----------
+    function setThemeCookie(value) {
+      document.cookie = 'toolsuite_theme=' + value + '; path=/; max-age=31536000; SameSite=Lax';
+    }
+    function getThemeCookie() {
+      const match = document.cookie.split('; ').find(row => row.startsWith('toolsuite_theme='));
+      return match ? match.split('=')[1] : null;
+    }
+    function toggleDarkMode() {
+      const isDark = document.body.classList.toggle('dark');
+      document.documentElement.classList.toggle('dark', isDark);
+      const icon = document.getElementById('themeIcon');
+      if (icon) icon.className = isDark ? 'bi bi-sun-fill' : 'bi bi-moon-fill';
+      setThemeCookie(isDark ? 'dark' : 'light');
+    }
+    (function applyBodyTheme() {
+      if (getThemeCookie() === 'dark') {
+        document.body.classList.add('dark');
+        document.getElementById('themeIcon').className = 'bi bi-sun-fill';
+      }
+    })();
+
+    // ---------- TOAST (Bootstrap icons) ----------
+    function showToast(message, type = 'info', duration = 2800) {
+      const stack = document.getElementById('toastStack');
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      let icon = type === 'error' ? 'bi-exclamation-triangle-fill' : 'bi-check-circle-fill';
+      toast.innerHTML = `<i class="bi ${icon}"></i>${message}`;
+      stack.appendChild(toast);
+      requestAnimationFrame(() => { requestAnimationFrame(() => toast.classList.add('show')); });
+      setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => toast.remove(), 350);
+      }, duration);
+    }
+
+    // ---------- TIP BOX (no emojis) ----------
+    const TIPS = [
+      "Encrypt any file with AES‑256‑GCM, filename is hidden.",
+      "Your code never leaves this device — zero knowledge.",
+      "Toggle dark mode in top bar (shared across tools).",
+      "Sidebar shows parameters and selected file info.",
+      "Dismiss this panel anytime."
+    ];
+    let tipIndex = 0;
+    function showTip(index) {
+      const box = document.getElementById('tipBox');
+      const text = document.getElementById('tipText');
+      const bar = document.getElementById('tipBar');
+      text.textContent = TIPS[index];
+      bar.style.width = ((index + 1) / TIPS.length * 100) + '%';
+      box.classList.remove('hide');
+      box.classList.add('show');
+    }
+    function tipNav(dir) {
+      tipIndex = Math.max(0, Math.min(TIPS.length - 1, tipIndex + dir));
+      if (tipIndex === TIPS.length - 1 && dir === 1) { dismissTips(); }
+      else { showTip(tipIndex); }
+    }
+    function dismissTips() {
+      document.getElementById('tipBox').classList.replace('show', 'hide');
+      localStorage.setItem('tips_seen', '1');
+    }
+    if (!localStorage.getItem('tips_seen')) { setTimeout(() => showTip(0), 1200); }
+
+    // ---------- UI ELEMENTS ----------
+    const $ = id => document.getElementById(id);
+    function switchMode(mode) {
+      const encBtn = $('modeEncryptBtn'), decBtn = $('modeDecryptBtn');
+      const viewEnc = $('view-encrypt'), viewDec = $('view-decrypt');
+      if (mode === 'encrypt') {
+        encBtn.classList.add('active'); decBtn.classList.remove('active');
+        viewEnc.classList.remove('hidden'); viewDec.classList.add('hidden');
+      } else {
+        decBtn.classList.add('active'); encBtn.classList.remove('active');
+        viewDec.classList.remove('hidden'); viewEnc.classList.add('hidden');
+      }
+    }
+
+    function toggleSidebar() {
+      const sidebar = $('sidebar');
+      const expandBtn = $('expandBtn');
+      sidebar.classList.toggle('collapsed');
+      expandBtn.style.display = sidebar.classList.contains('collapsed') ? 'block' : 'none';
+    }
+
+    // file drop zones
+    ['enc', 'dec'].forEach(m => {
+      const input = $(`file-${m}`);
+      const zone = $(`dz-${m}`);
+      const label = $(`file-name-${m}`);
+      input.addEventListener('change', e => {
+        if (e.target.files[0]) {
+          const f = e.target.files[0];
+          label.textContent = `${f.name} (${(f.size/1024/1024).toFixed(2)} MB)`;
+          label.style.display = 'block';
+          zone.classList.add('active');
+          $('sidebarFileInfo').innerHTML = `<strong>${f.name}</strong><br>${(f.size/1024).toFixed(0)} KB`;
+        }
+      });
+      zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('active'); });
+      zone.addEventListener('dragleave', e => { if (!zone.contains(e.relatedTarget)) zone.classList.remove('active'); });
+      zone.addEventListener('drop', e => {
+        e.preventDefault(); zone.classList.remove('active');
+        if (e.dataTransfer.files[0]) { input.files = e.dataTransfer.files; input.dispatchEvent(new Event('change')); }
+      });
+    });
+
+    function generateStrongCode() {
+      const array = new Uint32Array(5);
+      window.crypto.getRandomValues(array);
+      let code = '';
+      for(let i=0; i<array.length; i++) code += array[i].toString().slice(-4);
+      while(code.length < 20) code += Math.floor(Math.random() * 10);
+      const finalCode = code.slice(0,20);
+      $('pass-enc').value = finalCode;
+      navigator.clipboard.writeText(finalCode).then(() => showToast('Code copied!', 'success')).catch(() => showToast('Code generated', 'info'));
+    }
+
+    // ---------- CRYPTO (preserved from original) ----------
+    const CONFIG = { saltLen:32, ivLen:12, iterations:1000000, hash:'SHA-512', keyLen:256 };
+    function packData(filename, fileData) {
+      const enc = new TextEncoder(); const nameBytes = enc.encode(filename);
+      if (nameBytes.length > 65535) throw new Error("Filename too long");
+      const buffer = new Uint8Array(2 + nameBytes.length + fileData.byteLength);
+      new DataView(buffer.buffer).setUint16(0, nameBytes.length, true);
+      buffer.set(nameBytes, 2);
+      buffer.set(new Uint8Array(fileData), 2 + nameBytes.length);
+      return buffer;
+    }
+    function unpackData(decryptedBuffer) {
+      const view = new DataView(decryptedBuffer);
+      const nameLen = view.getUint16(0, true);
+      const nameBytes = new Uint8Array(decryptedBuffer, 2, nameLen);
+      const filename = new TextDecoder().decode(nameBytes);
+      const fileData = decryptedBuffer.slice(2 + nameLen);
+      return { filename, fileData };
+    }
+    function downloadBlob(data, filename) {
+      const blob = new Blob([data], { type: "application/octet-stream" });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); window.URL.revokeObjectURL(url); document.body.removeChild(a);
+    }
+
+    function showEncryptionAnimation(mode) {
+      $('view-encrypt').style.display = 'none'; $('view-decrypt').style.display = 'none';
+      $('encryption-animation').style.display = 'block';
+      const lock = $('lock-animation');
+      lock.className = `lock-animation ${mode === 'encrypt' ? 'encrypting' : 'decrypting'}`;
+      $('animation-text').textContent = mode === 'encrypt' ? 'Encrypting...' : 'Decrypting...';
+      const circle = document.querySelector('.progress-ring-circle');
+      circle.style.animation = 'none';
+      setTimeout(() => { circle.style.animation = mode==='encrypt' ? 'progressFill 2s ease-out forwards' : 'progressFillReverse 2s ease-out forwards'; }, 50);
+    }
+    function hideEncryptionAnimation() {
+      $('encryption-animation').style.display = 'none';
+      if ($('modeEncryptBtn').classList.contains('active')) $('view-encrypt').style.display = 'block';
+      else $('view-decrypt').style.display = 'block';
+    }
+
+    async function processEncryption() {
+      const file = $('file-enc').files[0];
+      const code = $('pass-enc').value.trim();
+      if (!file) return showToast('Select a file', 'error');
+      if (!code || code.length<10) return showToast('Code too weak', 'error');
+      try {
+        showEncryptionAnimation('encrypt');
+        await new Promise(r => setTimeout(r,100));
+        const rawData = await file.arrayBuffer();
+        const packedData = packData(file.name, rawData);
+        const salt = window.crypto.getRandomValues(new Uint8Array(CONFIG.saltLen));
+        const iv = window.crypto.getRandomValues(new Uint8Array(CONFIG.ivLen));
+        const keyMaterial = await window.crypto.subtle.importKey("raw", new TextEncoder().encode(code), { name: "PBKDF2" }, false, ["deriveKey"]);
+        const key = await window.crypto.subtle.deriveKey(
+          { name: "PBKDF2", salt, iterations: CONFIG.iterations, hash: CONFIG.hash },
+          keyMaterial, { name: "AES-GCM", length: CONFIG.keyLen }, false, ["encrypt"]
+        );
+        const encryptedContent = await window.crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, packedData);
+        const finalBuffer = new Uint8Array(salt.byteLength + iv.byteLength + encryptedContent.byteLength);
+        finalBuffer.set(salt,0); finalBuffer.set(iv, salt.byteLength); finalBuffer.set(new Uint8Array(encryptedContent), salt.byteLength+iv.byteLength);
+        setTimeout(() => {
+          downloadBlob(finalBuffer, `secure_${Date.now()}.vault`);
+          hideEncryptionAnimation();
+          showToast('Encryption successful', 'success');
+          $('pass-enc').value = ''; $('file-enc').value = ''; $('file-name-enc').style.display = 'none'; $('dz-enc').classList.remove('active');
+          $('sidebarFileInfo').innerHTML = 'No file selected';
+        }, 500);
+      } catch (err) { console.error(err); hideEncryptionAnimation(); showToast('Encryption failed', 'error'); }
+    }
+
+    async function processDecryption() {
+      const file = $('file-dec').files[0];
+      const code = $('pass-dec').value.trim();
+      if (!file) return showToast('Select a .vault file', 'error');
+      if (!code) return showToast('Enter code', 'error');
+      try {
+        showEncryptionAnimation('decrypt');
+        await new Promise(r => setTimeout(r,100));
+        const fileData = await file.arrayBuffer();
+        const salt = new Uint8Array(fileData.slice(0, CONFIG.saltLen));
+        const iv = new Uint8Array(fileData.slice(CONFIG.saltLen, CONFIG.saltLen+CONFIG.ivLen));
+        const ciphertext = fileData.slice(CONFIG.saltLen+CONFIG.ivLen);
+        const keyMaterial = await window.crypto.subtle.importKey("raw", new TextEncoder().encode(code), { name: "PBKDF2" }, false, ["deriveKey"]);
+        const key = await window.crypto.subtle.deriveKey(
+          { name: "PBKDF2", salt, iterations: CONFIG.iterations, hash: CONFIG.hash },
+          keyMaterial, { name: "AES-GCM", length: CONFIG.keyLen }, false, ["decrypt"]
+        );
+        const decryptedPacked = await window.crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext);
+        const { filename, fileData: originalData } = unpackData(decryptedPacked);
+        setTimeout(() => {
+          downloadBlob(originalData, filename);
+          hideEncryptionAnimation();
+          showToast(`Restored: ${filename}`, 'success');
+          $('pass-dec').value = ''; $('file-dec').value = ''; $('file-name-dec').style.display = 'none'; $('dz-dec').classList.remove('active');
+          $('sidebarFileInfo').innerHTML = 'No file selected';
+        }, 500);
+      } catch (err) { console.error(err); hideEncryptionAnimation(); showToast('Decryption failed: wrong code or file', 'error'); }
+    }
+
+    // ---------- INIT ----------
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        document.getElementById('loadingScreen').style.display = 'none';
+        document.getElementById('appContainer').style.display = 'flex';
+      }, 300);
+      $('pass-enc').addEventListener('keypress', e => { if (e.key === 'Enter') processEncryption(); });
+      $('pass-dec').addEventListener('keypress', e => { if (e.key === 'Enter') processDecryption(); });
+      setTimeout(generateStrongCode, 500);
+    });
+  </script>
+</body>
+</html>

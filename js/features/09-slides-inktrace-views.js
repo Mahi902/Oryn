@@ -1501,7 +1501,7 @@ async function scForceUpdate(){
    REDIRECTION PREVIEW
 ═══════════════════════════════════════════════════════ */
 const REDIR = { enabled: true };
-const REDIR_BASE = 'https://mahi902.github.io/Oryn/red.html';
+const REDIR_BASE = 'https://mahi902.github.io/Oryn/misc/red.html';
 
 /* Intercept all link clicks inside page content */
 document.addEventListener('click', function(e) {

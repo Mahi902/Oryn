@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="canonical" href="https://mahi902.github.io/Oryn/tools/file-zipper.html">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>File Zipper · TOOLSTRUCTER</title>
+<meta name="description" content="File Zipper: compress multiple files into a ZIP archive online. Add files, set a name and download — fast, free and private in your browser.">
+<meta name="keywords" content="file zipper, create ZIP, zip files online, compress files, ZIP maker, online zip, archive files, zip folder, bundle files, free zip tool, zip no upload, file compressor, Oryn, Oryn app, Oryn online, Mohtadi Azad Mahi, Education By Mohtadi Azad, mahi902, free online tools, online tools, web tools, browser tools, no signup, no login, no ads, no credit card, free forever, works in browser, client-side, privacy friendly, offline friendly, PWA, progressive web app, productivity tools, productivity suite, document suite, all-in-one workspace, online workspace, Android app, mobile friendly, dark mode, open source, GitHub Pages, Toolstructer, instant, fast, easy to use, secure, no installation, no server upload">
+
+  <!-- ========== EARLY THEME SCRIPT (prevents flash) ========== -->
+  <script>
+    (function() {
+      try {
+        const match = document.cookie
+          .split('; ')
+          .find(row => row.startsWith('toolsuite_theme='));
+        if (match && match.split('=')[1] === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+
+  <!-- ========== CDN DEPENDENCIES (exact order) ========== -->
+  <!-- Material Symbols (rounded filled) -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" />
+  <!-- Material Symbols (outlined) -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" />
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+  <!-- Google Fonts: Inter (UI) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- JSZip for client-side zipping -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <!-- ========== GLOBAL STYLES (inlined, 1:1 with TOOLSTRUCTER) ========== -->
+  <style>
+    /* ----- 6. Global reset & scrollbars hidden ----- */
+    * { scrollbar-width: none; }
+    *::-webkit-scrollbar { display: none; }
+    *, *::before, *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+      background: #f0f4f8;
+      overflow: hidden;
+      height: 100vh;
+    }
+    body.dark {
+      background: #111;
+    }
+
+    /* ----- 7. Layout architecture ----- */
+    #appContainer {
+      display: none;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .main-content {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    /* ----- 8. Top bar ----- */
+    .top-bar {
+      background: #fff;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      z-index: 200;
+      flex-shrink: 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      white-space: nowrap;
+    }
+    #toolTitle {
+      font-size: 17px;
+      border: none;
+      outline: none;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-family: inherit;
+      min-width: 140px;
+      max-width: 340px;
+      transition: background 0.2s;
+      flex-shrink: 0;
+      background: transparent;
+    }
+    #toolTitle:hover,
+    #toolTitle:focus {
+      background: #f5f5f5;
+    }
+    .top-spacer {
+      flex: 1;
+      min-width: 8px;
+    }
+    body.dark .top-bar {
+      background: #1a1a1a;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+    }
+    body.dark #toolTitle {
+      background: transparent !important;
+      color: #ddd !important;
+    }
+    body.dark #toolTitle:hover,
+    body.dark #toolTitle:focus {
+      background: #2a2a2a !important;
+    }
+
+    /* ----- 9. Toolbar ----- */
+    .toolbar {
+      background: #fff;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.06);
+      flex-shrink: 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      white-space: nowrap;
+    }
+    .toolbar-sep {
+      width: 1px;
+      height: 26px;
+      background: #e0e0e0;
+      margin: 0 4px;
+      flex-shrink: 0;
+    }
+    .tbtn {
+      background: transparent;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s;
+      flex-shrink: 0;
+      gap: 5px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    .tbtn:hover { background: #e3f2fd; }
+    .tbtn.active { background: #bbdefb; }
+    .tbtn .material-symbols-outlined {
+      font-size: 19px;
+      color: #333;
+    }
+    .tbtn.primary {
+      background: #1976d2;
+      color: #fff;
+    }
+    .tbtn.primary:hover { background: #1565c0; }
+    .tbtn.primary .material-symbols-outlined { color: #fff; }
+    body.dark .toolbar { background: #1a1a1a; }
+    body.dark .tbtn .material-symbols-outlined { color: #bbb; }
+    body.dark .tbtn:hover { background: #2a2a2a; }
+    body.dark .tbtn.primary { background: #1976d2; }
+    body.dark .tbtn.primary .material-symbols-outlined { color: #fff; }
+    body.dark .toolbar-sep { background: #333; }
+
+    /* ----- 10. Sidebar ----- */
+    .sidebar {
+      width: 255px;
+      min-width: 255px;
+      background: #fff;
+      padding: 14px;
+      overflow-y: auto;
+      box-shadow: 2px 0 8px rgba(0,0,0,0.06);
+      transition: transform 0.3s, width 0.3s, min-width 0.3s, padding 0.3s;
+      flex-shrink: 0;
+    }
+    .sidebar.collapsed {
+      transform: translateX(-255px);
+      width: 0;
+      min-width: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+    body.dark .sidebar {
+      background: #1a1a1a;
+    }
+    .sb-section {
+      margin-bottom: 18px;
+    }
+    .sb-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: #888;
+      margin-bottom: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+    body.dark .sb-title { color: #666; }
+
+    /* file list inside sidebar */
+    .file-list {
+      max-height: 280px;
+      overflow-y: auto;
+      border: 1px solid #e0e0e0;
+      border-radius: 8px;
+      background: #fafafa;
+      margin-bottom: 8px;
+    }
+    .file-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-bottom: 1px solid #f0f0f0;
+      font-size: 12px;
+    }
+    .file-row:last-child { border-bottom: none; }
+    .file-info {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+      color: #333;
+    }
+    .file-size {
+      color: #777;
+      font-size: 11px;
+      margin: 0 6px;
+    }
+    .remove-file {
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 3px;
+      border-radius: 4px;
+      display: flex;
+      color: #d32f2f;
+    }
+    .remove-file:hover { background: #fce4ec; }
+    body.dark .file-list { background: #252525; border-color: #444; }
+    body.dark .file-row { border-bottom-color: #333; }
+    body.dark .file-info { color: #ddd; }
+    body.dark .file-size { color: #aaa; }
+    body.dark .remove-file { color: #ef9a9a; }
+    body.dark .remove-file:hover { background: #3a1a1a; }
+
+    /* toggle row */
+    .sb-toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 9px;
+    }
+    .sb-toggle-label { font-size: 13px; color: #444; }
+    body.dark .sb-toggle-label { color: #bbb; }
+
+    /* toggle switch */
+    .toggle-switch {
+      position: relative;
+      width: 40px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+    .toggle-switch input { opacity:0; width:0; height:0; }
+    .toggle-slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: #ccc;
+      border-radius: 11px;
+      transition: 0.3s;
+    }
+    .toggle-slider::before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.3s;
+    }
+    input:checked + .toggle-slider { background: #1976d2; }
+    input:checked + .toggle-slider::before { transform: translateX(18px); }
+    body.dark .toggle-slider { background: #444; }
+
+    /* collapse button */
+    .collapse-btn {
+      width: 100%;
+      padding: 8px;
+      background: #e3f2fd;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 13px;
+      color: #1976d2;
+      font-weight: 600;
+      margin-top: 6px;
+      font-family: inherit;
+    }
+    .collapse-btn:hover { background: #bbdefb; }
+    body.dark .collapse-btn {
+      background: #1a2a4a !important;
+      color: #1976d2 !important;
+    }
+
+    /* expand button (fixed) */
+    .expand-btn {
+      position: fixed;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 5px;
+      cursor: pointer;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+      z-index: 50;
+      display: none;
+    }
+    body.dark .expand-btn { background: #1a1a1a; }
+
+    /* ----- 11. Content area ----- */
+    .content-area {
+      flex: 1;
+      overflow: auto;
+      display: flex;
+      justify-content: center;
+      background: #f0f4f8;
+      min-width: 0;
+      padding: 36px 20px;
+    }
+    body.dark .content-area { background: #111; }
+
+    /* drop zone */
+    .drop-zone {
+      border: 2px dashed #1976d2;
+      border-radius: 12px;
+      padding: 48px 32px;
+      text-align: center;
+      cursor: pointer;
+      background: #fafafa;
+      transition: background 0.15s, border-color 0.15s;
+      width: 100%;
+      max-width: 500px;
+      align-self: center;
+    }
+    .drop-zone:hover,
+    .drop-zone.dragover {
+      background: #e3f2fd;
+      border-color: #1565c0;
+    }
+    body.dark .drop-zone {
+      background: #222;
+      border-color: #555;
+      color: #aaa;
+    }
+    body.dark .drop-zone:hover { background: #1a2a3a; }
+
+    /* stats */
+    .file-stats {
+      margin-top: 16px;
+      font-size: 13px;
+      color: #555;
+      text-align: center;
+    }
+    body.dark .file-stats { color: #aaa; }
+
+    /* ----- 12. Buttons & misc (excerpts) ----- */
+    .icon-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 7px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      color: #1976d2;
+      transition: background 0.2s;
+      flex-shrink: 0;
+    }
+    .icon-btn:hover { background: #e3f2fd; }
+    body.dark .icon-btn { color: #90caf9; }
+    body.dark .icon-btn:hover { background: #2a2a2a; }
+
+    /* ----- 21. Loading screen ----- */
+    #loadingScreen {
+      display: flex;
+      position: fixed;
+      inset: 0;
+      background: #fff;
+      z-index: 10000;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .spinner {
+      width: 56px;
+      height: 56px;
+      border: 4px solid #e3f2fd;
+      border-top-color: #1976d2;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-text { font-size: 17px; color: #666; }
+
+    /* ----- 20. Tip box ----- */
+    #tipBox {
+      position: fixed;
+      bottom: 80px;
+      right: 18px;
+      width: 284px;
+      background: #1976d2;
+      color: #fff;
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 8px 24px rgba(25,118,210,0.3);
+      z-index: 9990;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.3s, transform 0.3s;
+      font-family: inherit;
+      pointer-events: none;
+    }
+    #tipBox.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+    #tipBox.hide { opacity: 0; transform: translateY(8px); pointer-events: none; }
+    .tip-prog { height: 3px; background: rgba(255,255,255,0.2); border-radius: 99px; overflow: hidden; margin-bottom: 11px; }
+    .tip-bar { height: 100%; background: #fff; transition: width 0.3s; }
+    .tip-text { font-size: 13px; line-height: 1.5; min-height: 58px; }
+    .tip-actions { display: flex; gap: 7px; margin-top: 11px; }
+    .tip-btn { flex:1; border:none; padding:6px; border-radius:7px; font-size:12px; font-weight:700; cursor:pointer; font-family:inherit; }
+    .tip-prev { background: rgba(255,255,255,0.15); color:#fff; }
+    .tip-next { background:#fff; color:#1976d2; }
+    body.dark #tipBox { background: #0d47a1; }
+
+    /* ----- 19. Toast stack ----- */
+    #toastStack { position: fixed; bottom: 28px; left: 0; right: 0; pointer-events: none; z-index: 10002; }
+    .toast {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%) translateY(60px);
+      padding: 11px 20px;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.15);
+      opacity: 0;
+      transition: transform 0.3s, opacity 0.3s;
+      pointer-events: none;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    .toast.success { background: #1976d2; }
+    .toast.error   { background: #d32f2f; }
+    .toast.info    { background: #1976d2; }
+
+    /* ----- 25. scrollbar hidden globally already ----- */
+  </style>
+</head>
+<body>
+  <!-- LOADING SCREEN -->
+  <div id="loadingScreen">
+    <div class="spinner"></div>
+    <div class="loading-text">Loading File Zipper...</div>
+  </div>
+
+  <!-- MAIN APP CONTAINER -->
+  <div id="appContainer">
+    <!-- TOP BAR -->
+    <div class="top-bar">
+      <input type="text" id="toolTitle" value="File Zipper" spellcheck="false">
+      <div class="top-spacer"></div>
+      <button class="icon-btn" id="themeToggle" onclick="toggleDarkMode()" title="Toggle dark mode">
+        <span class="material-symbols-outlined" id="themeIcon">dark_mode</span>
+      </button>
+    </div>
+
+    <!-- TOOLBAR -->
+    <div class="toolbar">
+      <button class="tbtn" id="addFilesBtn" title="Add files (click or drag)">
+        <span class="material-symbols-outlined">add</span>
+      </button>
+      <button class="tbtn" id="removeSelectedBtn" title="Remove selected (not implemented, use per file)">
+        <span class="material-symbols-outlined">delete</span>
+      </button>
+      <button class="tbtn" id="clearAllBtn" title="Clear all files">
+        <span class="material-symbols-outlined">clear_all</span>
+      </button>
+      <div class="toolbar-sep"></div>
+      <button class="tbtn primary" id="downloadZipBtn" title="Download ZIP">
+        <span class="material-symbols-outlined">download</span>
+        <span>Download</span>
+      </button>
+    </div>
+
+    <!-- MAIN CONTENT (sidebar + content area) -->
+    <div class="main-content">
+      <!-- SIDEBAR -->
+      <div class="sidebar" id="sidebar">
+        <div class="sb-section">
+          <div class="sb-title">Files</div>
+          <div class="file-list" id="fileListContainer">
+            <!-- dynamic rows injected via js -->
+          </div>
+          <div style="font-size:12px; color:#777; margin-top:4px;" id="fileStats">0 files · 0 B</div>
+        </div>
+        <div class="sb-section">
+          <div class="sb-title">Settings</div>
+          <div class="sb-toggle-row">
+            <span class="sb-toggle-label">Preserve folder paths</span>
+            <label class="toggle-switch">
+              <input type="checkbox" id="preservePathsToggle" checked>
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+        <!-- collapse button inside sidebar -->
+        <button class="collapse-btn" onclick="toggleSidebar()">
+          <span class="material-symbols-outlined">chevron_left</span>
+          Hide Panel
+        </button>
+      </div>
+
+      <!-- CONTENT AREA (drop zone) -->
+      <div class="content-area" id="contentArea">
+        <div class="drop-zone" id="dropZone">
+          <span class="material-symbols-outlined" style="font-size:48px; color:#1976d2;">upload_file</span>
+          <p style="margin-top:8px; font-size:15px; font-weight:500;">Drag & drop files here</p>
+          <p style="font-size:12px; opacity:0.8;">or click to select</p>
+          <input type="file" id="hiddenFileInput" multiple style="display:none;">
+        </div>
+      </div>
+    </div>
+
+    <!-- EXPAND BUTTON (hidden by default) -->
+    <button class="expand-btn" id="expandBtn" onclick="toggleSidebar()" title="Show panel">
+      <span class="material-symbols-outlined" style="color:#1976d2; font-size:20px;">chevron_right</span>
+    </button>
+
+    <!-- TIP BOX (new user) -->
+    <div id="tipBox" class="hide">
+      <div class="tip-prog"><div class="tip-bar" id="tipBar" style="width:0%"></div></div>
+      <div class="tip-text" id="tipText">Welcome! Let's zip files.</div>
+      <div class="tip-actions">
+        <button class="tip-btn tip-prev" onclick="tipNav(-1)">← Prev</button>
+        <button class="tip-btn tip-next" onclick="tipNav(1)">Next →</button>
+      </div>
+    </div>
+
+    <!-- TOAST STACK -->
+    <div id="toastStack"></div>
+  </div>
+
+  <script>
+    (function() {
+      // ========== THEME COOKIE (already applied early, but ensure body class) ==========
+      function setThemeCookie(value) {
+        document.cookie = 'toolsuite_theme=' + value + '; path=/; max-age=31536000; SameSite=Lax';
+      }
+      function getThemeCookie() {
+        const match = document.cookie.split('; ').find(row => row.startsWith('toolsuite_theme='));
+        return match ? match.split('=')[1] : null;
+      }
+      window.toggleDarkMode = function() {
+        const isDark = document.body.classList.toggle('dark');
+        const icon = document.getElementById('themeIcon');
+        if (icon) icon.textContent = isDark ? 'light_mode' : 'dark_mode';
+        setThemeCookie(isDark ? 'dark' : 'light');
+      };
+      // initial sync: if html has dark, also set body
+      if (document.documentElement.classList.contains('dark')) {
+        document.body.classList.add('dark');
+        const icon = document.getElementById('themeIcon');
+        if (icon) icon.textContent = 'light_mode';
+      }
+    })();
+
+    // ========== GLOBAL VARIABLES ==========
+    let filesArray = [];  // store File objects
+    let tipIndex = 0;
+    const TIPS = [
+      "👋 Add files using the toolbar button or drag them onto the drop zone.",
+      "📁 Files appear in the sidebar. Remove any file with the red X icon.",
+      "🔧 Toggle 'Preserve folder paths' to keep subfolder structure inside the zip.",
+      "⬇️ Click the blue Download button to create and save your ZIP archive.",
+      "🌙 Use the moon icon in top bar to switch dark mode (shared across tools)."
+    ];
+
+    // ========== DOM ELEMENTS ==========
+    const loading = document.getElementById('loadingScreen');
+    const app = document.getElementById('appContainer');
+    const fileListDiv = document.getElementById('fileListContainer');
+    const fileStats = document.getElementById('fileStats');
+    const addBtn = document.getElementById('addFilesBtn');
+    const clearBtn = document.getElementById('clearAllBtn');
+    const downloadBtn = document.getElementById('downloadZipBtn');
+    const hiddenInput = document.getElementById('hiddenFileInput');
+    const dropZone = document.getElementById('dropZone');
+    const preserveToggle = document.getElementById('preservePathsToggle');
+    const toolTitle = document.getElementById('toolTitle');
+
+    // ========== HELPER: update file list UI ==========
+    function renderFileList() {
+      let html = '';
+      let totalBytes = 0;
+      filesArray.forEach((file, idx) => {
+        totalBytes += file.size;
+        const sizeStr = file.size < 1024 ? file.size + ' B' :
+                        (file.size < 1048576 ? (file.size/1024).toFixed(1) + ' KB' :
+                        (file.size/1048576).toFixed(1) + ' MB');
+        const displayName = file.webkitRelativePath && file.webkitRelativePath !== '' ? file.webkitRelativePath : file.name;
+        html += `<div class="file-row">
+          <span class="file-info" title="${displayName}">${displayName.length > 30 ? displayName.substr(0,27)+'…' : displayName}</span>
+          <span class="file-size">${sizeStr}</span>
+          <button class="remove-file" onclick="removeFile(${idx})"><span class="material-symbols-outlined" style="font-size:16px;">close</span></button>
+        </div>`;
+      });
+      fileListDiv.innerHTML = html || '<div style="padding:12px; text-align:center; color:#999;">No files added</div>';
+      const totalKB = (totalBytes / 1024).toFixed(1);
+      fileStats.innerText = `${filesArray.length} file(s) · ${totalKB} KB`;
+    }
+
+    // ========== FILE ACTIONS ==========
+    window.removeFile = function(index) {
+      filesArray.splice(index, 1);
+      renderFileList();
+      showToast('File removed', 'info');
+    };
+
+    function clearAll() {
+      filesArray = [];
+      renderFileList();
+      showToast('All files cleared', 'info');
+    }
+
+    function addFilesFromInput(fileList) {
+      if (!fileList.length) return;
+      for (let i = 0; i < fileList.length; i++) {
+        filesArray.push(fileList[i]);
+      }
+      renderFileList();
+      showToast(`Added ${fileList.length} file(s)`, 'success');
+    }
+
+    // ========== DOWNLOAD ZIP ==========
+    async function downloadZip() {
+      if (filesArray.length === 0) {
+        showToast('No files to zip', 'error');
+        return;
+      }
+      const zip = new JSZip();
+      const preserve = preserveToggle.checked;
+
+      for (const file of filesArray) {
+        let path = file.name;
+        if (preserve && file.webkitRelativePath) {
+          path = file.webkitRelativePath; // keep folder structure
+        }
+        // read as arrayBuffer
+        const buffer = await file.arrayBuffer();
+        zip.file(path, buffer);
+      }
+
+      showToast('Creating archive...', 'info');
+      try {
+        const blob = await zip.generateAsync({ type: 'blob' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = (toolTitle.value.trim() || 'files') + '.zip';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('ZIP ready', 'success');
+      } catch (e) {
+        showToast('ZIP failed', 'error');
+      }
+    }
+
+    // ========== TOAST ==========
+    function showToast(message, type = 'info', duration = 2800) {
+      const stack = document.getElementById('toastStack');
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      const icon = type === 'error' ? 'error' : 'check_circle';
+      toast.innerHTML = `<span class="material-symbols-outlined" style="font-size:16px;">${icon}</span>${message}`;
+      stack.appendChild(toast);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => toast.classList.add('show'));
+      });
+      setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => toast.remove(), 350);
+      }, duration);
+    }
+
+    // ========== SIDEBAR COLLAPSE ==========
+    window.toggleSidebar = function() {
+      const sidebar = document.querySelector('.sidebar');
+      const expandBtn = document.getElementById('expandBtn');
+      const isCollapsed = sidebar.classList.contains('collapsed');
+      sidebar.classList.toggle('collapsed');
+      expandBtn.style.display = isCollapsed ? 'none' : 'block';
+    };
+
+    // ========== TIP CAROUSEL ==========
+    window.showTip = function(index) {
+      const box = document.getElementById('tipBox');
+      const text = document.getElementById('tipText');
+      const bar = document.getElementById('tipBar');
+      text.textContent = TIPS[index];
+      bar.style.width = ((index + 1) / TIPS.length * 100) + '%';
+      box.classList.remove('hide');
+      box.classList.add('show');
+    };
+    window.tipNav = function(dir) {
+      tipIndex = Math.max(0, Math.min(TIPS.length - 1, tipIndex + dir));
+      if (tipIndex === TIPS.length - 1 && dir === 1) {
+        dismissTips();
+      } else {
+        showTip(tipIndex);
+      }
+    };
+    function dismissTips() {
+      document.getElementById('tipBox').classList.replace('show', 'hide');
+      localStorage.setItem('tips_seen', '1');
+    }
+
+    // ========== INIT & EVENT LISTENERS ==========
+    window.addEventListener('load', function() {
+      // Hide loading, show app
+      loading.style.display = 'none';
+      app.style.display = 'flex';
+
+      // Tip box
+      if (!localStorage.getItem('tips_seen')) {
+        setTimeout(() => showTip(0), 1200);
+      }
+
+      // File input trigger
+      addBtn.addEventListener('click', () => hiddenInput.click());
+      hiddenInput.addEventListener('change', (e) => addFilesFromInput(e.target.files));
+      clearBtn.addEventListener('click', clearAll);
+      downloadBtn.addEventListener('click', downloadZip);
+
+      // Drag & drop
+      dropZone.addEventListener('click', () => hiddenInput.click());
+      dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('dragover');
+      });
+      dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+        if (e.dataTransfer.files.length) addFilesFromInput(e.dataTransfer.files);
+      });
+
+      // initial render
+      renderFileList();
+    });
+
+    // Remove selected placeholder (just toast)
+    document.getElementById('removeSelectedBtn').addEventListener('click', ()=>{
+      showToast('Click ✖ on individual files to remove', 'info');
+    });
+  </script>
+</body>
+</html>
