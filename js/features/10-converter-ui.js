@@ -583,14 +583,16 @@ async function rearrMerge() {
     const used = [...new Set(items.map(it => it.file))];
     const base = items[0].file.data;
     const out = Object.assign({}, base, { settings: Object.assign({}, base.settings) });
-    out.pages = []; out.headers = []; out.footers = []; out.pageSizes = [];
+    out.pages = []; out.headers = []; out.footers = []; out.pageSizes = []; const wml = [];
     items.forEach(({ file, idx }) => {
       const d = file.data;
       out.pages.push(d.pages[idx]);
       out.headers.push((d.headers || [])[idx] || '');
       out.footers.push((d.footers || [])[idx] || '');
       out.pageSizes.push((d.pageSizes || [])[idx] || 0);
+      wml.push((d.wmLayers || [])[idx] || '');
     });
+    out.wmLayers = wml.some(Boolean) ? wml : undefined;
     const fonts = {};
     used.forEach(f => Object.assign(fonts, f.data.embeddedFonts || {}));
     out.embeddedFonts = Object.keys(fonts).length ? fonts : undefined;

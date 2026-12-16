@@ -1315,6 +1315,7 @@ function collectData() {
     headers: [...document.querySelectorAll('#editorArea .page-header-area')].map(h => h.innerHTML),
     footers: [...document.querySelectorAll('#editorArea .page-footer-area')].map(f => f.innerHTML),
     pageSizes: pgAllPages().map(p => { const d = pgOf(p); return (d.w === 21 && d.h === 29.7) ? 0 : [d.key, d.w, d.h]; }),
+    wmLayers: (typeof wmCollectLayers === 'function') ? wmCollectLayers() : undefined,
     embeddedFonts: Object.keys(embeddedFonts).length > 0 ? embeddedFonts : undefined,
     importedFontLinks: getImportedFontLinks().length > 0 ? getImportedFontLinks() : undefined,
     meta: {
