@@ -1,3 +1,7 @@
+## 5.9.5
+
+* **Document viewer.** Upload a .scd and read it in the full viewer, with zoom, Ink View and Slides, and without the option to switch to editing.
+
 ## 5.9.4
 
 * **Cleaner Tools.** Tools that already live inside the editor (charts, graphs, mind maps, tables, email, markdown, find and replace, spell check, signing, translation and file utilities) are no longer listed separately.

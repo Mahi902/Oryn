@@ -32,6 +32,9 @@ function initConverterUI(mode) {
   } else if (mode === 'update') {
     titleEl.innerHTML = '<strong>Update</strong> SCD';
     subEl.textContent = 'Upload an .scd file to update it to the latest version';
+  } else if (mode === 'viewer') {
+    titleEl.innerHTML = '<strong>SCD</strong> Viewer';
+    subEl.textContent = 'Upload your Sugarcane document to view it';
   } else if (mode === 'translate') {
     titleEl.innerHTML = '<strong>SCD</strong> Translate';
     subEl.textContent = 'Upload your Sugarcane document to translate it';
@@ -171,7 +174,9 @@ function convHandleFile(file) {
     CONV.scdData = data;
     CONV.fileName = (data.title || file.name.replace(/\.scd$/i, '') || 'document');
 
-    if (CONV.mode === 'update') {
+    if (CONV.mode === 'viewer') {
+      await convOpenViewer(data);
+    } else if (CONV.mode === 'update') {
       await convRunUpdate(data);
     } else if (CONV.mode === 'translate') {
       await convLoadForSelection(data); // same page-select UI
@@ -181,6 +186,17 @@ function convHandleFile(file) {
   };
   r.onerror = () => convToast('Failed to read file');
   r.readAsText(file);
+}
+
+/* ── VIEWER MODE (#viewerl / #viewerd): the real editor opens read-only, with no editing-mode switch ── */
+async function convOpenViewer(data) {
+  const app = document.getElementById('converterApp');
+  document.body.classList.remove('converter-mode');
+  document.body.classList.add('viewer-only');
+  if (app) app.classList.remove('active');
+  loadData(data);
+  await delay(400);
+  setEditorMode('viewing');
 }
 
 /* ── LOAD INTO HIDDEN EDITOR + RENDER THUMBNAILS (pdf/jpg/translate modes) ── */
