@@ -1,3 +1,7 @@
+## 5.9.21
+
+* The new watermark editor now hides tools that could break it, such as watermarks, collaboration, import, export and print.
+
 ## 5.9.20
 
 * Fixed a watermark icon error that could stop the editor from loading.
