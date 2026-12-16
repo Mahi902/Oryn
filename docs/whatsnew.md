@@ -1,3 +1,7 @@
+## 5.9.13
+
+* New Merge & Rearrange page for .scd files: upload several documents, choose pages, drag them into order and download one merged file.
+
 ## 5.9.12
 
 * In the viewer, the eye button now follows the inkTrace button and goes away in Slides.

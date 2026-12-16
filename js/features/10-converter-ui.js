@@ -38,6 +38,13 @@ function initConverterUI(mode) {
   } else if (mode === 'translate') {
     titleEl.innerHTML = '<strong>SCD</strong> Translate';
     subEl.textContent = 'Upload your Sugarcane document to translate it';
+  } else if (mode === 'rearrange') {
+    titleEl.innerHTML = '<strong>SCD</strong> Merge &amp; Rearrange';
+    subEl.textContent = 'Upload one or more Sugarcane documents to merge, choose and rearrange their pages';
+    fmt.multiple = true;
+    ['add', 'left', 'right'].forEach(k => { document.getElementById('conv-rearr-' + k + '-btn').style.display = ''; });
+    document.getElementById('conv-convert-btn').innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> Merge';
+    document.getElementById('conv-select-all-btn').textContent = 'Deselect all';
   }
 
   /* ── Settings FAB only relevant for pdf/jpg, shown on select page ── */
@@ -62,13 +69,20 @@ function bindConverterEvents() {
 
   browseBtn.addEventListener('click', e => { e.stopPropagation(); fileInput.click(); });
   dropZone.addEventListener('click', () => fileInput.click());
-  fileInput.addEventListener('change', e => { if (e.target.files[0]) convHandleFile(e.target.files[0]); });
+  fileInput.addEventListener('change', e => {
+    if (CONV.mode === 'rearrange') { rearrAddFiles([...e.target.files]); fileInput.value = ''; }
+    else if (e.target.files[0]) convHandleFile(e.target.files[0]);
+  });
+  document.getElementById('conv-rearr-add-btn').addEventListener('click', () => fileInput.click());
+  document.getElementById('conv-rearr-left-btn').addEventListener('click', () => rearrMove(-1));
+  document.getElementById('conv-rearr-right-btn').addEventListener('click', () => rearrMove(1));
 
   dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
   dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
   dropZone.addEventListener('drop', e => {
     e.preventDefault();
     dropZone.classList.remove('drag-over');
+    if (CONV.mode === 'rearrange') { rearrAddFiles([...e.dataTransfer.files]); return; }
     const f = e.dataTransfer.files[0];
     if (f && f.name.toLowerCase().endsWith('.scd')) convHandleFile(f);
     else convToast('Please drop a .scd file');
@@ -85,6 +99,7 @@ function bindConverterEvents() {
 
   /* Select all */
   document.getElementById('conv-select-all-btn').addEventListener('click', () => {
+    if (CONV.mode === 'rearrange') { rearrSelectAll(); return; }
     const n = CONV.pageCount;
     const allSelected = CONV.selectedPages.size === n;
     const thumbs = document.querySelectorAll('#converterApp .c-page-thumb');
@@ -291,6 +306,7 @@ function convUpdateSelectAllBtn() {
 
 /* ── CONVERT ── */
 async function convStartConvert() {
+  if (CONV.mode === 'rearrange') { await rearrMerge(); return; }
   if (CONV.selectedPages.size === 0) return;
 
   if (CONV.mode === 'translate') {
@@ -422,10 +438,180 @@ function convReset() {
   CONV.selectedPages = new Set();
   CONV.pageCount = 0;
   CONV.resultBlobs = null;
+  REARR.files = [];
   document.getElementById('conv-file-input').value = '';
   document.getElementById('conv-pages-grid').innerHTML = '';
   resetPages();
   convShowPage('upload');
+}
+
+/* ═══════════════════════════════════════════════════════
+   MERGE & REARRANGE  (rearrangel / rearranged)
+   Several .scd files -> one page grid: click to keep/drop a page,
+   drag (or Move left/right) to reorder, Merge -> one .scd file.
+═══════════════════════════════════════════════════════ */
+const REARR = { files: [], queue: Promise.resolve(), drag: null };
+
+function rearrGrid() { return document.getElementById('conv-pages-grid'); }
+function rearrThumbs() { return [...rearrGrid().querySelectorAll('.c-page-thumb')]; }
+
+function rearrAddFiles(files) {
+  const scd = files.filter(f => f.name.toLowerCase().endsWith('.scd'));
+  if (files.length && scd.length < files.length) convToast('Only .scd files are supported');
+  scd.forEach(f => { REARR.queue = REARR.queue.then(() => rearrReadFile(f)).catch(err => convToast(err.message)); });
+}
+
+function rearrReadFile(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onerror = () => reject(new Error('Failed to read ' + file.name));
+    r.onload = async e => {
+      let data;
+      try {
+        data = JSON.parse(e.target.result);
+        if (data && data.scdEnc) throw new Error('locked — import it into the editor first');
+        if (!data || !Array.isArray(data.pages)) throw new Error('not a valid SCD file');
+      } catch (err) { reject(new Error(file.name + ': ' + err.message)); return; }
+      try { await rearrLoadDoc(file, data); resolve(); } catch (err) { reject(new Error(file.name + ': ' + err.message)); }
+    };
+    r.readAsText(file);
+  });
+}
+
+async function rearrLoadDoc(file, data) {
+  // Load into the hidden editor, then re-collect so old files are migrated to the current format.
+  loadData(data);
+  migrateLegacyAbsPositions(data);
+  await delay(400);
+  const norm = collectData();
+  const rec = { name: file.name.replace(/\.scd$/i, ''), title: data.title || file.name.replace(/\.scd$/i, ''), data: norm };
+  REARR.files.push(rec);
+  convShowPage('select');
+
+  const grid = rearrGrid();
+  const pageEls = document.querySelectorAll('#editorArea .page');
+  const n = Math.min(norm.pages.length, pageEls.length);
+  const thumbs = [];
+  for (let i = 0; i < n; i++) {
+    const thumb = document.createElement('div');
+    thumb.className = 'c-page-thumb selected';
+    thumb.draggable = true;
+    thumb._item = { file: rec, idx: i };
+    const loadDiv = document.createElement('div');
+    loadDiv.className = 'c-loading-canvas';
+    const label = document.createElement('div');
+    label.className = 'c-thumb-label';
+    label.title = rec.name + ' · page ' + (i + 1);
+    const nm = rec.name.length > 14 ? rec.name.slice(0, 13) + '…' : rec.name;
+    label.innerHTML = '<span></span><span class="c-thumb-check"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>';
+    label.firstChild.textContent = nm + ' · ' + (i + 1);
+    thumb.appendChild(loadDiv);
+    thumb.appendChild(label);
+    grid.appendChild(thumb);
+    thumb.addEventListener('click', () => { thumb.classList.toggle('selected'); rearrUpdateMeta(); });
+    thumb.addEventListener('dragstart', ev => { REARR.drag = thumb; ev.dataTransfer.effectAllowed = 'move'; try { ev.dataTransfer.setData('text/plain', ''); } catch (_) {} });
+    thumb.addEventListener('dragend', () => { REARR.drag = null; rearrThumbs().forEach(t => t.style.borderColor = ''); });
+    thumb.addEventListener('dragover', ev => {
+      if (!REARR.drag || REARR.drag === thumb) return;
+      ev.preventDefault();
+      thumb.style.borderColor = 'var(--c-accent)';
+    });
+    thumb.addEventListener('dragleave', () => { thumb.style.borderColor = ''; });
+    thumb.addEventListener('drop', ev => {
+      ev.preventDefault();
+      thumb.style.borderColor = '';
+      const d = REARR.drag;
+      if (!d || d === thumb) return;
+      const all = rearrThumbs();
+      if (all.indexOf(d) < all.indexOf(thumb)) thumb.after(d); else grid.insertBefore(d, thumb);
+    });
+    thumbs.push({ thumb, loadDiv, pageEl: pageEls[i] });
+  }
+  rearrUpdateMeta();
+
+  for (const { thumb, loadDiv, pageEl } of thumbs) {
+    try {
+      const canvas = await h2c(pageEl, { scale: 0.25, useCORS: true, allowTaint: true, backgroundColor: '#ffffff', logging: false });
+      thumb.replaceChild(canvas, loadDiv);
+    } catch (e) { /* leave placeholder */ }
+  }
+}
+
+function rearrUpdateMeta() {
+  const all = rearrThumbs();
+  const sel = all.filter(t => t.classList.contains('selected')).length;
+  document.getElementById('conv-doc-name-label').textContent = 'Merge & rearrange';
+  document.getElementById('conv-doc-meta-label').textContent =
+    `${REARR.files.length} file${REARR.files.length !== 1 ? 's' : ''} · ${sel} of ${all.length} pages kept`;
+  document.getElementById('conv-convert-btn').disabled = sel === 0;
+  document.getElementById('conv-select-all-btn').textContent = sel === all.length ? 'Deselect all' : 'Select all';
+}
+
+function rearrSelectAll() {
+  const all = rearrThumbs();
+  const allSel = all.every(t => t.classList.contains('selected'));
+  all.forEach(t => t.classList.toggle('selected', !allSel));
+  rearrUpdateMeta();
+}
+
+function rearrMove(dir) {
+  const grid = rearrGrid();
+  const all = rearrThumbs();
+  if (dir < 0) {
+    all.forEach(el => {
+      const prev = el.previousElementSibling;
+      if (el.classList.contains('selected') && prev && !prev.classList.contains('selected')) grid.insertBefore(el, prev);
+    });
+  } else {
+    all.reverse().forEach(el => {
+      const next = el.nextElementSibling;
+      if (el.classList.contains('selected') && next && !next.classList.contains('selected')) grid.insertBefore(next, el);
+    });
+  }
+}
+
+async function rearrMerge() {
+  const items = rearrThumbs().filter(t => t.classList.contains('selected')).map(t => t._item);
+  if (!items.length) return;
+  convShowPage('converting');
+  document.getElementById('conv-convert-title').textContent = 'Merging documents';
+  document.getElementById('conv-convert-sub').textContent = 'Building file…';
+  document.getElementById('conv-progress-fill').style.width = '40%';
+  document.getElementById('conv-progress-label').textContent = `0 / ${items.length}`;
+  await delay(50);
+  try {
+    const used = [...new Set(items.map(it => it.file))];
+    const base = items[0].file.data;
+    const out = Object.assign({}, base, { settings: Object.assign({}, base.settings) });
+    out.pages = []; out.headers = []; out.footers = []; out.pageSizes = [];
+    items.forEach(({ file, idx }) => {
+      const d = file.data;
+      out.pages.push(d.pages[idx]);
+      out.headers.push((d.headers || [])[idx] || '');
+      out.footers.push((d.footers || [])[idx] || '');
+      out.pageSizes.push((d.pageSizes || [])[idx] || 0);
+    });
+    const fonts = {};
+    used.forEach(f => Object.assign(fonts, f.data.embeddedFonts || {}));
+    out.embeddedFonts = Object.keys(fonts).length ? fonts : undefined;
+    const links = [], seen = new Set();
+    used.forEach(f => (f.data.importedFontLinks || []).forEach(l => { const k = JSON.stringify(l); if (!seen.has(k)) { seen.add(k); links.push(l); } }));
+    out.importedFontLinks = links.length ? links : undefined;
+    const title = used.length === 1 ? used[0].title : 'merged';
+    out.title = title;
+    out.meta = Object.assign({}, base.meta, { exportedAt: new Date().toISOString(), pageCount: out.pages.length });
+
+    const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/x-sugarcane-document' });
+    document.getElementById('conv-progress-fill').style.width = '100%';
+    document.getElementById('conv-progress-label').textContent = `${items.length} / ${items.length}`;
+    CONV.fileName = title;
+    CONV.resultBlobs = [{ blob, name: title + '.scd' }];
+    CONV.resultIsZip = false;
+    convShowDone(`${items.length} page${items.length !== 1 ? 's' : ''} from ${used.length} file${used.length !== 1 ? 's' : ''}`);
+  } catch (err) {
+    convToast('Merge failed: ' + err.message);
+    convShowPage('select');
+  }
 }
 
 /* ── OLD2NEW: UPDATE SCD TO LATEST VERSION ── */
