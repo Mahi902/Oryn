@@ -1,3 +1,7 @@
+## 5.9.25
+
+* The New Watermark button now sits at the bottom of the watermark section.
+
 ## 5.9.24
 
 * Opening the watermark editor no longer changes your pagination setting.
