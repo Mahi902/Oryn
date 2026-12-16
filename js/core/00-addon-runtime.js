@@ -165,6 +165,7 @@ function waitForSugarcaneAddons(){
   ]);
   return addonsSettled.then(result => {
     const elapsed = Date.now() - __loadingScreenShownAt;
+    if (document.documentElement.classList.contains('sc-fast')) return result;   // no minimum loading time on fast pages
     const remaining = MIN_LOADING_SCREEN_MS - elapsed;
     if (remaining <= 0) return result;
     return new Promise(resolve => setTimeout(() => resolve(result), remaining));

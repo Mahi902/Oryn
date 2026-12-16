@@ -1,3 +1,8 @@
+## 5.9.6
+
+* **Faster special pages.** Converters, the document viewer, Recents and other direct pages open instantly, without the loading screen.
+* The viewer no longer shows the page-number button or other editor buttons.
+
 ## 5.9.5
 
 * **Document viewer.** Upload a .scd and read it in the full viewer, with zoom, Ink View and Slides, and without the option to switch to editing.
