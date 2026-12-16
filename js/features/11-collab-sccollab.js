@@ -104,6 +104,10 @@ window.SCCollab = (function(){
   /* ═════════════════════════════════════════════════════════════════
      DOM <-> Yjs binding — unit-tested in an earlier pass, unchanged.
   ═════════════════════════════════════════════════════════════════ */
+  const SVG_NS = 'http://www.w3.org/2000/svg', HTML_NS = 'http://www.w3.org/1999/xhtml';
+  // only elements and text nodes are synced (comments etc. would crash tagName lookups)
+  function syncKids(parent){ return Array.from(parent.childNodes).filter(n => n.nodeType === 1 || n.nodeType === 3); }
+  function childNs(el){ return el.localName === 'foreignObject' ? HTML_NS : (el.namespaceURI || HTML_NS); }
   function domNodeToYType(node, nodeMap){
     if (node.nodeType === 3){
       const yt = new Y.XmlText();
@@ -112,29 +116,32 @@ window.SCCollab = (function(){
       return yt;
     }
     const el = node;
-    const yEl = new Y.XmlElement(el.tagName.toLowerCase());
+    const yEl = new Y.XmlElement(el.namespaceURI === SVG_NS ? el.nodeName : el.tagName.toLowerCase());
     for (const a of Array.from(el.attributes || [])) yEl.setAttribute(a.name, a.value);
     const kids = [];
-    el.childNodes.forEach(c => kids.push(domNodeToYType(c, nodeMap)));
+    syncKids(el).forEach(c => kids.push(domNodeToYType(c, nodeMap)));
     if (kids.length) yEl.insert(0, kids);
     nodeMap.set(el, yEl); nodeMap.set(yEl, el);
     return yEl;
   }
   function seedFragmentFromDom(el, yFrag, nodeMap){
     const kids = [];
-    el.childNodes.forEach(c => kids.push(domNodeToYType(c, nodeMap)));
+    syncKids(el).forEach(c => kids.push(domNodeToYType(c, nodeMap)));
     if (kids.length) yFrag.insert(0, kids);
   }
-  function yTypeToDomNode(yType, nodeMap){
+  function yTypeToDomNode(yType, nodeMap, ns){
+    ns = ns || HTML_NS;
     if (yType instanceof Y.XmlText){
       const t = document.createTextNode(yType.toString());
       nodeMap.set(yType, t); nodeMap.set(t, yType);
       return t;
     }
-    const el = document.createElement(yType.nodeName);
+    if (yType.nodeName === 'svg') ns = SVG_NS;
+    const el = ns === SVG_NS ? document.createElementNS(SVG_NS, yType.nodeName) : document.createElement(yType.nodeName);
     const attrs = yType.getAttributes();
     for (const k in attrs) el.setAttribute(k, attrs[k]);
-    yType.toArray().forEach(c => el.appendChild(yTypeToDomNode(c, nodeMap)));
+    const kidNs = childNs(el);
+    yType.toArray().forEach(c => el.appendChild(yTypeToDomNode(c, nodeMap, kidNs)));
     nodeMap.set(yType, el); nodeMap.set(el, yType);
     return el;
   }
@@ -153,7 +160,7 @@ window.SCCollab = (function(){
     for (const n in yAttrs){ if (!domEl.hasAttribute(n)) yEl.removeAttribute(n); }
   }
   function diffChildren(domParent, yParent, nodeMap){
-    const domKids = Array.from(domParent.childNodes);
+    const domKids = syncKids(domParent);
     const currentY = yParent.toArray();
     const currentSet = new Set(currentY);
     const liveY = [];
@@ -195,7 +202,7 @@ window.SCCollab = (function(){
     const wanted = [];
     for (const yt of yKids){
       let dn = nodeMap.get(yt);
-      if (!dn){ dn = yTypeToDomNode(yt, nodeMap); }
+      if (!dn){ dn = yTypeToDomNode(yt, nodeMap, childNs(domParent)); }
       else if (yt instanceof Y.XmlText){ const s = yt.toString(); if (dn.textContent !== s) dn.textContent = s; }
       else {
         const attrs = yt.getAttributes();
@@ -205,8 +212,8 @@ window.SCCollab = (function(){
       }
       wanted.push(dn);
     }
-    Array.from(domParent.childNodes).forEach(dn => { if (!wanted.includes(dn)) dn.remove(); });
-    wanted.forEach((dn, idx) => { if (domParent.childNodes[idx] !== dn) domParent.insertBefore(dn, domParent.childNodes[idx] || null); });
+    syncKids(domParent).forEach(dn => { if (!wanted.includes(dn)) dn.remove(); });
+    wanted.forEach((dn, idx) => { const cur = syncKids(domParent)[idx]; if (cur !== dn) domParent.insertBefore(dn, cur || null); });
   }
   function saveCaretRel(el, nodeMap){
     const sel = window.getSelection();
@@ -242,7 +249,7 @@ window.SCCollab = (function(){
   function bindEditable(el, yFrag){
     if (bindings.has(el)) return;
     const nodeMap = new Map();
-    if (yFrag.length === 0 && el.childNodes.length){
+    if (yFrag.length === 0 && syncKids(el).length){
       doc.transact(() => seedFragmentFromDom(el, yFrag, nodeMap), 'local');
     } else {
       applyingRemote = true;
