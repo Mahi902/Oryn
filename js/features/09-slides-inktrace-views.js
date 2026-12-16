@@ -1521,3 +1521,39 @@ document.addEventListener('click', function(e) {
     window.open(dest, '_blank', 'noopener,noreferrer');
   }
 }, true);
+
+/* ── Eye (viewing) fab: follows Slides / inkTrace, hides while they own the screen, returns when they close ── */
+(function () {
+  function owned() {
+    const q = id => document.getElementById(id);
+    const open = id => !!(q(id) && q(id).classList.contains('open'));
+    const itf = q('inkTraceFab');
+    return open('slidesOverlay') || open('inkTraceOverlay') || open('inkTraceGallery') ||
+      !!(itf && itf.style.display && itf.style.display !== 'none');
+  }
+  function sync() {
+    const fab = document.getElementById('viewingFab');
+    const panel = document.getElementById('viewingPanel');
+    const hide = owned();
+    [fab, panel].forEach(el => {
+      if (!el) return;
+      if (hide) el.style.setProperty('display', 'none', 'important');
+      else if (el.style.getPropertyPriority('display') === 'important') el.style.removeProperty('display');
+    });
+    if (hide && typeof VW !== 'undefined' && VW.panelOpen) { VW.panelOpen = false; }
+    if (!hide && fab && document.body.classList.contains('viewing-mode') && !fab.style.display) fab.style.display = 'flex';
+  }
+  function init() {
+    const mo = new MutationObserver(sync);
+    ['slidesOverlay', 'inkTraceOverlay', 'inkTraceGallery'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) mo.observe(el, { attributes: true, attributeFilter: ['class'] });
+    });
+    const itf = document.getElementById('inkTraceFab');
+    if (itf) mo.observe(itf, { attributes: true, attributeFilter: ['style'] });
+    const vf = document.getElementById('viewingFab');
+    if (vf) mo.observe(vf, { attributes: true, attributeFilter: ['style'] });
+    sync();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
