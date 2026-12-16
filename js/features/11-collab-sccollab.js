@@ -974,6 +974,9 @@ window.SCCollab = (function(){
       allowAddons: !!(opts && opts.allowAddons),
     };
     peer = new Peer('sc-' + roomCode + '-host', {debug:0});
+    // The broker link drops when the tab sleeps or the network blips; without
+    // reconnecting, nobody new can find the room even though the host is fine.
+    peer.on('disconnected', () => { try { if (peer && !peer.destroyed) peer.reconnect(); } catch(e){} });
     peer.on('open', () => {
       // Capture whatever document is already loaded into the shared doc
       // FIRST, then flip to "session active" — a host who starts collab
@@ -1146,7 +1149,17 @@ window.SCCollab = (function(){
     peer = new Peer(undefined, {debug:0});
     peer.on('open', () => {
       hostConn = peer.connect('sc-' + roomCode + '-host', {reliable:true});
+      const _openTimer = setTimeout(() => {
+        if (hostConn && !hostConn.open && !connected){
+          const m = "Couldn't reach the room. Check the code and your connection, then try again.";
+          try { hostConn.close(); peer.destroy(); } catch(e){}
+          if (typeof showToast==='function') showToast(m, 'error');
+          if (typeof window._collabLandingOnJoinError === 'function') window._collabLandingOnJoinError(m);
+          else if (typeof window._collabLandingOnAwaitingCancelled === 'function') window._collabLandingOnAwaitingCancelled();
+        }
+      }, 20000);
       hostConn.on('open', () => {
+        clearTimeout(_openTimer);
         const id = currentIdentity();
         hostConn.send({t:'join-request', deviceId:myDeviceId, name:id.name, color:id.color, pfpUrl:id.pfpUrl, password: password || '', addons: localAddonsState()});
       });
