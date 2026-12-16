@@ -44,28 +44,36 @@ async function wmRenderList() {
   box.innerHTML = '';
   if (!WM.list.length) {
     const d = document.createElement('div');
-    d.className = 'sb-label'; d.style.cssText = 'padding:4px 0 8px;opacity:.7';
-    d.textContent = 'No watermarks yet. Create one below.';
+    d.className = 'cmarg-empty';
+    d.textContent = 'No watermarks yet';
     box.appendChild(d);
   }
   WM.list.forEach(p => {
     const row = document.createElement('div');
-    const on = p.id === WM.selected;
-    row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:5px;margin-bottom:5px;border-radius:8px;cursor:pointer;border:1.5px solid ' + (on ? _wmAccent : 'transparent');
+    row.className = 'cmarg-item' + (p.id === WM.selected ? ' selected' : '');
+    const th = document.createElement('div');
+    th.className = 'cmarg-item-thumb';
     const img = document.createElement('img');
     img.src = p.thumb; img.alt = '';
-    img.style.cssText = 'width:32px;height:44px;object-fit:contain;background:#fff;border-radius:4px;border:1px solid rgba(128,128,128,.35);flex-shrink:0';
-    const nm = document.createElement('span');
-    nm.className = 'sb-label'; nm.style.cssText = 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
-    nm.textContent = p.name;
+    img.style.cssText = 'width:100%;height:100%;object-fit:contain';
+    th.appendChild(img);
+    const info = document.createElement('div');
+    info.className = 'cmarg-item-info';
+    const nm = document.createElement('div'); nm.className = 'cmarg-item-name'; nm.textContent = p.name;
+    const sub = document.createElement('div'); sub.className = 'cmarg-item-id'; sub.textContent = p.pw + ' \u00d7 ' + p.ph + ' cm';
+    info.append(nm, sub);
+    const ck = document.createElement('span');
+    ck.className = 'material-symbols-outlined cmarg-item-check'; ck.textContent = 'check_circle';
     const del = document.createElement('button');
-    del.className = 'tbtn'; del.title = 'Delete preset';
+    del.className = 'cmarg-remove-btn'; del.title = 'Delete watermark';
     del.innerHTML = '<span class="material-symbols-outlined" style="font-size:16px">delete</span>';
     del.onclick = async e => { e.stopPropagation(); await wmDbDel(p.id); delete WM.bake[p.id]; if (WM.selected === p.id) WM.selected = null; try { _wmBC && _wmBC.postMessage(1); } catch (_) {} wmRenderList(); };
     row.onclick = () => { WM.selected = (WM.selected === p.id ? null : p.id); wmRenderList(); };
-    row.append(img, nm, del);
+    row.append(th, info, ck, del);
     box.appendChild(row);
   });
+  const selRow = document.getElementById('wmSelectionRow');
+  if (selRow) selRow.style.display = WM.selected ? 'block' : 'none';
   const lg = document.getElementById('wmLegacyRow');
   const t = document.getElementById('watermarkText');
   if (lg && t) lg.style.display = t.value.trim() ? '' : 'none';
