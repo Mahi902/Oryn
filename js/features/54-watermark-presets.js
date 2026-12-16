@@ -201,17 +201,51 @@ function wmLockDesign() {
   const labels = ['#collabConfigSbSection', '#adminAbilitySbSection', '#adminCollabSbSection', '#collabBanner', '#collabChatDock',
     '#importBtn', '#recBackBtn', '.add-page-btn', '.vw-present-btn', '[data-pgn]',
     '#tbVideoBtn', '#tbAudioBtn', '#tbFormsBtn', '#scPageSrcBtn',
-    '.insert-box[onclick*="openVideoModal"]', '.insert-box[onclick*="openAudioModal"]'];
+    '.insert-box[onclick*="openVideoModal"]', '.insert-box[onclick*="openAudioModal"]',
+    '[onclick*="addPageAfter"]', '[onclick*="addPageBefore"]', '[onclick*="openPageNavigator"]', '.pgx-add', '.apb-choose'];
   WM_BANNED_WIDGETS.forEach(id => labels.push('.ew[data-ew="' + id + '"]', '.ew-menu-box[data-id="' + id + '"]'));
   const st = document.createElement('style');
   st.textContent = sec.concat(labels).map(x => 'body.wm-design ' + x).join(',') + '{display:none !important}';
   document.head.appendChild(st);
   // Shortcuts, widget sets and collages can still call these, so switch them off too
-  ['openImportModal', 'openExportModal', 'printDoc', 'addNewPage', 'openVideoModal', 'openAudioModal', 'openFormsMenu', 'openPageSource', 'presentMock', 'openRecentsScreen']
+  ['openImportModal', 'openExportModal', 'printDoc', 'addNewPage', 'openVideoModal', 'openAudioModal', 'openFormsMenu', 'openPageSource', 'presentMock', 'openRecentsScreen',
+    'addPageAfter', 'addPageBefore', 'pgxAddPageAt', 'pgxAddEnd', 'openPageNavigator']
     .forEach(n => { window[n] = function () { showToast('Not available while making a watermark', 'info'); }; });
   window.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && ['s', 'o', 'p'].includes((e.key || '').toLowerCase())) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
+}
+
+/* A watermark is exactly one page. Only that page can hold a certificate: any other page gets no id
+   and is removed, however it was created (insert, duplicate, overflow, paste, undo). */
+function wmLockPages() {
+  const area = document.getElementById('editorArea');
+  const pages = () => [...area.querySelectorAll('.page')];
+  let keeper = pages()[0];
+  if (!keeper) return;
+  const id = keeper.getAttribute('data-auth') || certGenId();
+  const certify = () => {
+    // undo/redo can replace the page element, so fall back to the one carrying our id
+    if (!keeper.isConnected) keeper = pages().find(p => p.getAttribute('data-auth') === id) || pages()[0] || keeper;
+    pages().forEach(p => { if (p !== keeper) p.removeAttribute('data-auth'); });
+    keeper.setAttribute('data-auth', id);
+    CERT.list = [id];
+    CERT._bootstrapped = true;
+  };
+  window.certEnforce = function () {
+    certify();
+    const extra = pages().filter(p => p !== keeper);
+    if (!extra.length) return;
+    extra.forEach(p => (p.closest('.page-outer') || p).remove());
+    S.pageCount = pages().length;
+    _refreshPageState();
+  };
+  window.certResyncAll = certify;
+  window.certMintForPage = function () { setTimeout(window.certEnforce, 0); return null; };
+  window.pgxDuplicatePages = function () { return []; };
+  new MutationObserver(() => { if (pages().some(p => p !== keeper)) window.certEnforce(); })
+    .observe(area, { childList: true, subtree: true });
+  window.certEnforce();
 }
 
 /* ── design session (#watermarkl / #watermarkd) ── */
@@ -235,6 +269,8 @@ async function checkWatermarkHash() {
   document.title = 'New watermark';
   const t = document.getElementById('docTitle'); if (t) t.value = 'New watermark';
   updateBackground();
+  if (typeof setPagination === 'function') setPagination('manual');
+  wmLockPages();
   const b = document.getElementById('exportBtn');
   if (b) {
     b.innerHTML = wmSvg('water_drop', 18) + 'Save watermark';

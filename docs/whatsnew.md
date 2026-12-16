@@ -1,3 +1,7 @@
+## 5.9.23
+
+* The new watermark editor now stays on one page. Extra pages can no longer be added and are removed.
+
 ## 5.9.22
 
 * Watermark buttons now use the same icons as the rest of the editor.
