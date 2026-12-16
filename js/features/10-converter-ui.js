@@ -38,6 +38,9 @@ function initConverterUI(mode) {
   } else if (mode === 'translate') {
     titleEl.innerHTML = '<strong>SCD</strong> Translate';
     subEl.textContent = 'Upload your Sugarcane document to translate it';
+  } else if (mode === 'watermark') {
+    titleEl.innerHTML = '<strong>SCD</strong> Watermark';
+    subEl.textContent = 'Upload your Sugarcane document to add a watermark';
   } else if (mode === 'rearrange') {
     titleEl.innerHTML = '<strong>SCD</strong> Merge &amp; Rearrange';
     subEl.textContent = 'Upload one or more Sugarcane documents to merge, choose and rearrange their pages';
@@ -51,6 +54,8 @@ function initConverterUI(mode) {
   const fab = document.getElementById('conv-settings-fab');
   const panelPdf = document.getElementById('conv-settings-panel-pdf');
   const panelJpg = document.getElementById('conv-settings-panel-jpg');
+  const panelWm = document.getElementById('conv-settings-panel-wm');
+  panelWm.style.display = mode === 'watermark' ? '' : 'none';
   panelPdf.style.display = mode === 'pdf' ? '' : 'none';
   panelJpg.style.display = mode === 'jpg' ? '' : 'none';
 
@@ -137,7 +142,7 @@ function convShowPage(name) {
   Object.values(pages).forEach(p => p.classList.remove('active'));
   pages[name].classList.add('active');
   document.getElementById('conv-settings-fab').style.display =
-    (name === 'select' && (CONV.mode === 'pdf' || CONV.mode === 'jpg' || CONV.mode === 'translate')) ? 'flex' : 'none';
+    (name === 'select' && (CONV.mode === 'pdf' || CONV.mode === 'jpg' || CONV.mode === 'translate' || CONV.mode === 'watermark')) ? 'flex' : 'none';
   convCloseSettings();
 }
 
@@ -145,8 +150,11 @@ function convShowPage(name) {
 let convSettingsOpen = false;
 function convOpenSettings() {
   convSettingsOpen = true;
+  if (CONV.mode === 'watermark') convWmRefresh();
   const panel = CONV.mode === 'pdf'
     ? document.getElementById('conv-settings-panel-pdf')
+    : CONV.mode === 'watermark'
+    ? document.getElementById('conv-settings-panel-wm')
     : CONV.mode === 'translate'
       ? document.getElementById('conv-settings-panel-translate')
       : document.getElementById('conv-settings-panel-jpg');
@@ -157,6 +165,7 @@ function convCloseSettings() {
   convSettingsOpen = false;
   document.getElementById('conv-settings-panel-pdf').classList.remove('open');
   document.getElementById('conv-settings-panel-jpg').classList.remove('open');
+  document.getElementById('conv-settings-panel-wm').classList.remove('open');
   document.getElementById('conv-settings-panel-translate').classList.remove('open');
   document.getElementById('conv-settings-overlay').classList.remove('open');
 }
@@ -232,6 +241,9 @@ async function convLoadForSelection(data) {
   if (CONV.mode === 'translate') {
     convertBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 8l6 6"/><path d="M4 14l6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="M22 22l-5-10-5 10"/><path d="M14 18h6"/></svg> Translate`;
     trInitPanel();
+  } else if (CONV.mode === 'watermark') {
+    convertBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Apply`;
+    convWmRefresh();
   } else {
     convertBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> Convert`;
   }
@@ -311,6 +323,10 @@ async function convStartConvert() {
 
   if (CONV.mode === 'translate') {
     await convRunTranslate();
+    return;
+  }
+  if (CONV.mode === 'watermark') {
+    await convRunWatermark();
     return;
   }
 
@@ -612,6 +628,64 @@ async function rearrMerge() {
     convShowDone(`${items.length} page${items.length !== 1 ? 's' : ''} from ${used.length} file${used.length !== 1 ? 's' : ''}`);
   } catch (err) {
     convToast('Merge failed: ' + err.message);
+    convShowPage('select');
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   WATERMARK  (watermarkl / watermarkd)
+   Pick pages on the select screen, choose a saved preset + opacity in
+   Settings, Apply -> the same .scd with the watermark on those pages.
+═══════════════════════════════════════════════════════ */
+let _convWmBound = false;
+async function convWmRefresh() {
+  if (!_convWmBound) {
+    _convWmBound = true;
+    const op = document.getElementById('conv-wm-opacity');
+    op.addEventListener('input', () => { document.getElementById('conv-wm-opval').textContent = op.value + '%'; });
+    document.getElementById('conv-wm-new-btn').addEventListener('click', () => {
+      const dark = document.getElementById('converterApp').getAttribute('data-theme') === 'dark';
+      if (!window.open(location.pathname + '#newwatermark' + (dark ? 'd' : 'l'), '_blank')) convToast('Allow pop-ups to create a watermark');
+    });
+    window.addEventListener('focus', () => { if (CONV.mode === 'watermark') convWmRefresh(); });
+    try { new BroadcastChannel('scWatermarks').onmessage = () => convWmRefresh(); } catch (e) {}
+  }
+  const sel = document.getElementById('conv-wm-preset');
+  const keep = sel.value;
+  let list = [];
+  try { list = await wmDbAll(); } catch (e) {}
+  sel.innerHTML = '';
+  if (!list.length) {
+    const o = document.createElement('option'); o.value = ''; o.textContent = 'None saved yet'; sel.appendChild(o);
+  }
+  list.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
+  if (keep && list.some(p => p.id === keep)) sel.value = keep;
+  CONV.wmList = list;
+}
+
+async function convRunWatermark() {
+  const id = document.getElementById('conv-wm-preset').value;
+  const rec = (CONV.wmList || []).find(p => p.id === id);
+  if (!rec) { convToast('Choose a watermark in Settings first'); return; }
+  const op = Math.max(0.05, Math.min(1, (+document.getElementById('conv-wm-opacity').value || 20) / 100));
+  convShowPage('converting');
+  document.getElementById('conv-convert-title').textContent = 'Adding watermark';
+  document.getElementById('conv-convert-sub').textContent = 'Applying to pages…';
+  document.getElementById('conv-progress-fill').style.width = '50%';
+  document.getElementById('conv-progress-label').textContent = '';
+  try {
+    const sorted = [...CONV.selectedPages].sort((a, b) => a - b);
+    const pages = pgAllPages();
+    await wmApplyTo(rec, sorted.map(n => pages[n - 1]).filter(Boolean), op);
+    const out = collectData();
+    out.title = (CONV.scdData && CONV.scdData.title) || CONV.fileName;
+    const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/x-sugarcane-document' });
+    document.getElementById('conv-progress-fill').style.width = '100%';
+    CONV.resultBlobs = [{ blob, name: CONV.fileName + '.scd' }];
+    CONV.resultIsZip = false;
+    convShowDone(`Watermark added to ${sorted.length} page${sorted.length !== 1 ? 's' : ''}`);
+  } catch (err) {
+    convToast('Watermark failed: ' + err.message);
     convShowPage('select');
   }
 }
