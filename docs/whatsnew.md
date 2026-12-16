@@ -1,3 +1,7 @@
+## 5.9.14
+
+* Reorder & Merge now opens the new .scd Merge & Rearrange page.
+
 ## 5.9.13
 
 * New Merge & Rearrange page for .scd files: upload several documents, choose pages, drag them into order and download one merged file.
