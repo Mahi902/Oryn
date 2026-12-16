@@ -1,3 +1,7 @@
+## 5.9.18
+
+* The Watermark section now looks and works like Page Size: a library list, then pages and opacity for the selected watermark.
+
 ## 5.9.17
 
 * Fixed the editor getting stuck on the loading screen.
