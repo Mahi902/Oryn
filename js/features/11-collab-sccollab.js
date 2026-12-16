@@ -1027,11 +1027,11 @@ window.SCCollab = (function(){
           return;
         }
         if (data.t === 'leaving'){ if (joinerDeviceId) closeReasons.set(joinerDeviceId, 'left'); return; }
-        if (!joinerDeviceId || !peerConns.has(joinerDeviceId)) return; // not admitted yet
+        if (!joinerDeviceId || peerConns.get(joinerDeviceId) !== conn) return; // not admitted yet (or a stale/foreign connection)
         handleMessage(joinerDeviceId, data);
       });
       conn.on('close', () => {
-        if (joinerDeviceId && peerConns.has(joinerDeviceId)){
+        if (joinerDeviceId && peerConns.get(joinerDeviceId) === conn){
           const info = peers.get(joinerDeviceId);
           const reason = closeReasons.get(joinerDeviceId) || 'disconnected';
           closeReasons.delete(joinerDeviceId);
@@ -1042,8 +1042,9 @@ window.SCCollab = (function(){
           notifyPeerEvent(info ? info.name : null, reason);
           renderDropdown(); renderConfigParticipants();
         }
-        pendingApprovals.delete(joinerDeviceId);
-        closeReasons.delete(joinerDeviceId);
+        const pend = pendingApprovals.get(joinerDeviceId);
+        if (pend && pend.conn === conn) pendingApprovals.delete(joinerDeviceId);
+        if (!peerConns.has(joinerDeviceId)) closeReasons.delete(joinerDeviceId);
         renderConfigApprovals();
       });
     });
@@ -1056,6 +1057,10 @@ window.SCCollab = (function(){
     });
   }
   function admitJoiner(info){
+    // same device rejoining (refresh / reconnect): retire the old connection
+    // first, and unmap it so its late 'close' event can't evict the new one
+    const oldConn = peerConns.get(info.deviceId);
+    if (oldConn && oldConn !== info.conn){ peerConns.delete(info.deviceId); try { oldConn.close(); } catch(e){} }
     peerConns.set(info.deviceId, info.conn);
     peers.set(info.deviceId, {id:info.deviceId, name:info.name, color:info.color, pfpUrl:info.pfpUrl, online:true, role: myRoleFor(info.deviceId), addons: info.addons || null});
     info.conn.send({t:'join-approved', yUpdate: u8ToB64(Y.encodeStateAsUpdate(doc)), hostDeviceId: myDeviceId});
