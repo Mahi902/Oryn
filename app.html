@@ -1067,6 +1067,45 @@
 #dwpOsRetry:active,#dwpAoGet:active{transform:scale(.96)}
 #dwpAoSkip{font-size:16px;font-weight:500;padding:12px 12px 4px}
 </style>
+
+<style id="oryn-immersive">
+/* Oryn immersive layer: native motion, depth, edge-to-edge chrome */
+:root{--o-spring:cubic-bezier(.32,.72,0,1);--o-ease:cubic-bezier(.2,.8,.2,1)}
+html{background:var(--bg-body);-webkit-text-size-adjust:100%;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
+body{overscroll-behavior:none;touch-action:manipulation}
+@media (display-mode:standalone),(display-mode:window-controls-overlay){body{padding-top:0}}
+/* Tabs glide instead of snapping */
+.tab-view.active{animation:oTabIn .38s var(--o-spring) both}
+@keyframes oTabIn{from{opacity:0;transform:translateY(10px) scale(.992)}to{opacity:1;transform:none}}
+/* Floating glass nav */
+.bottom-nav{background:color-mix(in srgb,var(--nav-bg) 78%,transparent)!important;-webkit-backdrop-filter:saturate(190%) blur(26px)!important;backdrop-filter:saturate(190%) blur(26px)!important;border-top:.5px solid var(--nav-border)!important}
+.nav-item{position:relative;transition:transform .25s var(--o-spring),color .2s!important}
+.nav-item::before{content:"";position:absolute;top:-12px;left:50%;width:22px;height:3px;margin-left:-11px;border-radius:0 0 3px 3px;background:var(--primary-color);transform:scaleX(0);opacity:0;transition:transform .35s var(--o-spring),opacity .2s}
+.nav-item.active::before{transform:scaleX(1);opacity:1}
+.nav-item.active>:first-child{animation:oPop .4s var(--o-spring)}
+@keyframes oPop{0%{transform:scale(.8)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+/* Press physics on every tappable surface */
+.nav-item,button,[role=button],.tool-card,.recent-card,.quick-card,.action-card,[onclick]{-webkit-tap-highlight-color:transparent}
+.o-press{transition:transform .22s var(--o-spring),filter .22s,box-shadow .3s}
+.o-press:active{transform:scale(.965);filter:brightness(.94);transition-duration:.08s}
+/* Depth */
+.tab-view [class*="card"]{box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 6px 22px -12px rgba(0,0,0,.35)}
+/* Staggered reveal for grids */
+.o-rise{opacity:0;transform:translateY(14px);animation:oRise .5s var(--o-spring) forwards;animation-delay:calc(var(--i,0)*28ms)}
+@keyframes oRise{to{opacity:1;transform:none}}
+/* Large title feels alive while scrolling */
+.o-sticky-blur{position:sticky;top:0;z-index:5;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+/* Calm, consistent scrolling */
+.tab-view{scroll-behavior:smooth;scrollbar-width:none}.tab-view::-webkit-scrollbar{display:none}
+/* Focus ring only for keyboard users */
+:focus:not(:focus-visible){outline:none}
+:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px;border-radius:10px}
+/* Native cross-document/same-document transitions */
+@view-transition{navigation:auto}
+::view-transition-old(root){animation:.18s ease both oFadeOut}::view-transition-new(root){animation:.32s var(--o-spring) both oFadeIn}
+@keyframes oFadeOut{to{opacity:0}}@keyframes oFadeIn{from{opacity:0;transform:scale(.985)}}
+@media (prefers-reduced-motion:reduce){.tab-view.active,.o-rise,.nav-item.active>:first-child{animation:none!important;opacity:1;transform:none}*{scroll-behavior:auto!important}}
+</style>
 </head>
 <body class="online">
 
@@ -6285,6 +6324,51 @@ let t;new MutationObserver(()=>{clearTimeout(t);t=setTimeout(empties,60)}).obser
             new MutationObserver(evaluate).observe(pill, { attributes: true, attributeFilter: ['class', 'style'] });
             window.addEventListener('resize', evaluate);
         })();
+</script>
+
+<script id="oryn-immersive-js">
+(function(){
+  var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function buzz(ms){try{if(!reduce&&navigator.vibrate)navigator.vibrate(ms)}catch(e){}}
+  /* Status bar / browser chrome follows the app theme */
+  function syncTheme(){
+    var bg=getComputedStyle(document.documentElement).getPropertyValue('--bg-body').trim()||'#F2F2F7';
+    var m=document.querySelector('meta[name="theme-color"]');
+    if(!m){m=document.createElement('meta');m.name='theme-color';document.head.appendChild(m)}
+    m.content=bg;
+  }
+  syncTheme();
+  new MutationObserver(syncTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class','style']});
+  matchMedia('(prefers-color-scheme: dark)').addEventListener&&matchMedia('(prefers-color-scheme: dark)').addEventListener('change',syncTheme);
+  /* Press physics */
+  var sel='.nav-item,.tab-view button,.tab-view [onclick],.tab-view [class*="card"],.tab-view [class*="tile"],#home-fab-btn';
+  function tag(root){(root||document).querySelectorAll(sel).forEach(function(el){el.classList.add('o-press')})}
+  /* Staggered entrance for freshly rendered grids */
+  function stagger(tab){
+    if(reduce||!tab)return;
+    var kids=tab.querySelectorAll('[class*="card"],[class*="tile"]');
+    var n=0;kids.forEach(function(k){if(k.offsetParent===null)return;k.classList.remove('o-rise');void k.offsetWidth;k.style.setProperty('--i',Math.min(n++,14));k.classList.add('o-rise')});
+  }
+  /* Haptics + stagger on tab switch */
+  var _sw=window.switchTab;
+  if(typeof _sw==='function'){
+    window.switchTab=function(id){
+      buzz(8);
+      var go=function(){_sw.apply(this,arguments);tag();setTimeout(function(){stagger(document.getElementById('tab-'+id))},30)}.bind(this,id);
+      if(document.startViewTransition&&!reduce){try{document.startViewTransition(go)}catch(e){go()}}else go();
+    };
+  }
+  document.addEventListener('pointerdown',function(e){var t=e.target.closest&&e.target.closest('.o-press,button,[role=button]');if(t)buzz(4)},{passive:true});
+  /* Keep new nodes interactive-feeling */
+  new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(function(n){if(n.nodeType===1){if(n.matches&&n.matches(sel))n.classList.add('o-press');tag(n)}})})}).observe(document.body,{childList:true,subtree:true});
+  tag();
+  /* Block pinch/double-tap zoom and context-menu on chrome, like a native shell */
+  document.addEventListener('gesturestart',function(e){e.preventDefault()});
+  document.addEventListener('contextmenu',function(e){if(!e.target.closest('input,textarea,[contenteditable]'))e.preventDefault()});
+  /* Smooth first paint */
+  document.documentElement.classList.add('o-ready');
+  stagger(document.getElementById('tab-home'));
+})();
 </script>
 </body>
 </html>
