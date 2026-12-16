@@ -1,3 +1,8 @@
+## 5.9.4
+
+* **Cleaner Tools.** Tools that already live inside the editor (charts, graphs, mind maps, tables, email, markdown, find and replace, spell check, signing, translation and file utilities) are no longer listed separately.
+* Home shortcut Sign Document is now Protect File.
+
 ## 5.9.3
 
 * **Feels like an app.** Tools now slide in from the right, swipe from the left edge to go back, and the bottom bar is frosted glass with soft haptics.
