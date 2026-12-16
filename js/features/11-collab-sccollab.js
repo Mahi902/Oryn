@@ -945,8 +945,20 @@ window.SCCollab = (function(){
     return s;
   }
 
+  async function loadYjsOrFail(){
+    try { await ensureYjs(); return true; }
+    catch(e){
+      console.error('Collab: could not load Yjs', e);
+      const m = "Couldn't load the collaboration engine. Check your connection and reload.";
+      if (typeof showToast==='function') showToast(m, 'error');
+      if (typeof window._collabLandingOnJoinError === 'function') window._collabLandingOnJoinError(m);
+      else if (typeof window._collabLandingOnAwaitingCancelled === 'function') window._collabLandingOnAwaitingCancelled();
+      return false;
+    }
+  }
+
   async function startSession(opts){
-    await ensureYjs();
+    if (!(await loadYjsOrFail())) return;
     roomCode = genCode();
     hostSettings = {
       passwordEnabled: !!(opts && opts.passwordEnabled),
@@ -1028,7 +1040,13 @@ window.SCCollab = (function(){
         renderConfigApprovals();
       });
     });
-    peer.on('error', err => { if (typeof showToast==='function') showToast('Collab error: ' + err.type, 'error'); });
+    peer.on('error', err => {
+      if (err.type === 'unavailable-id' && !connected && (opts && (opts._retries||0) < 5)){
+        try { peer.destroy(); } catch(e){}
+        return startSession(Object.assign({}, opts, {_retries:(opts._retries||0)+1}));
+      }
+      if (typeof showToast==='function') showToast('Collab error: ' + err.type, 'error');
+    });
   }
   function admitJoiner(info){
     peerConns.set(info.deviceId, info.conn);
@@ -1111,7 +1129,7 @@ window.SCCollab = (function(){
   }
 
   async function joinSession(code, password){
-    await ensureYjs();
+    if (!(await loadYjsOrFail())) return;
     roomCode = code.trim().toUpperCase();
     peer = new Peer(undefined, {debug:0});
     peer.on('open', () => {
