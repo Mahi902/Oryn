@@ -1,3 +1,7 @@
+## 5.9.9
+
+* Quick update added for faster updates that only download changed files.
+
 ## 5.9.8
 
 * Fixed an update problem from 5.9.4 to 5.9.7 where the offline cache file was empty. Offline use and updates work normally again.
