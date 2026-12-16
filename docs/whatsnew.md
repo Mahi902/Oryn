@@ -1,3 +1,7 @@
+## 5.9.7
+
+* **Viewer upgraded.** The Viewer tool now opens the editor's own viewer, with zoom, Ink View and Slides, and no way to edit by accident.
+
 ## 5.9.6
 
 * **Faster special pages.** Converters, the document viewer, Recents and other direct pages open instantly, without the loading screen.
