@@ -1,0 +1,256 @@
+'use strict';
+/* ═══════════════════════════════════════════════════════
+   WATERMARK PRESETS
+   - Presets live on this device (IndexedDB "scWatermarks").
+   - "New watermark" opens a blank, background-less one-page document (#newwatermarkl / #newwatermarkd).
+     Its Export button becomes "Save watermark": the page is rendered to a transparent image and stored.
+   - In a document: pick a preset, pages and opacity, Apply. The image goes on a layer above the page
+     (.sc-wm-layer), saved with the document as `wmLayers`. Watermarks are not editable once saved.
+═══════════════════════════════════════════════════════ */
+const WM = { selected: null, list: [], bake: {} };
+const _wmAccent = 'hsl(calc(var(--sc-h,210) + -0.2) calc(78.7% * var(--sc-s,1)) calc(46.1% + var(--sc-l,0%) * 1))';
+
+/* ── storage ── */
+let _wmDbP = null;
+function wmDb() {
+  return _wmDbP || (_wmDbP = new Promise((res, rej) => {
+    const r = indexedDB.open('scWatermarks', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('presets', { keyPath: 'id' });
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  }));
+}
+function wmTx(mode, fn) {
+  return wmDb().then(db => new Promise((res, rej) => {
+    const t = db.transaction('presets', mode);
+    const req = fn(t.objectStore('presets'));
+    t.oncomplete = () => res(req && req.result);
+    t.onerror = () => rej(t.error);
+  }));
+}
+const wmDbAll = () => wmTx('readonly', s => s.getAll()).then(a => (a || []).sort((x, y) => y.created - x.created));
+const wmDbPut = rec => wmTx('readwrite', s => s.put(rec));
+const wmDbDel = id => wmTx('readwrite', s => s.delete(id));
+let _wmBC = null;
+try { _wmBC = new BroadcastChannel('scWatermarks'); _wmBC.onmessage = () => wmRenderList(); } catch (e) {}
+window.addEventListener('focus', () => { if (document.getElementById('wmPresetList')) wmRenderList(); });
+
+/* ── sidebar panel ── */
+async function wmRenderList() {
+  const box = document.getElementById('wmPresetList');
+  if (!box) return;
+  try { WM.list = await wmDbAll(); } catch (e) { WM.list = []; }
+  if (WM.selected && !WM.list.some(p => p.id === WM.selected)) WM.selected = null;
+  box.innerHTML = '';
+  if (!WM.list.length) {
+    const d = document.createElement('div');
+    d.className = 'sb-label'; d.style.cssText = 'padding:4px 0 8px;opacity:.7';
+    d.textContent = 'No watermarks yet. Create one below.';
+    box.appendChild(d);
+  }
+  WM.list.forEach(p => {
+    const row = document.createElement('div');
+    const on = p.id === WM.selected;
+    row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:5px;margin-bottom:5px;border-radius:8px;cursor:pointer;border:1.5px solid ' + (on ? _wmAccent : 'transparent');
+    const img = document.createElement('img');
+    img.src = p.thumb; img.alt = '';
+    img.style.cssText = 'width:32px;height:44px;object-fit:contain;background:#fff;border-radius:4px;border:1px solid rgba(128,128,128,.35);flex-shrink:0';
+    const nm = document.createElement('span');
+    nm.className = 'sb-label'; nm.style.cssText = 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+    nm.textContent = p.name;
+    const del = document.createElement('button');
+    del.className = 'tbtn'; del.title = 'Delete preset';
+    del.innerHTML = '<span class="material-symbols-outlined" style="font-size:16px">delete</span>';
+    del.onclick = async e => { e.stopPropagation(); await wmDbDel(p.id); delete WM.bake[p.id]; if (WM.selected === p.id) WM.selected = null; try { _wmBC && _wmBC.postMessage(1); } catch (_) {} wmRenderList(); };
+    row.onclick = () => { WM.selected = (WM.selected === p.id ? null : p.id); wmRenderList(); };
+    row.append(img, nm, del);
+    box.appendChild(row);
+  });
+  const lg = document.getElementById('wmLegacyRow');
+  const t = document.getElementById('watermarkText');
+  if (lg && t) lg.style.display = t.value.trim() ? '' : 'none';
+}
+
+function wmNewDesign() {
+  const w = window.open(location.pathname + '#newwatermark' + (document.body.classList.contains('dark') ? 'd' : 'l'), '_blank');
+  if (!w) showToast('Allow pop-ups to create a watermark', 'error');
+}
+
+function wmClearLegacy() {
+  const t = document.getElementById('watermarkText');
+  if (t) { t.value = ''; updateWatermark(); }
+  wmRenderList();
+}
+
+function _wmTargets() {
+  const pages = pgAllPages();
+  const raw = (document.getElementById('wmPages').value || '').trim();
+  if (!raw) return pages;
+  const set = new Set();
+  raw.split(/[,\s]+/).filter(Boolean).forEach(tok => {
+    const m = /^(\d+)(?:-(\d+))?$/.exec(tok);
+    if (!m) return;
+    let a = +m[1], b = m[2] ? +m[2] : a;
+    if (a > b) [a, b] = [b, a];
+    for (let i = Math.max(1, a); i <= Math.min(pages.length, b); i++) set.add(i);
+  });
+  return pages.filter((_, i) => set.has(i + 1));
+}
+
+function _wmLayer(page, create) {
+  let l = page.querySelector(':scope > .sc-wm-layer');
+  if (!l && create) {
+    l = document.createElement('div');
+    l.className = 'sc-wm-layer';
+    l.setAttribute('contenteditable', 'false');
+    l.setAttribute('data-undo-ignore', '');
+    l.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;user-select:none;z-index:4;';
+    page.appendChild(l);
+  }
+  return l;
+}
+
+/* Bake the opacity into the pixels so every exporter (PDF, JPG, DOCX, print) shows the same thing */
+function _wmBake(rec, op) {
+  const key = rec.id + '@' + op;
+  if (WM.bake[key]) return Promise.resolve(WM.bake[key]);
+  if (op >= 1) return Promise.resolve(rec.png);
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => {
+      const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+      const x = c.getContext('2d'); x.globalAlpha = op; x.drawImage(im, 0, 0);
+      const u = c.toDataURL('image/png'); WM.bake = {}; WM.bake[key] = u; res(u);
+    };
+    im.onerror = () => rej(new Error('Could not read the watermark'));
+    im.src = rec.png;
+  });
+}
+
+async function wmApply() {
+  if (!WM.selected) { showToast('Choose a watermark first', 'error'); return; }
+  const rec = WM.list.find(p => p.id === WM.selected);
+  if (!rec) return;
+  const targets = _wmTargets();
+  if (!targets.length) { showToast('No matching pages', 'error'); return; }
+  const op = Math.max(0.05, Math.min(1, (+document.getElementById('wmOpacity').value || 20) / 100));
+  try {
+    await wmApplyTo(rec, targets, op);
+    scheduleAutoSave();
+    showToast('Watermark applied to ' + targets.length + ' page' + (targets.length !== 1 ? 's' : ''), 'success');
+  } catch (e) { showToast(e.message || 'Apply failed', 'error'); }
+}
+
+async function wmApplyTo(rec, targets, op) {
+  const url = await _wmBake(rec, op);
+  targets.forEach(pg => {
+    const layer = _wmLayer(pg, true);
+    layer.querySelectorAll('img[data-wm="' + rec.id + '"]').forEach(i => i.remove());
+    const im = document.createElement('img');
+    im.className = 'sc-wm-img'; im.src = url; im.alt = ''; im.draggable = false;
+    im.setAttribute('data-wm', rec.id);
+    im.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;display:block;pointer-events:none;';
+    layer.appendChild(im);
+  });
+}
+
+function wmRemove() {
+  const targets = _wmTargets();
+  let n = 0;
+  targets.forEach(pg => {
+    const layer = _wmLayer(pg, false);
+    if (!layer) return;
+    const sel = WM.selected ? 'img[data-wm="' + WM.selected + '"]' : 'img';
+    layer.querySelectorAll(sel).forEach(i => { i.remove(); n++; });
+    if (!layer.children.length) layer.remove();
+  });
+  if (n) scheduleAutoSave();
+  showToast(n ? 'Watermark removed' : 'Nothing to remove', n ? 'success' : 'info');
+}
+
+/* ── persistence in .scd ── */
+function wmCollectLayers() {
+  const arr = pgAllPages().map(p => { const l = _wmLayer(p, false); return l ? l.innerHTML : ''; });
+  return arr.some(Boolean) ? arr : undefined;
+}
+function wmRestoreLayers(arr) {
+  if (!Array.isArray(arr)) return;
+  pgAllPages().forEach((p, i) => { if (arr[i]) _wmLayer(p, true).innerHTML = arr[i]; });
+}
+/* structured PDF: draw the layer image on top of the page */
+function wmPdfOverlay(pdf, pageEl, wMm, hMm) {
+  const layer = _wmLayer(pageEl, false);
+  if (!layer) return;
+  layer.querySelectorAll('img').forEach(im => { try { pdf.addImage(im.src, 'PNG', 0, 0, wMm, hMm); } catch (e) {} });
+}
+
+/* ── design session (#watermarkl / #watermarkd) ── */
+async function checkWatermarkHash() {
+  const h = location.hash.toLowerCase();
+  if (h !== '#newwatermark' && h !== '#newwatermarkl' && h !== '#newwatermarkd') return false;
+  await waitForSugarcaneAddons();
+  document.getElementById('loadingScreen').style.display = 'none';
+  document.body.classList.add('wm-design');
+  document.getElementById('editorContainer').style.display = 'flex';
+  initEditor();
+  if (!_currentDocId) _currentDocId = genId();
+  _currentDocIsLive = true;
+  // A watermark session never touches Recents
+  window.scheduleAutoSave = function () {};
+  window.dbSaveCurrent = async function () {};
+  if (h === '#newwatermarkd') { document.body.classList.add('dark'); document.documentElement.classList.add('dark'); }
+  else if (h === '#newwatermarkl') { document.body.classList.remove('dark'); document.documentElement.classList.remove('dark'); }
+  history.replaceState(null, '', location.pathname);
+  document.title = 'New watermark';
+  const t = document.getElementById('docTitle'); if (t) t.value = 'New watermark';
+  updateBackground();
+  const b = document.getElementById('exportBtn');
+  if (b) {
+    b.innerHTML = '<span class="material-symbols-outlined">water_drop</span>Save watermark';
+    b.onclick = wmSaveDesign; b.removeAttribute('onclick'); b.addEventListener('click', wmSaveDesign);
+  }
+  return true;
+}
+
+async function wmSaveDesign() {
+  const pages = pgAllPages();
+  const page = pages[0];
+  if (!page) return;
+  const name = ((document.getElementById('docTitle') || {}).value || '').trim() || 'Watermark';
+  if (pages.length > 1) showToast('Only the first page is saved as a watermark', 'info');
+  showToast('Saving watermark…', 'info');
+  const prevShadow = page.style.boxShadow;
+  page.style.boxShadow = 'none';
+  try {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    const sel = window.getSelection(); if (sel) sel.removeAllRanges();
+    await delay(60);
+    const skip = ['page-margin-overlay', 'page-scale-ruler', 'ruler-corner', 'watermark', 'page-num-stamp', 'resize-handle', 'image-resize-handle', 'page-break-ui'];
+    const canvas = await h2c(page, {
+      scale: 2, backgroundColor: null, useCORS: true, allowTaint: true, logging: false,
+      ignoreElements: n => !!(n.classList && skip.some(c => n.classList.contains(c)))
+    });
+    const d = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    let any = false;
+    for (let i = 3; i < d.length; i += 4) { if (d[i] > 0) { any = true; break; } }
+    if (!any) { showToast('The page is empty. Add some text or shapes first.', 'error'); return; }
+    const tw = 200, th = Math.round(canvas.height * tw / canvas.width);
+    const tc = document.createElement('canvas'); tc.width = tw; tc.height = th;
+    tc.getContext('2d').drawImage(canvas, 0, 0, tw, th);
+    const dim = pgOf(page);
+    const rec = {
+      id: 'wm_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      name, png: canvas.toDataURL('image/png'), thumb: tc.toDataURL('image/png'),
+      pw: dim.w, ph: dim.h, created: Date.now()
+    };
+    await wmDbPut(rec);
+    try { _wmBC && _wmBC.postMessage(1); } catch (e) {}
+    showToast('Watermark saved. You can close this tab.', 'success');
+    setTimeout(() => { try { window.close(); } catch (e) {} }, 1000);
+  } catch (e) {
+    console.error('[watermark]', e);
+    showToast('Could not save the watermark: ' + (e.message || e), 'error');
+  } finally { page.style.boxShadow = prevShadow; }
+}
+
+document.addEventListener('DOMContentLoaded', () => { wmRenderList(); });

@@ -323,7 +323,7 @@ window.addEventListener('load', async () => {
   // Check converter hashes first (scd2pdf / scd2jpg / old2new)
   try { await scBackfillDocIds(); } catch(e) { console.warn('[docId backfill]', e); }
   if (await checkConverterHash()) return;
-  if (await checkWatermarkHash()) return;
+  if (typeof checkWatermarkHash === "function" && await checkWatermarkHash()) return;
   if (await checkApiHash()) return;
   if (await checkManageHash()) return;
   if (await checkImportHash()) return;

@@ -1,3 +1,7 @@
+## 5.9.17
+
+* Fixed the editor getting stuck on the loading screen.
+
 ## 5.9.16
 
 * Watermarker is now a Sugarcane page: upload an .scd, pick pages, choose a saved watermark and opacity, and download.
