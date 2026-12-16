@@ -67,7 +67,7 @@ window.SCCollab = (function(){
   let yRoles, yPagePerms, yDownloadPerms, yMuted, yChatDisabled, yChatSettings, yChat, yGlobal, yFonts, yMeta, yPageNum, yCmarg;
   async function ensureYjs(){
     if (Y) return Y;
-    Y = await import('./vendor/yjs.mjs');
+    Y = await import('../../vendor/yjs.mjs');
     doc = new Y.Doc();
     yPages = doc.getMap('pages');
     yOrder = doc.getArray('pageOrder');
