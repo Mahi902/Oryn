@@ -1,3 +1,7 @@
+## 5.9.19
+
+* Watermark icons are now custom drawn icons, matching the rest of the editor.
+
 ## 5.9.18
 
 * The Watermark section now looks and works like Page Size: a library list, then pages and opacity for the selected watermark.

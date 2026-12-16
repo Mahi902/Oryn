@@ -7,6 +7,9 @@
    - In a document: pick a preset, pages and opacity, Apply. The image goes on a layer above the page
      (.sc-wm-layer), saved with the document as `wmLayers`. Watermarks are not editable once saved.
 ═══════════════════════════════════════════════════════ */
+const WM_ICO = {"add_circle": "<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>", "remove_circle": "<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>", "check_circle": "<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>", "delete": "<path d="M4 7h16M10 7V4.5h4V7M6 7l1 12.5h10L18 7M10 11v5M14 11v5"/>", "water_drop": "<path d="M12 3.5c3.6 4.2 6 7 6 10.2a6 6 0 0 1-12 0c0-3.2 2.4-6 6-10.2z"/>"};
+const WM_SVG_ATTR = 'fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"';
+function wmSvg(n, sz) { return '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" ' + WM_SVG_ATTR + ' aria-hidden="true">' + WM_ICO[n] + '</svg>'; }
 const WM = { selected: null, list: [], bake: {} };
 const _wmAccent = 'hsl(calc(var(--sc-h,210) + -0.2) calc(78.7% * var(--sc-s,1)) calc(46.1% + var(--sc-l,0%) * 1))';
 
@@ -63,10 +66,10 @@ async function wmRenderList() {
     const sub = document.createElement('div'); sub.className = 'cmarg-item-id'; sub.textContent = p.pw + ' \u00d7 ' + p.ph + ' cm';
     info.append(nm, sub);
     const ck = document.createElement('span');
-    ck.className = 'material-symbols-outlined cmarg-item-check'; ck.textContent = 'check_circle';
+    ck.className = 'cmarg-item-check'; ck.style.display = 'flex'; ck.innerHTML = wmSvg('check_circle', 18);
     const del = document.createElement('button');
     del.className = 'cmarg-remove-btn'; del.title = 'Delete watermark';
-    del.innerHTML = '<span class="material-symbols-outlined" style="font-size:16px">delete</span>';
+    del.innerHTML = wmSvg('delete', 16);
     del.onclick = async e => { e.stopPropagation(); await wmDbDel(p.id); delete WM.bake[p.id]; if (WM.selected === p.id) WM.selected = null; try { _wmBC && _wmBC.postMessage(1); } catch (_) {} wmRenderList(); };
     row.onclick = () => { WM.selected = (WM.selected === p.id ? null : p.id); wmRenderList(); };
     row.append(th, info, ck, del);
@@ -214,7 +217,7 @@ async function checkWatermarkHash() {
   updateBackground();
   const b = document.getElementById('exportBtn');
   if (b) {
-    b.innerHTML = '<span class="material-symbols-outlined">water_drop</span>Save watermark';
+    b.innerHTML = wmSvg('water_drop', 18) + 'Save watermark';
     b.onclick = wmSaveDesign; b.removeAttribute('onclick'); b.addEventListener('click', wmSaveDesign);
   }
   return true;
