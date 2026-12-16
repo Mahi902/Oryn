@@ -1,3 +1,7 @@
+## 5.9.12
+
+* In the viewer, the eye button now follows the inkTrace button and goes away in Slides.
+
 ## 5.9.11
 
 * In the viewer, the eye button now hides while Slides or inkTrace are open and comes back when you close them.
