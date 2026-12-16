@@ -1,3 +1,7 @@
+## 5.9.22
+
+* Watermark buttons now use the same icons as the rest of the editor.
+
 ## 5.9.21
 
 * The new watermark editor now hides tools that could break it, such as watermarks, collaboration, import, export and print.
