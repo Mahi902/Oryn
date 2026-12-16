@@ -467,19 +467,19 @@ async function broadcast(msg) {
 const PREFIX_LEN = (OWN_ORIGIN + BASE_PATH).length;
 const sizeOf = u => PRECACHE_SIZES[u.slice(PREFIX_LEN)] || 2000;
 
-// Converters are published as mtools.<from>2<to>.html in the repo root, and new ones
+// Converters are published as mtools.<from>2<to>.html in the tools/ folder, and new ones
 // can appear without an app update. Ask GitHub for the live list so they are
 // downloaded too; the static list above is the fallback when GitHub is unreachable.
 async function discoverConverters() {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 6000);   // never stall the download on a slow GitHub
   try {
-    const r = await fetch('https://api.github.com/repos/mahi902/Oryn/contents/', { cache: 'no-cache', signal: ctl.signal });
+    const r = await fetch('https://api.github.com/repos/mahi902/Oryn/contents/tools', { cache: 'no-cache', signal: ctl.signal });
     clearTimeout(timer);
     if (!r.ok) return [];
     const files = await r.json();
     return files.map(f => f.name).filter(n => /^mtools\.[a-z0-9]+2[a-z0-9]+\.html$/i.test(n))
-                .map(n => OWN_ORIGIN + BASE_PATH + n);
+                .map(n => OWN_ORIGIN + BASE_PATH + 'tools/' + n);
   } catch (e) { clearTimeout(timer); return []; }
 }
 
