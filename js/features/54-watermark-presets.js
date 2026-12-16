@@ -44,12 +44,54 @@ try { _wmBC = new BroadcastChannel('scWatermarks'); _wmBC.onmessage = () => wmRe
 window.addEventListener('focus', () => { if (document.getElementById('wmPresetList')) wmRenderList(); });
 
 /* ── sidebar panel ── */
+/* ── watermarks in this document (imported ones too, even if not in this device's library) ── */
+function wmRenderActive() {
+  const sec = document.getElementById('wmActiveSection'), list = document.getElementById('wmActiveList');
+  if (!sec || !list) return;
+  const found = new Map();
+  pgAllPages().forEach((p, i) => {
+    const l = _wmLayer(p, false);
+    if (l) l.querySelectorAll('img').forEach(im => {
+      const id = im.getAttribute('data-wm') || '';
+      if (!found.has(id)) found.set(id, { src: im.src, name: im.getAttribute('data-wm-name'), pages: [] });
+      found.get(id).pages.push(i + 1);
+    });
+  });
+  sec.style.display = found.size ? 'block' : 'none';
+  list.innerHTML = '';
+  found.forEach((w, id) => {
+    const row = document.createElement('div'); row.className = 'cmarg-active-item';
+    const th = document.createElement('div');
+    th.style.cssText = 'width:18px;height:24px;border:1px solid #ddd;border-radius:2px;overflow:hidden;flex-shrink:0;background:#fff';
+    const img = document.createElement('img'); img.src = w.src; img.alt = ''; img.style.cssText = 'width:100%;height:100%;object-fit:contain';
+    th.appendChild(img);
+    const nm = document.createElement('div'); nm.className = 'cmarg-active-item-name';
+    nm.textContent = w.name || (WM.list.find(x => x.id === id) || {}).name || 'Watermark';
+    const pg = document.createElement('div'); pg.className = 'cmarg-active-pages'; pg.textContent = 'pg: ' + w.pages.join(',');
+    const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'cmarg-remove-btn'; rm.title = 'Remove';
+    rm.innerHTML = wmSvg('close', 15);
+    rm.onclick = () => {
+      pgAllPages().forEach(p => {
+        const l = _wmLayer(p, false); if (!l) return;
+        l.querySelectorAll('img').forEach(i => { if ((i.getAttribute('data-wm') || '') === id) i.remove(); });
+        if (!l.children.length) l.remove();
+      });
+      scheduleAutoSave(); wmRenderActive();
+    };
+    row.append(th, nm, pg, rm);
+    list.appendChild(row);
+  });
+}
+// pages can be added, deleted or reloaded at any time, so refresh when the Watermark section is opened
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[onclick^="toggleWatermarkExpand"]')) wmRenderList(); });
+
 async function wmRenderList() {
   const box = document.getElementById('wmPresetList');
   if (!box) return;
   try { WM.list = await wmDbAll(); } catch (e) { WM.list = []; }
   if (WM.selected && !WM.list.some(p => p.id === WM.selected)) WM.selected = null;
   box.innerHTML = '';
+  wmRenderActive();
   if (!WM.list.length) {
     const d = document.createElement('div');
     d.className = 'cmarg-empty';
@@ -165,9 +207,11 @@ async function wmApplyTo(rec, targets, op) {
     const im = document.createElement('img');
     im.className = 'sc-wm-img'; im.src = url; im.alt = ''; im.draggable = false;
     im.setAttribute('data-wm', rec.id);
+    im.setAttribute('data-wm-name', rec.name);
     im.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;display:block;pointer-events:none;';
     layer.appendChild(im);
   });
+  wmRenderActive();
 }
 
 function wmRemove() {
@@ -181,6 +225,7 @@ function wmRemove() {
     if (!layer.children.length) layer.remove();
   });
   if (n) scheduleAutoSave();
+  wmRenderActive();
   showToast(n ? 'Watermark removed' : 'Nothing to remove', n ? 'success' : 'info');
 }
 
@@ -190,8 +235,21 @@ function wmCollectLayers() {
   return arr.some(Boolean) ? arr : undefined;
 }
 function wmRestoreLayers(arr) {
-  if (!Array.isArray(arr)) return;
-  pgAllPages().forEach((p, i) => { if (arr[i]) _wmLayer(p, true).innerHTML = arr[i]; });
+  if (Array.isArray(arr)) pgAllPages().forEach((p, i) => {
+    if (!arr[i]) return;
+    // the file is untrusted: parse it inertly and rebuild only embedded images
+    const src = new DOMParser().parseFromString(String(arr[i]), 'text/html');
+    src.querySelectorAll('img').forEach(o => {
+      const url = o.getAttribute('src') || '';
+      if (!/^data:image\/png;base64,/i.test(url)) return;
+      const im = document.createElement('img');
+      im.className = 'sc-wm-img'; im.src = url; im.alt = ''; im.draggable = false;
+      ['data-wm', 'data-wm-name'].forEach(k => { if (o.hasAttribute(k)) im.setAttribute(k, o.getAttribute(k).replace(/["\\]/g, '')); });
+      im.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;display:block;pointer-events:none;';
+      _wmLayer(p, true).appendChild(im);
+    });
+  });
+  wmRenderActive();
 }
 /* structured PDF: draw the layer image on top of the page */
 function wmPdfOverlay(pdf, pageEl, wMm, hMm) {
