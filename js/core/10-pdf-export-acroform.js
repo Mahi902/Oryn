@@ -1386,6 +1386,7 @@ async function exportPDFStructured() {
       ].filter(Boolean);
       for (const src of sources) walk(src);
 
+      if (typeof wmPdfOverlay === 'function') wmPdfOverlay(pdf, pageEl, A4_W_MM, A4_H_MM);
       // Link annotations
       pageEl.querySelectorAll('a[href]').forEach(a => {
         const raw = a.getAttribute('href') || '';

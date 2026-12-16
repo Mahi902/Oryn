@@ -6,7 +6,7 @@
 //    NEVER_CACHE  → Network-only (live data endpoints)
 // ============================================================
 
-const SHELL_CACHE = 'dwp-shell-v5851';
+const SHELL_CACHE = 'dwp-shell-v5852';
 const LIB_CACHE   = 'dwp-libs-v5800';
 // On-device sentence-prediction runtime (vendor/ai/*, ~30 MB). Kept in its own cache that is NOT
 // versioned with the shell, so a shell version bump never forces users to re-download it.
@@ -420,7 +420,8 @@ const OFFLINE_ASSETS = [
   'js/features/50-insert-video.js',
   'js/features/51-insert-audio.js',
   'js/features/52-markdown-renderer.js',
-  'js/features/53-elegant-variation.js'
+  'js/features/53-elegant-variation.js',
+  'js/features/54-watermark-presets.js'
 ].map(p => BASE_PATH + p);
 
 // Files that never change without a cache-version bump: serve straight

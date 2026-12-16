@@ -1,3 +1,7 @@
+## 5.9.15
+
+* Watermarks are now presets saved on your device. Make one in its own blank, background-less page, then apply it to any pages at the opacity you choose.
+
 ## 5.9.14
 
 * Reorder & Merge now opens the new .scd Merge & Rearrange page.

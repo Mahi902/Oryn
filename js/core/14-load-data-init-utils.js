@@ -229,6 +229,7 @@ function _loadDataCore(data) {
   certStartWatching();
   // Apply background and page numbers AFTER all pages exist
   updateBackground();
+  if (typeof wmRestoreLayers === 'function') wmRestoreLayers(data.wmLayers);
   bindPages(); updatePageIndicator(); updateWordCount(); updateWatermark(); renderPageNumbers();
   setTimeout(() => applyPageMarginDesigns(), 100);
   // Double-check every font actually used in the document is loaded, and
