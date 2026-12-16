@@ -6,7 +6,7 @@
 //    NEVER_CACHE  → Network-only (live data endpoints)
 // ============================================================
 
-const SHELL_CACHE = 'dwp-shell-v5845';
+const SHELL_CACHE = 'dwp-shell-v5846';
 const LIB_CACHE   = 'dwp-libs-v5800';
 // On-device sentence-prediction runtime (vendor/ai/*, ~30 MB). Kept in its own cache that is NOT
 // versioned with the shell, so a shell version bump never forces users to re-download it.
@@ -743,7 +743,51 @@ async function networkWithCacheFallback(request, cacheName) {
 //  MESSAGE — allow the app to trigger a manual cache refresh
 //  Usage: navigator.serviceWorker.controller.postMessage({ type: 'SKIP_WAITING' })
 // ─────────────────────────────────────────────────────────────
+/* ── Quick update (secret) ───────────────────────────────────────────────
+   Adds any missing precache files, then revalidates every cached file with its stored
+   ETag / Last-Modified. Unchanged files answer 304 with no body; only files that really
+   changed are downloaded and replaced in the cache. Files without validators are
+   compared by content hash and only replaced when different. */
+async function quickUpdate() {
+  try { await runPrecache(); } catch (e) { console.warn('[SW] quick update: precache step failed', e); }
+  const cache = await caches.open(SHELL_CACHE);
+  const reqs = await cache.keys();
+  const total = reqs.length, updated = [], failed = [];
+  let next = 0, done = 0;
+  const digest = async buf => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buf))).map(b => b.toString(16).padStart(2, '0')).join('');
+  const send = file => broadcast({ type: 'QUICK_UPDATE_PROGRESS', done, total, file });
+  async function worker() {
+    while (next < reqs.length) {
+      const req = reqs[next++];
+      try {
+        const old = await cache.match(req);
+        const et = old && old.headers.get('etag'), lm = old && old.headers.get('last-modified');
+        const headers = {};
+        if (et) headers['If-None-Match'] = et; else if (lm) headers['If-Modified-Since'] = lm;
+        const res = await fetch(req.url, { headers, cache: 'no-store' });
+        if (res.status === 304) { /* unchanged */ }
+        else if (res.ok) {
+          let changed = true;
+          if (!et && !lm && old) {
+            const [a, b] = await Promise.all([old.clone().arrayBuffer(), res.clone().arrayBuffer()]);
+            changed = (await digest(a)) !== (await digest(b));
+          }
+          if (changed) { await cache.put(req, res); updated.push(decodeURIComponent(req.url.slice(PREFIX_LEN))); }
+        }
+      } catch (err) { failed.push(req.url); }
+      done++;
+      if (done % 8 === 0 || done === total) await send('');
+    }
+  }
+  await send('');
+  await Promise.all(Array.from({ length: 6 }, worker));
+  await broadcast({ type: 'QUICK_UPDATE_DONE', updated: updated.length, files: updated.slice(0, 50), failed: failed.length, total });
+}
+
 self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'QUICK_UPDATE') {
+    event.waitUntil(quickUpdate());
+  }
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }
