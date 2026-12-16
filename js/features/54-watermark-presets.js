@@ -269,7 +269,7 @@ async function checkWatermarkHash() {
   document.title = 'New watermark';
   const t = document.getElementById('docTitle'); if (t) t.value = 'New watermark';
   updateBackground();
-  if (typeof setPagination === 'function') setPagination('manual');
+  if (typeof setPagination === 'function') { setPagination('manual', true); window.setPagination = function () {}; }
   wmLockPages();
   const b = document.getElementById('exportBtn');
   if (b) {

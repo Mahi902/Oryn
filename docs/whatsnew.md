@@ -1,3 +1,7 @@
+## 5.9.24
+
+* Opening the watermark editor no longer changes your pagination setting.
+
 ## 5.9.23
 
 * The new watermark editor now stays on one page. Extra pages can no longer be added and are removed.
