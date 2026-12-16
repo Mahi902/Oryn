@@ -1,3 +1,7 @@
+## 5.9.26
+
+* Added a Cancel button next to Save watermark, and replaced the watermark icons.
+
 ## 5.9.25
 
 * The New Watermark button now sits at the bottom of the watermark section.
