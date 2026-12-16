@@ -1,3 +1,7 @@
+## 5.9.16
+
+* Watermarker is now a Sugarcane page: upload an .scd, pick pages, choose a saved watermark and opacity, and download.
+
 ## 5.9.15
 
 * Watermarks are now presets saved on your device. Make one in its own blank, background-less page, then apply it to any pages at the opacity you choose.
