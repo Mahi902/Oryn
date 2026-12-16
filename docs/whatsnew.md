@@ -1,3 +1,7 @@
+## 5.9.8
+
+* Fixed an update problem from 5.9.4 to 5.9.7 where the offline cache file was empty. Offline use and updates work normally again.
+
 ## 5.9.7
 
 * **Viewer upgraded.** The Viewer tool now opens the editor's own viewer, with zoom, Ink View and Slides, and no way to edit by accident.
