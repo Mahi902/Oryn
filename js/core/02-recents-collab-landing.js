@@ -5,9 +5,10 @@
      #scd2pdfl / #scd2pdfd  -> SCD to PDF, light/dark
      #scd2jpgl / #scd2jpgd  -> SCD to JPG, light/dark
      #old2newl / #old2newd  -> Update old .scd to latest version, light/dark
+     #rearrangel / #rearranged -> Merge, choose and rearrange pages of several .scd files, light/dark
    Theme is one-time (via URL only), never saved.
 ═══════════════════════════════════════════════════════ */
-let _convMode = null; // 'pdf' | 'jpg' | 'update' | 'translate' | 'viewer'
+let _convMode = null; // 'pdf' | 'jpg' | 'update' | 'translate' | 'viewer' | 'rearrange'
 
 async function checkConverterHash() {
   const hash = location.hash.toLowerCase();
@@ -22,6 +23,8 @@ async function checkConverterHash() {
     '#scd2translated': {mode:'translate', theme:'dark'},
     '#viewerl': {mode:'viewer', theme:'light'},
     '#viewerd': {mode:'viewer', theme:'dark'},
+    '#rearrangel': {mode:'rearrange', theme:'light'},
+    '#rearranged': {mode:'rearrange', theme:'dark'},
   };
   const cfg = map[hash];
   if (!cfg) return false;
