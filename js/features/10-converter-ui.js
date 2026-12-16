@@ -191,12 +191,18 @@ function convHandleFile(file) {
 /* ── VIEWER MODE (#viewerl / #viewerd): the real editor opens read-only, with no editing-mode switch ── */
 async function convOpenViewer(data) {
   const app = document.getElementById('converterApp');
+  const ls = document.getElementById('loadingScreen');
+  // Loader covers the editor while it sets up, so the editing UI is never seen.
+  if (ls) ls.style.display = 'flex';
+  document.body.classList.add('sc-loader-on', 'viewer-only');
   document.body.classList.remove('converter-mode');
-  document.body.classList.add('viewer-only');
   if (app) app.classList.remove('active');
   loadData(data);
   await delay(400);
   setEditorMode('viewing');
+  await delay(500);   // let the viewing-mode transitions finish before revealing
+  if (ls) ls.style.display = 'none';
+  document.body.classList.remove('sc-loader-on');
 }
 
 /* ── LOAD INTO HIDDEN EDITOR + RENDER THUMBNAILS (pdf/jpg/translate modes) ── */

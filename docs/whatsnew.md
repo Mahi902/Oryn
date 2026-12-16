@@ -1,3 +1,8 @@
+## 5.9.10
+
+* The viewer opens smoothly, without a flash of the editor.
+* Direct pages show a simple loader while they open.
+
 ## 5.9.9
 
 * Quick update added for faster updates that only download changed files.
