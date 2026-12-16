@@ -1,3 +1,7 @@
+## 5.9.11
+
+* In the viewer, the eye button now hides while Slides or inkTrace are open and comes back when you close them.
+
 ## 5.9.10
 
 * The viewer opens smoothly, without a flash of the editor.
