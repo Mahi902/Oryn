@@ -1,3 +1,10 @@
+## 5.9.3
+
+* **Feels like an app.** Tools now slide in from the right, swipe from the left edge to go back, and the bottom bar is frosted glass with soft haptics.
+* **A workspace for documents.** Tools are grouped as Write & Create, Review & Refine, Organize & Export, Sign & Protect and Share & Collaborate. Code and image tools are out of the way.
+* **New Home shortcuts.** Sign Document and Merge Files replace Edit Image and Write Code.
+* Fixed a dark blurred line along the right edge of the screen.
+
 ## 5.9.2
 
 * **The Oryn Wiki is now inside the app.** Open About App and tap Wiki to browse every page without leaving Oryn. It follows your app theme.

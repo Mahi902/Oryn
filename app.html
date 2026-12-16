@@ -4,7 +4,7 @@
 <link rel="canonical" href="https://mahi902.github.io/Oryn/app.html">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Oryn  5.9.2</title>
+    <title>Oryn  5.9.3</title>
     <meta name="description" content="Oryn app — the complete client-side document editing suite. Write, edit, convert, sign and export documents, PDFs and images, free and with no sign-up.">
 <meta name="keywords" content="document editor, online document editor, free document editor, Word alternative, Google Docs alternative, WYSIWYG editor, rich text editor, text editor, write documents online, A4 editor, docs, office, word processor, online word processor, create documents, edit documents, format documents, export document, export PDF, export DOCX, export HTML, print document, page layout, headings, fonts, tables, lists, templates, document templates, resume maker, letter writer, report writer, essay writer, PDF tools, online PDF tools, free PDF tools, PDF editor, PDF converter, PDF utilities, PDF online, edit PDF, process PDF, PDF no upload, PDF in browser, PDF free, image tools, online image tools, free image tools, photo editor, image editor, edit photos online, image converter, JPG, JPEG, PNG, WebP, image processing, photo tools, picture editor, document editing suite, Oryn editor, Oryn 5, Oryn web app, convert PDF, sign PDF, collaborate, collab, document viewer, spell checker, translator, Oryn, Oryn app, Oryn online, Mohtadi Azad Mahi, Education By Mohtadi Azad, mahi902, free online tools, online tools, web tools, browser tools, no signup, no login, no ads, no credit card, free forever, works in browser, client-side, privacy friendly, offline friendly, PWA, progressive web app, productivity tools, productivity suite, document suite, all-in-one workspace, online workspace, Android app, mobile friendly, dark mode, open source, GitHub Pages, Toolstructer, instant, fast, easy to use, secure, no installation, no server upload">
     <link rel="manifest" href="manifest.json">
@@ -1109,8 +1109,8 @@ body{overscroll-behavior:none;touch-action:manipulation}
 
 <style id="oryn-push">
 /* Push navigation: tools slide in from the right, the app behind recedes */
-#tool-iframe-container{transform:translateX(100%)!important;transition:transform .42s cubic-bezier(.32,.72,0,1)!important;box-shadow:-18px 0 40px rgba(0,0,0,.28)!important;will-change:transform}
-#tool-iframe-container.visible{transform:translateX(0)!important}
+#tool-iframe-container{transform:translateX(105%)!important;visibility:hidden;transition:transform .42s cubic-bezier(.32,.72,0,1),visibility 0s .42s!important;box-shadow:none!important;will-change:transform}
+#tool-iframe-container.visible{transform:translateX(0)!important;visibility:visible;transition:transform .42s cubic-bezier(.32,.72,0,1),visibility 0s!important;box-shadow:-18px 0 40px rgba(0,0,0,.28)!important}
 #tool-iframe-container.o-drag{transition:none!important}
 #o-scrim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:1999;transition:opacity .42s cubic-bezier(.32,.72,0,1)}
 body.o-pushed #o-scrim{opacity:.28}
@@ -1318,8 +1318,8 @@ body.o-pushed .bottom-nav{transform:translateX(-24%)}
             </div>
             <div class="quick-actions">
                 <div class="action-btn" id="btn-new-doc"><div class="action-icon-circle"><span class="material-symbols-rounded">note_add</span></div><div class="action-label">New<br>Document</div></div>
-                <div class="action-btn" id="btn-new-img"><div class="action-icon-circle"><span class="material-symbols-rounded">add_photo_alternate</span></div><div class="action-label">Edit<br>Image</div></div>
-                <div class="action-btn" id="btn-new-code"><div class="action-icon-circle"><span class="material-symbols-rounded">terminal</span></div><div class="action-label">Write<br>Code</div></div>
+                <div class="action-btn" id="btn-new-img"><div class="action-icon-circle"><span class="material-symbols-rounded">add_photo_alternate</span></div><div class="action-label">Sign<br>Document</div></div>
+                <div class="action-btn" id="btn-new-code"><div class="action-icon-circle"><span class="material-symbols-rounded">terminal</span></div><div class="action-label">Merge<br>Files</div></div>
                 <div class="action-btn" id="btn-all-tools" onclick="switchTab('tools')"><div class="action-icon-circle" style="background: var(--bg-body); color: var(--text-secondary);"><span class="material-symbols-rounded">apps</span></div><div class="action-label">All<br>Tools</div></div>
                 <div class="action-btn full-width" id="btn-dynote" style="display: none;" onclick="openDyNoteTool()"><div class="action-icon-circle" style="background: rgba(142, 142, 147, 0.15); color: var(--text-secondary);"><span class="material-symbols-rounded">sticky_note_2</span></div><div class="action-label">My DyNotes</div></div>
             </div>
@@ -1475,7 +1475,7 @@ body.o-pushed .bottom-nav{transform:translateX(-24%)}
                 <div class="reset-hold-sub" id="resetSub" aria-live="polite">Press and hold to begin</div>
             </div>
 
-            <p id="about-app-version" class="about-version-tap" style="font-size: 13px; color: var(--text-secondary); text-align: center; margin-top: 20px; cursor:pointer;">Version  5.9.2 • Build 2026</p>
+            <p id="about-app-version" class="about-version-tap" style="font-size: 13px; color: var(--text-secondary); text-align: center; margin-top: 20px; cursor:pointer;">Version  5.9.3 • Build 2026</p>
             <div style="height: 80px;"></div>
         </div>
     </div>
@@ -2233,6 +2233,11 @@ body.o-pushed .bottom-nav{transform:translateX(-24%)}
             return (active && NAV_STICKER_ICONS_ACTIVE[name]) || NAV_STICKER_ICONS[name];
         }
         function quickActionStickerSvg(name) {
+            const map = {'btn-new-img':'signer','btn-new-code':'merge'};
+            if (map[name] && typeof TOOL_STICKER_ICONS_NEW !== 'undefined' && TOOL_STICKER_ICONS_NEW[map[name]]) {
+                const v = TOOL_STICKER_ICONS_NEW[map[name]];
+                return (isDarkTheme() ? v.dark : v.light) || v.light;
+            }
             return QUICK_ACTION_STICKER_ICONS[name];
         }
 
@@ -5310,9 +5315,9 @@ body.o-pushed .bottom-nav{transform:translateX(-24%)}
         }
 
         document.getElementById('btn-new-doc').onclick=()=>{const val=localStorage.getItem('def_doc')||'sugarcane';const scUrl=val==='sugarcane'?applyNoAniHash('https://mahi902.github.io/Oryn/sceditor.html'):'https://mahi902.github.io/Oryn/tools/document-writer.html';openTool(scUrl,'New Document');}
-        document.getElementById('btn-new-img').onclick=()=>{const val=localStorage.getItem('def_img')||'drawing';if(val==='drawing')openTool('https://mahi902.github.io/Oryn/tools/draw.html','New Canvas');else if(val==='attribution')openTool('tools/atbedt.html','Edit Images');else openTool('tools/image-editor.html','Edit Images');}
-        function updateImgBtnLabel(){const val=localStorage.getItem('def_img')||'drawing';const label=document.querySelector('#btn-new-img .action-label');if(label)label.innerHTML=val==='drawing'?'New<br>Canvas':'Edit<br>Image';}
-        document.getElementById('btn-new-code').onclick=()=>{const val=localStorage.getItem('def_code');openTool(val==='ide'?'tools/frontend-ide.html':'tools/code-playground.html','New Code');}
+        document.getElementById('btn-new-img').onclick=()=>{openTool('tools/document-signer.html','Signer');}
+        function updateImgBtnLabel(){const label=document.querySelector('#btn-new-img .action-label');if(label)label.innerHTML='Sign<br>Document';}
+        document.getElementById('btn-new-code').onclick=()=>{openTool('tools/rm.html','Reorder & Merge');}
 
         const setupOverlay=document.getElementById('setup-overlay');
         if(localStorage.getItem('app_setup_done')==='true')setupOverlay.classList.add('hidden');
