@@ -865,6 +865,7 @@ function toggleViewingDropdown() {
 
 /* ── Editor Mode: editing / viewing ─────────────────── */
 function setEditorMode(mode) {
+  if (mode !== 'viewing' && document.body.classList.contains('viewer-only')) return; // #viewerl/#viewerd: view-only session
   VW.mode = mode;
   const isViewing = mode === 'viewing';
 

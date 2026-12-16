@@ -7,7 +7,7 @@
      #old2newl / #old2newd  -> Update old .scd to latest version, light/dark
    Theme is one-time (via URL only), never saved.
 ═══════════════════════════════════════════════════════ */
-let _convMode = null; // 'pdf' | 'jpg' | 'update'
+let _convMode = null; // 'pdf' | 'jpg' | 'update' | 'translate' | 'viewer'
 
 async function checkConverterHash() {
   const hash = location.hash.toLowerCase();
@@ -20,6 +20,8 @@ async function checkConverterHash() {
     '#old2newd': {mode:'update', theme:'dark'},
     '#scd2translatel': {mode:'translate', theme:'light'},
     '#scd2translated': {mode:'translate', theme:'dark'},
+    '#viewerl': {mode:'viewer', theme:'light'},
+    '#viewerd': {mode:'viewer', theme:'dark'},
   };
   const cfg = map[hash];
   if (!cfg) return false;
