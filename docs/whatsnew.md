@@ -1,3 +1,7 @@
+## 5.9.27
+
+* The watermark section now lists the watermarks in your document, including imported ones, so you can remove them.
+
 ## 5.9.26
 
 * Added a Cancel button next to Save watermark, and replaced the watermark icons.
