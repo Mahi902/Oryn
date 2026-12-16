@@ -1106,6 +1106,25 @@ body{overscroll-behavior:none;touch-action:manipulation}
 @keyframes oFadeOut{to{opacity:0}}@keyframes oFadeIn{from{opacity:0;transform:scale(.985)}}
 @media (prefers-reduced-motion:reduce){.tab-view.active,.o-rise,.nav-item.active>:first-child{animation:none!important;opacity:1;transform:none}*{scroll-behavior:auto!important}}
 </style>
+
+<style id="oryn-push">
+/* Push navigation: tools slide in from the right, the app behind recedes */
+#tool-iframe-container{transform:translateX(100%)!important;transition:transform .42s cubic-bezier(.32,.72,0,1)!important;box-shadow:-18px 0 40px rgba(0,0,0,.28)!important;will-change:transform}
+#tool-iframe-container.visible{transform:translateX(0)!important}
+#tool-iframe-container.o-drag{transition:none!important}
+#o-scrim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:1999;transition:opacity .42s cubic-bezier(.32,.72,0,1)}
+body.o-pushed #o-scrim{opacity:.28}
+.tab-view,.bottom-nav{transition:transform .42s cubic-bezier(.32,.72,0,1),opacity .3s}
+body.o-pushed .tab-view{transform:translateX(-24%) scale(.97)}
+body.o-pushed .bottom-nav{transform:translateX(-24%)}
+#o-edge{position:absolute;left:0;top:0;bottom:0;width:22px;z-index:5;touch-action:pan-y}
+/* Native back button */
+#tool-iframe-container .iframe-header{flex-direction:row-reverse;justify-content:center;position:relative;height:calc(52px + env(safe-area-inset-top))}
+#tool-iframe-container .iframe-title{font-weight:650;font-size:17px;letter-spacing:-.2px;max-width:56%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tool-iframe-container .close-tool-btn{position:absolute;left:6px;bottom:6px;display:flex;align-items:center;gap:2px;padding:8px 10px;font-size:0;border-radius:12px}
+#tool-iframe-container .close-tool-btn::before{content:"";width:11px;height:11px;border-left:2.6px solid var(--primary-color);border-bottom:2.6px solid var(--primary-color);transform:rotate(45deg);margin:0 5px 0 8px}
+#tool-iframe-container .close-tool-btn::after{content:"Back";font-size:17px;font-weight:500}
+</style>
 </head>
 <body class="online">
 
@@ -6368,6 +6387,30 @@ let t;new MutationObserver(()=>{clearTimeout(t);t=setTimeout(empties,60)}).obser
   /* Smooth first paint */
   document.documentElement.classList.add('o-ready');
   stagger(document.getElementById('tab-home'));
+})();
+</script>
+
+<script id="oryn-push-js">
+(function(){
+  var c=document.getElementById('tool-iframe-container'); if(!c)return;
+  var scrim=document.createElement('div');scrim.id='o-scrim';document.body.appendChild(scrim);
+  var edge=document.createElement('div');edge.id='o-edge';c.appendChild(edge);
+  new MutationObserver(function(){document.body.classList.toggle('o-pushed',c.classList.contains('visible'))}).observe(c,{attributes:true,attributeFilter:['class']});
+  var x0=0,y0=0,dx=0,on=false,w=0;
+  edge.addEventListener('touchstart',function(e){var t=e.touches[0];x0=t.clientX;y0=t.clientY;dx=0;on=true;w=innerWidth;c.classList.add('o-drag')},{passive:true});
+  edge.addEventListener('touchmove',function(e){if(!on)return;var t=e.touches[0];dx=Math.max(0,t.clientX-x0);
+    if(Math.abs(t.clientY-y0)>dx*1.5&&dx<12)return;
+    var p=Math.min(dx/w,1);c.style.transform='translateX('+dx+'px)';scrim.style.transition='none';scrim.style.opacity=.28*(1-p);
+    document.querySelectorAll('.tab-view,.bottom-nav').forEach(function(el){el.style.transition='none';el.style.transform='translateX('+(-24*(1-p))+'%)'+(el.classList.contains('tab-view')?' scale('+(.97+.03*p)+')':'')})},{passive:true});
+  function end(){if(!on)return;on=false;c.classList.remove('o-drag');scrim.style.transition='';scrim.style.opacity='';
+    document.querySelectorAll('.tab-view,.bottom-nav').forEach(function(el){el.style.transition='';el.style.transform=''});
+    var close=dx>w*.32;c.style.transform='';
+    if(close){try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}closeTool()}}
+  edge.addEventListener('touchend',end);edge.addEventListener('touchcancel',end);
+  /* Android/browser back button closes the tool instead of leaving the app */
+  var open=false;
+  new MutationObserver(function(){var v=c.classList.contains('visible');if(v&&!open){history.pushState({oryn:'tool'},'');}open=v}).observe(c,{attributes:true,attributeFilter:['class']});
+  addEventListener('popstate',function(){if(c.classList.contains('visible')){open=false;closeTool()}});
 })();
 </script>
 </body>
