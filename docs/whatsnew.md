@@ -1,3 +1,7 @@
+## 5.9.20
+
+* Fixed a watermark icon error that could stop the editor from loading.
+
 ## 5.9.19
 
 * Watermark icons are now custom drawn icons, matching the rest of the editor.
