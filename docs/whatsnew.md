@@ -1,3 +1,8 @@
+## 5.9.28
+
+* Watermark page: add, change or remove watermarks page by page, then export the .scd.
+* Fixed blank page previews when uploading an .scd file.
+
 ## 5.9.27
 
 * The watermark section now lists the watermarks in your document, including imported ones, so you can remove them.

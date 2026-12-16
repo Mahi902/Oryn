@@ -40,7 +40,7 @@ function initConverterUI(mode) {
     subEl.textContent = 'Upload your Sugarcane document to translate it';
   } else if (mode === 'watermark') {
     titleEl.innerHTML = '<strong>SCD</strong> Watermark';
-    subEl.textContent = 'Upload your Sugarcane document to add a watermark';
+    subEl.textContent = 'Upload your Sugarcane document to add, change or remove watermarks';
   } else if (mode === 'rearrange') {
     titleEl.innerHTML = '<strong>SCD</strong> Merge &amp; Rearrange';
     subEl.textContent = 'Upload one or more Sugarcane documents to merge, choose and rearrange their pages';
@@ -58,6 +58,8 @@ function initConverterUI(mode) {
   panelWm.style.display = mode === 'watermark' ? '' : 'none';
   panelPdf.style.display = mode === 'pdf' ? '' : 'none';
   panelJpg.style.display = mode === 'jpg' ? '' : 'none';
+
+  ['apply', 'remove'].forEach(k => { document.getElementById('conv-wm-' + k + '-btn').style.display = mode === 'watermark' ? '' : 'none'; });
 
   bindConverterEvents();
   convShowPage('upload');
@@ -115,9 +117,12 @@ function bindConverterEvents() {
       for (let i = 1; i <= n; i++) CONV.selectedPages.add(i);
       thumbs.forEach(t => t.classList.add('selected'));
     }
-    document.getElementById('conv-convert-btn').disabled = CONV.selectedPages.size === 0;
+    document.getElementById('conv-convert-btn').disabled = CONV.mode !== 'watermark' && CONV.selectedPages.size === 0;
     convUpdateSelectAllBtn();
   });
+
+  document.getElementById('conv-wm-apply-btn').addEventListener('click', () => convWmEdit(false));
+  document.getElementById('conv-wm-remove-btn').addEventListener('click', () => convWmEdit(true));
 
   /* Convert button */
   document.getElementById('conv-convert-btn').addEventListener('click', convStartConvert);
@@ -242,7 +247,7 @@ async function convLoadForSelection(data) {
     convertBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 8l6 6"/><path d="M4 14l6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="M22 22l-5-10-5 10"/><path d="M14 18h6"/></svg> Translate`;
     trInitPanel();
   } else if (CONV.mode === 'watermark') {
-    convertBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Apply`;
+    convertBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Export SCD`;
     convWmRefresh();
   } else {
     convertBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> Convert`;
@@ -261,6 +266,7 @@ async function convLoadForSelection(data) {
   document.getElementById('conv-select-all-btn').textContent = 'Select all';
 
   await convRenderThumbnails(n);
+  if (CONV.mode === 'watermark') convertBtn.disabled = false;
 }
 
 async function convRenderThumbnails(n) {
@@ -277,7 +283,7 @@ async function convRenderThumbnails(n) {
     loadDiv.className = 'c-loading-canvas';
     const label = document.createElement('div');
     label.className = 'c-thumb-label';
-    label.innerHTML = `<span>Page ${i}</span><span class="c-thumb-check"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>`;
+    label.innerHTML = `<span>Page ${i}${CONV.mode === 'watermark' && pages[i - 1].querySelector(':scope > .sc-wm-layer img') ? ' · Watermarked' : ''}</span><span class="c-thumb-check"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>`;
     thumb.appendChild(loadDiv);
     thumb.appendChild(label);
     grid.appendChild(thumb);
@@ -307,7 +313,7 @@ function convTogglePage(num, el) {
     CONV.selectedPages.add(num);
     el.classList.add('selected');
   }
-  document.getElementById('conv-convert-btn').disabled = CONV.selectedPages.size === 0;
+  document.getElementById('conv-convert-btn').disabled = CONV.mode !== 'watermark' && CONV.selectedPages.size === 0;
   convUpdateSelectAllBtn();
 }
 
@@ -319,14 +325,11 @@ function convUpdateSelectAllBtn() {
 /* ── CONVERT ── */
 async function convStartConvert() {
   if (CONV.mode === 'rearrange') { await rearrMerge(); return; }
+  if (CONV.mode === 'watermark') { convWmExport(); return; }
   if (CONV.selectedPages.size === 0) return;
 
   if (CONV.mode === 'translate') {
     await convRunTranslate();
-    return;
-  }
-  if (CONV.mode === 'watermark') {
-    await convRunWatermark();
     return;
   }
 
@@ -634,8 +637,8 @@ async function rearrMerge() {
 
 /* ═══════════════════════════════════════════════════════
    WATERMARK  (watermarkl / watermarkd)
-   Pick pages on the select screen, choose a saved preset + opacity in
-   Settings, Apply -> the same .scd with the watermark on those pages.
+   Pick pages, choose a preset + opacity in Settings, Add / change or
+   Remove, then Export SCD.
 ═══════════════════════════════════════════════════════ */
 let _convWmBound = false;
 async function convWmRefresh() {
@@ -663,31 +666,36 @@ async function convWmRefresh() {
   CONV.wmList = list;
 }
 
-async function convRunWatermark() {
-  const id = document.getElementById('conv-wm-preset').value;
-  const rec = (CONV.wmList || []).find(p => p.id === id);
-  if (!rec) { convToast('Choose a watermark in Settings first'); return; }
+/* Add/replace or remove on the selected pages, then stay on the grid so more pages can be edited */
+async function convWmEdit(remove) {
+  if (!CONV.selectedPages.size) { convToast('Select one or more pages first'); return; }
+  const rec = (CONV.wmList || []).find(p => p.id === document.getElementById('conv-wm-preset').value);
+  if (!remove && !rec) { convToast('Choose a watermark in Settings first'); convOpenSettings(); return; }
+  const all = pgAllPages();
+  const targets = [...CONV.selectedPages].map(n => all[n - 1]).filter(Boolean);
   const op = Math.max(0.05, Math.min(1, (+document.getElementById('conv-wm-opacity').value || 20) / 100));
-  convShowPage('converting');
-  document.getElementById('conv-convert-title').textContent = 'Adding watermark';
-  document.getElementById('conv-convert-sub').textContent = 'Applying to pages…';
-  document.getElementById('conv-progress-fill').style.width = '50%';
-  document.getElementById('conv-progress-label').textContent = '';
   try {
-    const sorted = [...CONV.selectedPages].sort((a, b) => a - b);
-    const pages = pgAllPages();
-    await wmApplyTo(rec, sorted.map(n => pages[n - 1]).filter(Boolean), op);
-    const out = collectData();
-    out.title = (CONV.scdData && CONV.scdData.title) || CONV.fileName;
-    const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/x-sugarcane-document' });
-    document.getElementById('conv-progress-fill').style.width = '100%';
-    CONV.resultBlobs = [{ blob, name: CONV.fileName + '.scd' }];
-    CONV.resultIsZip = false;
-    convShowDone(`Watermark added to ${sorted.length} page${sorted.length !== 1 ? 's' : ''}`);
+    if (!remove) await _wmBake(rec, op); // fail before anything is removed
+    let had = 0;
+    targets.forEach(p => { const l = _wmLayer(p, false); if (l) { had++; l.remove(); } });
+    if (!remove) await wmApplyTo(rec, targets, op);
+    else if (!had) { convToast('No watermark on the selected pages'); return; }
+    CONV.selectedPages.clear();
+    convUpdateSelectAllBtn();
+    await convRenderThumbnails(CONV.pageCount);
+    convToast(remove ? 'Watermark removed' : 'Watermark applied');
   } catch (err) {
     convToast('Watermark failed: ' + err.message);
-    convShowPage('select');
   }
+}
+
+function convWmExport() {
+  const out = collectData();
+  out.title = (CONV.scdData && CONV.scdData.title) || CONV.fileName;
+  const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/x-sugarcane-document' });
+  CONV.resultBlobs = [{ blob, name: CONV.fileName + '.scd' }];
+  CONV.resultIsZip = false;
+  convShowDone(`${CONV.pageCount} page${CONV.pageCount !== 1 ? 's' : ''}`);
 }
 
 /* ── OLD2NEW: UPDATE SCD TO LATEST VERSION ── */
