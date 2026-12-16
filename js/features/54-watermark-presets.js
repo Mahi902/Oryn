@@ -201,6 +201,26 @@ function wmPdfOverlay(pdf, pageEl, wMm, hMm) {
   layer.querySelectorAll('img').forEach(im => { try { pdf.addImage(im.src, 'PNG', 0, 0, wMm, hMm); } catch (e) {} });
 }
 
+/* ── design session: hide everything that could break a watermark ── */
+const WM_BANNED_WIDGETS = ['importbtn', 'exportbtn', 'printbtn', 'iobtn', 'pageset', 'pages'];
+function wmLockDesign() {
+  const sec = ['toggleWatermarkExpand', 'SCCollab'].map(f => '.sb-section:has(> .aw-header[onclick^="' + f + '"])');
+  const labels = ['#collabConfigSbSection', '#adminAbilitySbSection', '#adminCollabSbSection', '#collabBanner', '#collabChatDock',
+    '#importBtn', '#recBackBtn', '.add-page-btn', '.vw-present-btn', '[data-pgn]',
+    '#tbVideoBtn', '#tbAudioBtn', '#tbFormsBtn', '#scPageSrcBtn',
+    '.insert-box[onclick*="openVideoModal"]', '.insert-box[onclick*="openAudioModal"]'];
+  WM_BANNED_WIDGETS.forEach(id => labels.push('.ew[data-ew="' + id + '"]', '.ew-menu-box[data-id="' + id + '"]'));
+  const st = document.createElement('style');
+  st.textContent = sec.concat(labels).map(x => 'body.wm-design ' + x).join(',') + '{display:none !important}';
+  document.head.appendChild(st);
+  // Shortcuts, widget sets and collages can still call these, so switch them off too
+  ['openImportModal', 'openExportModal', 'printDoc', 'addNewPage', 'openVideoModal', 'openAudioModal', 'openFormsMenu', 'openPageSource', 'presentMock', 'openRecentsScreen']
+    .forEach(n => { window[n] = function () { showToast('Not available while making a watermark', 'info'); }; });
+  window.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && ['s', 'o', 'p'].includes((e.key || '').toLowerCase())) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+}
+
 /* ── design session (#watermarkl / #watermarkd) ── */
 async function checkWatermarkHash() {
   const h = location.hash.toLowerCase();
@@ -208,6 +228,7 @@ async function checkWatermarkHash() {
   await waitForSugarcaneAddons();
   document.getElementById('loadingScreen').style.display = 'none';
   document.body.classList.add('wm-design');
+  wmLockDesign();
   document.getElementById('editorContainer').style.display = 'flex';
   initEditor();
   if (!_currentDocId) _currentDocId = genId();
