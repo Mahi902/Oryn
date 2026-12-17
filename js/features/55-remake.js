@@ -443,7 +443,12 @@ async function ocr(worker, canvas, psm) {
   const lines = [];
   (data.blocks || []).forEach(bl => (bl.paragraphs || []).forEach((pa, pi) => (pa.lines || []).forEach(li => {
     const raw = (li.words || []).filter(w => w.text && w.text.trim() && !(w.text.trim().length === 1 && !/[A-Za-z0-9]/.test(w.text) && w.confidence < 45));   // stray specks
-    const words = raw.map((w, k) => ({ text: fixWord(w.text, raw[k + 1] && raw[k + 1].text), conf: w.confidence, bbox: w.bbox }));
+    const lineH = Math.max(1, li.bbox.y1 - li.bbox.y0);
+    const words = raw.map((w, k) => {
+      let t = fixWord(w.text, raw[k + 1] && raw[k + 1].text);
+      if (k > 0 && k < raw.length - 1 && /^[-–—‒]$/.test(t)) { const r = (w.bbox.x1 - w.bbox.x0) / lineH; t = r > 0.62 ? '—' : r >= 0.4 ? '–' : '-'; }   // dash length tells hyphen / en dash / em dash
+      return { text: t, conf: w.confidence, bbox: w.bbox };
+    });
     if (!words.length) return;
     if (words.length >= 3 && /^[¢©®«°·*¤»]$/.test(words[0].text)) words[0].text = '•';          // a bullet the engine took for a symbol
     const text = joinWords(words);
@@ -906,6 +911,24 @@ async function analyzePage(srcCanvas, opts) {
   for (let i = 0; i < W * H; i++) lineMask[i] = dist[i] > lthr ? 1 : 0;
   photos.forEach(z => { for (let y = z.y0; y <= z.y1; y++) for (let x = z.x0; x <= z.x1; x++) { mask[y * W + x] = 0; lineMask[y * W + x] = 0; } });
 
+  /* 1b ─ icons first: a flat-coloured glyph that matches an icon you've loaded is claimed before anything else can mistake it for text, a panel or a rule */
+  const claimed = [];
+  if (opts.icons !== false) {
+    const idx = await getIconIndex(opts);
+    if (idx.items.length) {
+      prog('Matching icons…', 0.12);
+      for (const gap of [2, 12]) {                                              // single glyphs, then glyphs made of separate parts (like < >)
+        const cov = claimed.map(c => ({ x0: c.x0 - 3, y0: c.y0 - 3, x1: c.x1 + 3, y1: c.y1 + 3 }));
+        const cands = findResidualInk(P, mask, cov, [], thr, gap * 4).filter(r => { const w = r.x1 - r.x0 + 1, h = r.y1 - r.y0 + 1; return Math.min(w, h) >= 24 && Math.max(w, h) <= 420; }).slice(0, 80);
+        for (const r of cands) {
+          const ic = matchIcon(srcCanvas, r, idx, 0.94); if (!ic) continue;
+          model.elements.push(ic); claimed.push({ x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 });
+          for (let y = Math.max(0, r.y0 - 2); y <= Math.min(H - 1, r.y1 + 2); y++) for (let x = Math.max(0, r.x0 - 2); x <= Math.min(W - 1, r.x1 + 2); x++) { mask[y * W + x] = 0; lineMask[y * W + x] = 0; }
+        }
+      }
+    }
+  }
+
   /* 2 ─ lines, tables, rules */
   prog('Detecting tables and rules…', 0.2);
   const minLen = Math.max(36, Math.round(W * 0.03)), maxThick = Math.max(6, Math.round(W * 0.006));
@@ -926,7 +949,7 @@ async function analyzePage(srcCanvas, opts) {
   const tblBoxes = tables.map(t => ({ x0: t.x0 - 2, y0: t.y0 - 2, x1: t.x1 + 2, y1: t.y1 + 2 }));
 
   /* 3 ─ flat coloured panels (outside tables / photos) */
-  const panels = findPanels(P, bg, dist, thr).filter(p => !tblBoxes.some(t => boxesOverlap(p, t)) && !photos.some(z => boxesOverlap(p, z)));
+  const panels = findPanels(P, bg, dist, thr).filter(p => !tblBoxes.some(t => boxesOverlap(p, t)) && !photos.some(z => boxesOverlap(p, z)) && !claimed.some(c => boxesOverlap(p, c)));
   panels.forEach(p => { const d = dl((p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2); model.elements.push({ type: 'rect', box: p, color: hex(p.color[0] + d[0], p.color[1] + d[1], p.color[2] + d[2]), z: 0 }); });
 
   /* 4 ─ pictures */
@@ -937,6 +960,7 @@ async function analyzePage(srcCanvas, opts) {
     fillRect(clean, z, bgCss);
   }
 
+  claimed.forEach(c => fillRect(clean, { x0: c.x0 - 2, y0: c.y0 - 2, x1: c.x1 + 2, y1: c.y1 + 2 }, bgCss));
   /* 5 ─ tables */
   const worker = opts.worker || await getWorker(opts);
   let ti = 0;
@@ -1087,6 +1111,7 @@ async function analyzePage(srcCanvas, opts) {
     tblBoxes.forEach(b => addCover(b, 4)); ruleBoxes.forEach(b => addCover(b, 3)); vRuleBoxes.forEach(b => addCover(b, 3));
     const found = findResidualInk(P, mask, covers, panels, thr, medLh).slice(0, 40);
     let ri = 0;
+    const dropInside = b => { lines = lines.filter(l => { const ox = Math.min(l.bbox.x1, b.x1) - Math.max(l.bbox.x0, b.x0), oy = Math.min(l.bbox.y1, b.y1) - Math.max(l.bbox.y0, b.y0), a = (l.bbox.x1 - l.bbox.x0) * (l.bbox.y1 - l.bbox.y0); return !(ox > 0 && oy > 0 && a > 0 && ox * oy / a >= 0.8); }); };   // text already inside a picture is part of it
     for (const r of found) {
       prog('Checking for missed items…', 0.64 + 0.04 * (++ri / found.length)); await ENV.yield();
       const w = r.x1 - r.x0 + 1, h = r.y1 - r.y0 + 1, pd = 6;
@@ -1097,7 +1122,7 @@ async function analyzePage(srcCanvas, opts) {
       }
       if (opts.icons !== false && h >= 10 && w >= 10) {
         const ic = matchIcon(srcCanvas, r, await getIconIndex(opts));
-        if (ic) { model.elements.push(ic); continue; }
+        if (ic) { model.elements.push(ic); dropInside(r); continue; }
       }
       let got = [];
       if (h >= 8 && w >= 8) {
@@ -1108,13 +1133,36 @@ async function analyzePage(srcCanvas, opts) {
           });
         } catch (e) { got = []; }
       }
+      if (!got.length && !pnLine && h <= 90 && w <= 160 && (r.y1 < H * 0.1 || r.y0 > H * 0.9)) {         // a faint lone digit in the top/bottom margin: the page number
+        try {
+          await worker.setParameters({ tessedit_char_whitelist: '0123456789' });
+          const d = (await ocrRegion(worker, clean, box, 10, 60)).filter(l => /^\d{1,3}$/.test(l.text.replace(/\s/g, '')) && l.conf >= 50);
+          if (d.length) { pnLine = d[0]; pnLine.para = 'pn'; continue; }
+        } catch (e) { } finally { try { await worker.setParameters({ tessedit_char_whitelist: '' }); } catch (e) { } }
+      }
       if (got.length) got.forEach(l => { l.para = 'rc' + ri; lines.push(l); });
       else if (r.ink >= 20) {
         const ib = { x0: Math.max(0, r.x0 - 2), y0: Math.max(0, r.y0 - 2), x1: Math.min(W - 1, r.x1 + 2), y1: Math.min(H - 1, r.y1 + 2) };
-        model.elements.push({ type: 'image', box: ib, canvas: cropCanvas(srcCanvas, ib), z: 1 });
+        model.elements.push({ type: 'image', box: ib, canvas: cropCanvas(srcCanvas, ib), z: 1 }); dropInside(ib);
       }
     }
   } catch (e) { console.warn('Remake: missed-item check skipped', e); }
+
+  { // merge raster pictures that touch or overlap into one crop
+    let merged = true;
+    while (merged) {
+      merged = false;
+      const imgs = model.elements.filter(e => e.type === 'image' && !e.svg);
+      outer: for (let i = 0; i < imgs.length; i++) for (let j = i + 1; j < imgs.length; j++) {
+        const a = imgs[i].box, b = imgs[j].box;
+        if (boxesOverlap({ x0: a.x0 - 4, y0: a.y0 - 4, x1: a.x1 + 4, y1: a.y1 + 4 }, b, 0)) {
+          const u = { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) };
+          imgs[i].box = u; imgs[i].canvas = cropCanvas(srcCanvas, u);
+          model.elements.splice(model.elements.indexOf(imgs[j]), 1); merged = true; break outer;
+        }
+      }
+    }
+  }
 
   /* 8 ─ maths vs text */
   const mathLines = new Set();
@@ -1152,14 +1200,22 @@ async function analyzePage(srcCanvas, opts) {
     if (sample.length) f = await matchFont(sample, false);
     if (g.length >= (bodyF ? bodyF.n : 1)) bodyF = { n: g.length, f };
     const gEls = [], paraId = 'p' + gi, sizes = g.map(l => fitSize(l.text, f.font, f.weight, f.style, l.bbox.x1 - l.bbox.x0));
-    const med = median(sizes.filter((s, i) => g[i].text.replace(/\s/g, '').length >= 5));
+    const okSizes = sizes.filter((s, i) => g[i].text.replace(/\s/g, '').length >= 5 && s > 3 && s < 400).sort((a, b) => a - b);
+    let med = median(okSizes);
+    if (okSizes.length >= 3 && okSizes[okSizes.length - 1] / okSizes[0] > 1.06) med = okSizes[Math.floor((okSizes.length - 1) * 0.25)];   // justified paragraph: stretched lines read too big
     g.forEach((l, i) => {
-      const len = l.text.replace(/\s/g, '').length, size = (len >= 4 && sizes[i] > 0 && sizes[i] < 400) ? sizes[i] : (med || sizes[i]);
+      const len = l.text.replace(/\s/g, '').length, own = (len >= 4 && sizes[i] > 0 && sizes[i] < 400) ? sizes[i] : 0, size = (own && (!med || okSizes.length < 3 || Math.abs(own / med - 1) <= 0.06)) ? own : (med || sizes[i]);
       const col = inkColor(srcCanvas, l.bbox), met = fontMetrics(f.font, f.weight, f.style, size);
       let baseY; const hasDesc = /[gjpqy,;()\[\]{}|]/.test(l.text);
       if (l.baseline && l.baseline.has_baseline) baseY = (l.baseline.y0 + l.baseline.y1) / 2;
       else baseY = l.bbox.y1 - (hasDesc ? 0.22 * size : 0.02 * size);
       const tel = { type: 'text', para: paraId, text: l.text, box: l.bbox, font: f.font, weight: f.weight, fstyle: f.style, size, color: hex(col.ink[0], col.ink[1], col.ink[2]), underline: !!l.underline, strike: !!l.strike, baseY, met, z: 5 };
+      if (l.words && l.words.length >= 2) {                                                  // words in different colours (a name in two shades, one highlighted word)
+        const wc = l.words.map(w => { const b = { x0: Math.floor(w.bbox.x0), y0: Math.floor(w.bbox.y0), x1: Math.ceil(w.bbox.x1), y1: Math.ceil(w.bbox.y1) }; return (b.x1 - b.x0 >= 2 && b.y1 - b.y0 >= 2) ? inkColor(srcCanvas, b).ink : null; });
+        const same = (a, b) => !a || !b || Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2])) < 45;
+        const runs = []; l.words.forEach((w, k) => { const c = wc[k], last = runs[runs.length - 1]; if (last && same(last.c, c)) { last.words.push(w); if (!last.c) last.c = c; } else runs.push({ c, words: [w] }); });
+        if (runs.length > 1 && runs.length <= 6) tel.runs = runs.map((r, k) => ({ text: joinWords(r.words) + (k < runs.length - 1 && !/^[,.;:!?%)\]]/.test(runs[k + 1].words[0].text) ? ' ' : ''), color: r.c ? hex(r.c[0], r.c[1], r.c[2]) : tel.color }));
+      }
       model.elements.push(tel); gEls.push(tel);
     });
     // baseline-to-baseline distance of neighbouring lines in one paragraph, relative to the font size
@@ -1260,7 +1316,13 @@ function modelToHtml(model, pageWpx, pageHpx, mg) {
       const size = el.size * k, L = Math.round(size * 1.35 * 100) / 100, baseInBox = (L - (el.met.asc + el.met.desc) * k / (1) * (size / (el.size * k)) * 0) / 1;
       // baseline offset inside a line box of height L (content area centred): half-leading + ascent
       const asc = el.met.asc * k, desc = el.met.desc * k, half = (L - (asc + desc)) / 2, top = el.baseY * k - (half + asc);
-      out.push(`<div data-remake="text" data-p="${el.para}" style="position:absolute;left:${px(el.box.x0)};top:${top.toFixed(2)}px;height:${L}px;line-height:${L}px;white-space:nowrap;"><span style="font-family:'${el.font}';font-size:${(size * 0.75).toFixed(2)}pt;font-weight:${el.weight};font-style:${el.fstyle};color:${el.color};${el.underline || el.strike ? 'text-decoration:' + [el.underline ? 'underline' : '', el.strike ? 'line-through' : ''].filter(Boolean).join(' ') + ';' : ''}">${esc(el.text)}</span></div>`);
+      let fit = '';
+      if (/\S\s+\S/.test(el.text) && !el.underline) {
+        const mg2 = ENV.mk(8, 8).getContext('2d'); mg2.font = `${el.fstyle} ${el.weight} ${el.size}px "${el.font}"`;
+        const nat = mg2.measureText(el.text).width, bw = el.box.x1 - el.box.x0 + 1;
+        if (nat > 0 && nat < bw * 0.985 && nat > bw * 0.7) fit = `width:${px(bw)};text-align:justify;text-align-last:justify;`;   // spread the gaps to the original line width
+      }
+      out.push(`<div data-remake="text" data-p="${el.para}" style="position:absolute;left:${px(el.box.x0)};top:${top.toFixed(2)}px;${fit}height:${L}px;line-height:${L}px;white-space:nowrap;"><span style="font-family:'${el.font}';font-size:${(size * 0.75).toFixed(2)}pt;font-weight:${el.weight};font-style:${el.fstyle};color:${el.color};${el.underline || el.strike ? 'text-decoration:' + [el.underline ? 'underline' : '', el.strike ? 'line-through' : ''].filter(Boolean).join(' ') + ';' : ''}">${el.runs ? el.runs.map(r => `<span style="color:${r.color}">${esc(r.text)}</span>`).join('') : esc(el.text)}</span></div>`);
     }
   }
   const layer = out.join(''), h0 = Math.floor(pageHpx - 4);
