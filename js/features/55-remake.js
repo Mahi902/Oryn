@@ -749,7 +749,49 @@ async function buildIconIndex(opts) {
   }
   return { items };
 }
-function getIconIndex(opts) { const c = opts.iconCtx || (opts.iconCtx = {}); if (!c.p) c.p = buildIconIndex(opts); return c.p; }
+/* Background, time-sliced indexing: small batches, then hand the thread back. Remake never waits for the whole set;
+   it uses whatever is ready (the list keeps growing while it runs). Computed shapes are saved so later runs skip the rendering. */
+const _iconJob = { items: [], seen: new Set(), p: null, total: 0, done: 0, finished: false, at: 0 };
+const _idle = () => new Promise(r => (typeof requestIdleCallback === 'function') ? requestIdleCallback(() => r(), { timeout: 150 }) : setTimeout(r, 0));
+async function iconItemFor(it) {
+  const key = it.source + '|' + it.name, hit = _iconCache.get(key);
+  if (hit && hit.svg === it.svg) return hit.item;
+  if (typeof iconDbGet === 'function') {
+    try {
+      const rec = await iconDbGet('rmf:' + key);
+      if (rec && rec.len === it.svg.length && rec.f && rec.f.v) { const item = { source: it.source, name: it.name, svg: it.svg, f: Object.assign({}, rec.f, { v: Float32Array.from(rec.f.v) }) }; _iconCache.set(key, { svg: it.svg, item }); return item; }
+    } catch (e) { }
+  }
+  const item = await indexIcon(it);
+  if (item && typeof iconDbPut === 'function') { try { iconDbPut('rmf:' + key, { len: it.svg.length, f: Object.assign({}, item.f, { v: Array.from(item.f.v) }) }); } catch (e) { } }
+  return item;
+}
+function startIconJob() {
+  if (_iconJob.p) return _iconJob.p;
+  _iconJob.finished = false; _iconJob.at = Date.now();
+  _iconJob.p = (async () => {
+    let list = []; try { list = await loadLoadedIcons(); } catch (e) { }
+    _iconJob.total = list.length; _iconJob.done = 0;
+    let t = Date.now();
+    for (let i = 0; i < list.length; i += 8) {
+      const got = await Promise.all(list.slice(i, i + 8).map(it => iconItemFor(it).catch(() => null)));
+      got.forEach(g => { const k = g && g.source + '|' + g.name; if (g && !_iconJob.seen.has(k)) { _iconJob.seen.add(k); _iconJob.items.push(g); } });
+      _iconJob.done = Math.min(list.length, i + 8);
+      if (Date.now() - t > 30) { await _idle(); t = Date.now(); }
+    }
+  })().catch(() => { }).then(() => { _iconJob.finished = true; });
+  return _iconJob.p;
+}
+async function getIconIndex(opts) {
+  if (Array.isArray(opts.icons)) { const c = opts.iconCtx || (opts.iconCtx = {}); if (!c.p) c.p = buildIconIndex(opts); return c.p; }
+  if (_iconJob.finished && Date.now() - _iconJob.at > 60000) _iconJob.p = null;            // pick up icons loaded since
+  const p = startIconJob();
+  if (!_iconJob.finished && opts.progress) opts.progress(_iconJob.total ? `Preparing icons (${_iconJob.done}/${_iconJob.total})…` : 'Preparing icons…', 0.06);
+  await Promise.race([p, new Promise(r => setTimeout(r, 1500))]);                       // wait a moment at most, then go with what's ready
+  return { items: _iconJob.items };
+}
+function warmIcons() { try { return startIconJob(); } catch (e) { return null; } }
+
 
 /* paper colour around a small picture: the median of its outer ring (the picture itself may fill most of the box) */
 function ringBg(P) {
@@ -1416,7 +1458,8 @@ async function fileToCanvas(file) {
   return c;
 }
 
-const SCRemake = { remakeDocument, analyzePage, fileToCanvas, matchFont, fitSize, setWorker, getWorker, ENV, FONT_CANDIDATES, _internal: { modelToHtml, measureRule, bridgeRuns, matchIcon, buildIconIndex, covFeature, parseIconUrl, colorizeSvg, fixWord, joinWords, enhanceForOcr, findResidualInk, detectPageSize, detectBackground, flattenCanvas, decidePageNumbers, contentBounds, snapSpacing, findRuns, detectTables, buildGrid, findPhotoZones, findPanels, mathScore, estimateBg, buildMask, cropCanvas, getPix } };
+const SCRemake = { warmIcons, remakeDocument, analyzePage, fileToCanvas, matchFont, fitSize, setWorker, getWorker, ENV, FONT_CANDIDATES, _internal: { getIconIndex, _iconJob, modelToHtml, measureRule, bridgeRuns, matchIcon, buildIconIndex, covFeature, parseIconUrl, colorizeSvg, fixWord, joinWords, enhanceForOcr, findResidualInk, detectPageSize, detectBackground, flattenCanvas, decidePageNumbers, contentBounds, snapSpacing, findRuns, detectTables, buildGrid, findPhotoZones, findPanels, mathScore, estimateBg, buildMask, cropCanvas, getPix } };
+if (typeof window !== 'undefined' && typeof indexedDB !== 'undefined') setTimeout(() => { try { SCRemake.warmIcons(); } catch (e) { } }, 4000);   // get the icon shapes ready in the background
 root.SCRemake = SCRemake;
 if (typeof module !== 'undefined' && module.exports) module.exports = SCRemake;
 
