@@ -1,3 +1,7 @@
+## 5.11.0
+
+* New look across the whole app: a new indigo accent, flat surfaces with fine outlines, bolder sentence-case section titles, a cleaner navigation bar and a matching dark theme.
+
 ## 5.10.2
 
 * Cleaner Home screen: shortcuts are now a single row of buttons, Tools sit directly on the page in a tidy grid, and Recent has its own card.
