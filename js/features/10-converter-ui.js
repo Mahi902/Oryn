@@ -43,6 +43,7 @@ function initConverterUI(mode) {
     subEl.textContent = 'Upload your Sugarcane document to add, change or remove watermarks';
   } else if (mode === 'remake') {
     titleEl.innerHTML = '<strong>Remake</strong> from a picture';
+    try { if (window.SCRemake && SCRemake.warmIcons) SCRemake.warmIcons(); } catch (e) { }   // icon shapes get ready while the person picks a file
     subEl.textContent = 'Upload a picture of a document to turn it into an editable one';
     fmt.accept = 'image/*';
     fmt.multiple = true;
