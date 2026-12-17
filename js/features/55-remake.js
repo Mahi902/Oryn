@@ -31,7 +31,12 @@ const ENV = {
     try { await document.fonts.load(`${style} ${weight} 24px "${name}"`); } catch (e) {}
   },
   yield() { return new Promise(r => setTimeout(r, 0)); },
-  ocrInput(c) { return c; }
+  ocrInput(c) { return c; },
+  async svgToCanvas(svg, size) {                                   // SVG text -> size x size canvas (transparent background)
+    const url = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('svg')); i.src = url; });
+    const c = this.mk(size, size); c.getContext('2d').drawImage(img, 0, 0, size, size); return c;
+  }
 };
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -141,6 +146,17 @@ function findPhotoZones(P, mask) {
     }
     let distinct = 0; seen.forEach(c => { if (c >= 2) distinct++; });
     flag[by * bw + bx] = (distinct >= 48 && fg > tot * 0.12) ? 1 : 0;
+  }
+  {                                                                   // closing: flat patches inside a picture (sky, white wall) join it
+    const dil = new Uint8Array(bw * bh), ero = new Uint8Array(bw * bh);
+    for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) if (flag[by * bw + bx])
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = bx + dx, ny = by + dy; if (nx >= 0 && ny >= 0 && nx < bw && ny < bh) dil[ny * bw + nx] = 1; }
+    for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+      let all = 1;
+      for (let dy = -1; dy <= 1 && all; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = bx + dx, ny = by + dy; if (nx >= 0 && ny >= 0 && nx < bw && ny < bh && !dil[ny * bw + nx]) { all = 0; break; } }
+      ero[by * bw + bx] = all;
+    }
+    for (let i = 0; i < flag.length; i++) if (ero[i]) flag[i] = 1;
   }
   // components of flagged blocks (8-neighbour)
   const lab = new Int32Array(bw * bh).fill(-1), zones = [];
@@ -429,6 +445,7 @@ async function ocr(worker, canvas, psm) {
     const raw = (li.words || []).filter(w => w.text && w.text.trim() && !(w.text.trim().length === 1 && !/[A-Za-z0-9]/.test(w.text) && w.confidence < 45));   // stray specks
     const words = raw.map((w, k) => ({ text: fixWord(w.text, raw[k + 1] && raw[k + 1].text), conf: w.confidence, bbox: w.bbox }));
     if (!words.length) return;
+    if (words.length >= 3 && /^[¢©®«°·*¤»]$/.test(words[0].text)) words[0].text = '•';          // a bullet the engine took for a symbol
     const text = joinWords(words);
     lines.push({
       text, words, bbox: { x0: li.bbox.x0, y0: li.bbox.y0, x1: li.bbox.x1, y1: li.bbox.y1 },
@@ -568,11 +585,198 @@ function findResidualInk(P, mask, covers, panels, thr, lineH) {
     for (let y = y0 * B; y < Math.min(H, (y1 + 1) * B); y++) for (let x = x0 * B; x < Math.min(W, (x1 + 1) * B); x++) if (res[y * W + x]) { if (x < px0) px0 = x; if (x > px1) px1 = x; if (y < py0) py0 = y; if (y > py1) py1 = y; }
     if (px1 < 0) continue;
     const w = px1 - px0 + 1, h = py1 - py0 + 1;
-    if (w < 6 || h < 6) continue;
+    if (Math.min(w, h) < 6 && Math.max(w, h) < 30) continue;                          // specks; a long thin mark is kept: it is a line
+    if (Math.max(w, h) < 6) continue;
     if ((w > W * 0.8 && h < H * 0.02) || (h > H * 0.8 && w < W * 0.02)) continue;                 // scan edge / page border
     out.push({ x0: px0, y0: py0, x1: px1, y1: py1, ink });
   }
   return out.sort((a, b) => b.ink - a.ink);
+}
+
+/* ═════════════ rules: style, colour, gradient ═════════════ */
+/* Join collinear fragments of one line (broken by noise, a fold or a scan artefact). */
+function bridgeRuns(runs, gapMax, posTol) {
+  const srt = [...runs].sort((a, b) => a.pos - b.pos || a.s0 - b.s0), out = [];
+  srt.forEach(r => {
+    const l = out.find(o => Math.abs(o.pos - r.pos) <= posTol && Math.abs(o.t - r.t) <= 2 && r.s0 - o.s1 <= gapMax && r.s0 >= o.s0 - 1);
+    if (l) { l.s1 = Math.max(l.s1, r.s1); l.b0 = Math.min(l.b0, r.b0); l.b1 = Math.max(l.b1, r.b1); l.t = l.b1 - l.b0 + 1; l.pos = (l.b0 + l.b1) / 2; }
+    else out.push(Object.assign({}, r));
+  });
+  return out;
+}
+
+/* Measure a horizontal line inside `box`: exact extent, thickness, solid / dashed / dotted, colour, or a left->right gradient. */
+function measureRule(P, m, box, delta) {
+  const W = P.w, H = P.h, x0 = Math.max(0, Math.floor(box.x0)), x1 = Math.min(W - 1, Math.ceil(box.x1)), y0 = Math.max(0, Math.floor(box.y0) - 1), y1 = Math.min(H - 1, Math.ceil(box.y1) + 1);
+  const len = x1 - x0 + 1; if (len < 8 || y1 < y0) return null;
+  const rc = []; let maxC = 0, maxY = y0;
+  for (let y = y0; y <= y1; y++) { let c = 0; for (let x = x0; x <= x1; x++) if (m[y * W + x]) c++; rc.push(c); if (c > maxC) { maxC = c; maxY = y; } }
+  if (maxC < len * 0.12) return null;
+  let by0 = maxY, by1 = maxY; const lim = Math.max(2, maxC * 0.4);
+  while (by0 - 1 >= y0 && rc[by0 - 1 - y0] >= lim) by0--; while (by1 + 1 <= y1 && rc[by1 + 1 - y0] >= lim) by1++;
+  const thick = by1 - by0 + 1, segs = []; let cur = null;
+  for (let x = x0; x <= x1; x++) {
+    let on = 0; for (let y = by0; y <= by1; y++) if (m[y * W + x]) { on = 1; break; }
+    if (on) { if (cur && x - cur.x1 <= 1) cur.x1 = x; else { cur = { x0: x, x1: x }; segs.push(cur); } }
+  }
+  if (!segs.length) return null;
+  const ex0 = segs[0].x0, ex1 = segs[segs.length - 1].x1; let style = 'solid';
+  if (segs.length >= 3) {
+    const inner = segs.slice(0, -1).map((sg, i) => segs[i + 1].x0 - sg.x1 - 1), meanGap = inner.reduce((a, v) => a + v, 0) / inner.length, meanDash = segs.reduce((a, sg) => a + sg.x1 - sg.x0 + 1, 0) / segs.length;
+    if (meanGap >= 2 && meanGap >= 0.4 * meanDash && segs.length >= 4) style = meanDash <= 1.8 * Math.max(1, thick) ? 'dotted' : 'dashed';
+  }
+  const sample = (a, b) => {
+    let r = 0, g = 0, bl = 0, n = 0;
+    segs.forEach(sg => { for (let x = Math.max(sg.x0, a); x <= Math.min(sg.x1, b); x++) for (let y = by0; y <= by1; y++) if (m[y * W + x]) { const j = (y * W + x) * 4, d = delta ? delta(x, y) : [0, 0, 0]; r += P.d[j] + d[0]; g += P.d[j + 1] + d[1]; bl += P.d[j + 2] + d[2]; n++; } });
+    return n ? [r / n, g / n, bl / n] : null;
+  };
+  const span = ex1 - ex0 + 1, whole = sample(ex0, ex1); if (!whole) return null;
+  const cL = sample(ex0, ex0 + Math.round(span * 0.15)), cR = sample(ex1 - Math.round(span * 0.15), ex1);
+  const grad = (cL && cR && span > 60 && Math.max(Math.abs(cL[0] - cR[0]), Math.abs(cL[1] - cR[1]), Math.abs(cL[2] - cR[2])) >= 50) ? [hex(cL[0], cL[1], cL[2]), hex(cR[0], cR[1], cR[2])] : null;
+  return { x0: ex0, x1: ex1, y0: by0, y1: by1, thick, style, color: hex(whole[0], whole[1], whole[2]), grad };
+}
+const ruleEl = m => ({ type: 'rule', box: { x0: m.x0, y0: m.y0, x1: m.x1, y1: m.y1 }, color: m.color, thick: m.thick, style: m.style, grad: m.grad, z: 3 });
+
+/* ═════════════ icons: match pictures against the icon sets the editor has already loaded ═════════════ */
+const ICON_N = 32, ICON_R = 64, ICON_MIN = 0.9;
+const _iconCache = new Map();                                            // source|name -> indexed item (kept between remakes)
+
+/* A cached icon's raw GitHub address -> which library and which icon (same addresses the Insert Icon dialog uses). */
+function parseIconUrl(url) {
+  let m = /^https:\/\/raw\.githubusercontent\.com\/google\/material-design-icons\/[^/]+\/symbols\/web\/([^/]+)\/materialsymbolsoutlined\//.exec(url);
+  if (m) return { source: 'material-symbols', name: m[1] };
+  const libs = (typeof ICON_LIBS !== 'undefined') ? ICON_LIBS : null;
+  if (libs) for (const k of Object.keys(libs)) {
+    const c = libs[k], head = 'https://raw.githubusercontent.com/' + c.repo + '/';
+    if (!url.startsWith(head)) continue;
+    const rest = url.slice(head.length), at = rest.indexOf('/' + c.dir);
+    if (at < 0 || !rest.endsWith(c.suffix)) continue;
+    return { source: k, name: rest.slice(at + 1 + c.dir.length, rest.length - c.suffix.length) };
+  }
+  return null;
+}
+
+/* Only icons the person has already loaded: the in-memory cache, the saved icon cache, and the recents list. No network. */
+async function loadLoadedIcons() {
+  const out = new Map(), add = (source, name, svg) => { if (source && name && typeof svg === 'string' && svg.indexOf('<svg') >= 0) out.set(source + '|' + name, { source, name, svg }); };
+  try { if (typeof iconSvgCache !== 'undefined') Object.keys(iconSvgCache).forEach(u => { const m = parseIconUrl(u); if (m) add(m.source, m.name, iconSvgCache[u]); }); } catch (e) { }
+  try {
+    if (typeof iconDbOpen === 'function') {
+      const db = await iconDbOpen();
+      if (db) await new Promise(res => {
+        try {
+          const rq = db.transaction('kv', 'readonly').objectStore('kv').openCursor();
+          rq.onsuccess = e => { const c = e.target.result; if (!c) return res(); if (typeof c.key === 'string' && c.key.startsWith('svg:')) { const m = parseIconUrl(c.key.slice(4)); if (m) add(m.source, m.name, c.value); } c.continue(); };
+          rq.onerror = () => res();
+        } catch (e) { res(); }
+      });
+    }
+  } catch (e) { }
+  try { JSON.parse(localStorage.getItem('sc_recent_icons') || '[]').forEach(r => add(r.source, r.name, r.raw)); } catch (e) { }
+  return [...out.values()].slice(0, 6000);
+}
+
+function sizeSvg(svg, size) {                                            // fixed pixel size, namespace present, currentColor -> black
+  let t = svg.replace(/currentColor/g, '#000000');
+  t = t.replace(/<svg\b[^>]*>/, tag => {
+    let x = tag.replace(/\s(width|height)="[^"]*"/g, '');
+    if (!/xmlns=/.test(x)) x = x.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+    return x.replace('<svg', `<svg width="${size}" height="${size}"`);
+  });
+  return t;
+}
+function colorizeSvg(svg, color) {
+  if (/currentColor/.test(svg)) return svg.replace(/currentColor/g, color);
+  const tag = (/<svg\b[^>]*>/.exec(svg) || [''])[0];
+  return /\sfill=/.test(tag) ? svg : svg.replace('<svg', `<svg fill="${color}"`);
+}
+
+/* coverage map (0..1 ink) -> {32x32 shape vector, tight box, density}. Scale- and position-independent. */
+function covFeature(cov, w, h) {
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (cov[y * w + x] > 0.3) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return null;
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1, S = Math.max(bw, bh), N = ICON_N, inner = N - 4, sc = inner / S, f = 1 / sc;
+  const ox = x0 - (S - bw) / 2 - 2 * f, oy = y0 - (S - bh) / 2 - 2 * f, grid = new Float32Array(N * N);
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? 0 : cov[y * w + x];
+  let sum = 0; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) sum += cov[y * w + x];
+  for (let ty = 0; ty < N; ty++) for (let tx = 0; tx < N; tx++) {
+    const ax = ox + tx * f, ay = oy + ty * f; let v = 0;
+    if (f >= 1) {
+      const xa = Math.floor(ax), xb = Math.max(xa + 1, Math.ceil(ax + f)), ya = Math.floor(ay), yb = Math.max(ya + 1, Math.ceil(ay + f)); let n = 0;
+      for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) { v += at(x, y); n++; } v /= n;
+    } else {
+      const cx = ax + f / 2 - 0.5, cy = ay + f / 2 - 0.5, xi = Math.floor(cx), yi = Math.floor(cy), fx = cx - xi, fy = cy - yi;
+      v = (at(xi, yi) * (1 - fx) + at(xi + 1, yi) * fx) * (1 - fy) + (at(xi, yi + 1) * (1 - fx) + at(xi + 1, yi + 1) * fx) * fy;
+    }
+    grid[ty * N + tx] = v;
+  }
+  const bl = new Float32Array(N * N);                                    // 3x3 blur tolerates a pixel of misregistration
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let a = 0, n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < N && yy < N) { a += grid[yy * N + xx]; n++; } } bl[y * N + x] = a / n; }
+  let mean = 0; for (let i = 0; i < bl.length; i++) mean += bl[i]; mean /= bl.length;
+  let nn = 0; for (let i = 0; i < bl.length; i++) { bl[i] -= mean; nn += bl[i] * bl[i]; } nn = Math.sqrt(nn) || 1;
+  for (let i = 0; i < bl.length; i++) bl[i] /= nn;
+  return { v: bl, aspect: bw / bh, density: sum / (bw * bh), x0, y0, x1, y1, bw, bh };
+}
+
+async function indexIcon(it) {
+  const key = it.source + '|' + it.name, hit = _iconCache.get(key); if (hit && hit.svg === it.svg) return hit.item;
+  let item = null;
+  try {
+    const cv = await ENV.svgToCanvas(sizeSvg(it.svg, ICON_R), ICON_R), d = cv.getContext('2d').getImageData(0, 0, ICON_R, ICON_R).data, cov = new Float32Array(ICON_R * ICON_R);
+    for (let i = 0; i < cov.length; i++) cov[i] = d[i * 4 + 3] / 255;
+    const f = covFeature(cov, ICON_R, ICON_R); if (f && f.bw >= 4 && f.bh >= 4) item = { source: it.source, name: it.name, svg: it.svg, f };
+  } catch (e) { }
+  _iconCache.set(key, { svg: it.svg, item });
+  return item;
+}
+
+async function buildIconIndex(opts) {
+  let list = []; try { list = Array.isArray(opts.icons) ? opts.icons : await loadLoadedIcons(); } catch (e) { list = []; }
+  const items = [], prog = opts.progress || (() => { });
+  for (let i = 0; i < list.length; i++) {
+    if (i % 40 === 0) { prog('Preparing the icons you have loaded…', 0.08); await ENV.yield(); }
+    const it = await indexIcon(list[i]); if (it) items.push(it);
+  }
+  return { items };
+}
+function getIconIndex(opts) { const c = opts.iconCtx || (opts.iconCtx = {}); if (!c.p) c.p = buildIconIndex(opts); return c.p; }
+
+/* paper colour around a small picture: the median of its outer ring (the picture itself may fill most of the box) */
+function ringBg(P) {
+  const ch = [[], [], []], add = (x, y) => { const j = (y * P.w + x) * 4; ch[0].push(P.d[j]); ch[1].push(P.d[j + 1]); ch[2].push(P.d[j + 2]); };
+  for (let x = 0; x < P.w; x++) { add(x, 0); add(x, P.h - 1); } for (let y = 1; y < P.h - 1; y++) { add(0, y); add(P.w - 1, y); }
+  return ch.map(a => { a.sort((u, v) => u - v); return a[a.length >> 1]; });
+}
+
+/* Does this picture box show one of the loaded icons? Returns an `image` element that carries the icon's SVG (recoloured, placed exactly), or null. */
+function matchIcon(src, box, idx, minScore) {
+  if (!idx || !idx.items.length) return null;
+  const w = box.x1 - box.x0 + 1, h = box.y1 - box.y0 + 1; if (w < 10 || h < 10 || w > 420 || h > 420) return null;
+  const pd = Math.max(4, Math.round(Math.min(w, h) * 0.15)), eb = { x0: Math.max(0, Math.floor(box.x0) - pd), y0: Math.max(0, Math.floor(box.y0) - pd), x1: Math.min(src.width - 1, Math.ceil(box.x1) + pd), y1: Math.min(src.height - 1, Math.ceil(box.y1) + pd) };
+  const crop = cropCanvas(src, eb), P = getPix(crop), n = P.w * P.h, bg = ringBg(P), dd = new Uint8Array(n), hist = new Uint32Array(256);
+  for (let i = 0, j = 0; i < n; i++, j += 4) { const v = Math.max(Math.abs(P.d[j] - bg[0]), Math.abs(P.d[j + 1] - bg[1]), Math.abs(P.d[j + 2] - bg[2])); dd[i] = v; hist[v]++; }
+  let cum = 0, maxd = 0; for (let v = 0; v < 256; v++) { cum += hist[v]; if (cum >= n * 0.995) { maxd = v; break; } }
+  if (maxd < 40) return null;
+  const cov = new Float32Array(n); for (let i = 0; i < n; i++) cov[i] = Math.min(1, dd[i] / maxd);
+  let r = 0, g = 0, b = 0, cnt = 0; const col = [];
+  for (let i = 0, j = 0; i < n; i++, j += 4) if (cov[i] > 0.85) { r += P.d[j]; g += P.d[j + 1]; b += P.d[j + 2]; cnt++; col.push(j); }
+  if (cnt < 6) return null;
+  r /= cnt; g /= cnt; b /= cnt; let sp = 0; col.forEach(j => { sp = Math.max(sp, Math.abs(P.d[j] - r), Math.abs(P.d[j + 1] - g), Math.abs(P.d[j + 2] - b)); });
+  const f = covFeature(cov, P.w, P.h); if (!f || f.bw < 8 || f.bh < 8) return null;
+  let spread = 0; { let sq = 0; col.forEach(j => { sq += (P.d[j] - r) ** 2 + (P.d[j + 1] - g) ** 2 + (P.d[j + 2] - b) ** 2; }); spread = Math.sqrt(sq / (3 * cnt)); }
+  if (spread > 38) return null;                                          // a flat-coloured glyph, not a photo or a gradient
+  let best = null, bs = -9;
+  for (const it of idx.items) {
+    const la = Math.abs(Math.log(f.aspect / it.f.aspect)); if (la > 0.4) continue;
+    let dot = 0; const a = f.v, c = it.f.v; for (let i = 0; i < a.length; i++) dot += a[i] * c[i];
+    const sc = dot - 0.25 * la - 0.5 * Math.abs(f.density - it.f.density);
+    if (sc > bs) { bs = sc; best = it; }
+  }
+  if (!best || bs < (minScore || ICON_MIN)) return null;
+  const s = (f.bw / best.f.bw + f.bh / best.f.bh) / 2, size = ICON_R * s;
+  const vx0 = eb.x0 + f.x0 - best.f.x0 * s, vy0 = eb.y0 + f.y0 - best.f.y0 * s, color = hex(r, g, b);
+  return { type: 'image', box: { x0: vx0, y0: vy0, x1: vx0 + size - 1, y1: vy0 + size - 1 }, svg: colorizeSvg(best.svg, color), name: best.name, source: best.source, score: bs, z: 1 };
 }
 
 /* ═════════════ page-level settings: background, size, spacing, margins, numbering ═════════════ */
@@ -698,14 +902,26 @@ async function analyzePage(srcCanvas, opts) {
 
   /* 1 ─ photos / illustrations */
   const photos = findPhotoZones(P, mask);
-  photos.forEach(z => { for (let y = z.y0; y <= z.y1; y++) for (let x = z.x0; x <= z.x1; x++) mask[y * W + x] = 0; });
+  const lthr = clamp(Math.round(thr * 0.5), 14, 40), lineMask = new Uint8Array(W * H);          // lines are read at half the text threshold so faint grid lines are not missed
+  for (let i = 0; i < W * H; i++) lineMask[i] = dist[i] > lthr ? 1 : 0;
+  photos.forEach(z => { for (let y = z.y0; y <= z.y1; y++) for (let x = z.x0; x <= z.x1; x++) { mask[y * W + x] = 0; lineMask[y * W + x] = 0; } });
 
   /* 2 ─ lines, tables, rules */
   prog('Detecting tables and rules…', 0.2);
   const minLen = Math.max(36, Math.round(W * 0.03)), maxThick = Math.max(6, Math.round(W * 0.006));
-  const hr = findRuns(mask, W, H, minLen, maxThick).map(r => ({ pos: (r.b0 + r.b1) / 2, s0: r.a0, s1: r.a1, t: r.b1 - r.b0 + 1, b0: r.b0, b1: r.b1 }));
-  const tm = transposeMask(mask, W, H);
-  const vr = findRuns(tm, H, W, minLen * 0.6, maxThick).map(r => ({ pos: (r.b0 + r.b1) / 2, s0: r.a0, s1: r.a1, t: r.b1 - r.b0 + 1, b0: r.b0, b1: r.b1 }));
+  /* a faint run only counts when it stands alone (text halos and shadows are never isolated); strong runs always count */
+  const strictFrac = (r, horiz) => { let c = 0, n = 0; for (let b = r.b0; b <= r.b1; b++) for (let a = r.s0; a <= r.s1; a += 2) { n++; if (mask[horiz ? b * W + a : a * W + b]) c++; } return n ? c / n : 0; };
+  const isolated = (r, horiz, m) => {
+    for (const bb of [r.b0 - 3, r.b1 + 3]) {
+      if (bb < 0 || bb >= (horiz ? H : W)) continue; let c = 0, n = 0;
+      for (let a = r.s0; a <= r.s1; a += 2) { n++; if (m[horiz ? bb * W + a : a * W + bb]) c++; } if (n && c / n > 0.06) return false;
+    }
+    return true;
+  };
+  const toRun = r => ({ pos: (r.b0 + r.b1) / 2, s0: r.a0, s1: r.a1, t: r.b1 - r.b0 + 1, b0: r.b0, b1: r.b1 });
+  const hr = bridgeRuns(findRuns(lineMask, W, H, minLen, maxThick).map(toRun).filter(r => strictFrac(r, true) >= 0.5 || isolated(r, true, lineMask)), 14, 2.5);
+  const tm = transposeMask(mask, W, H), tlm = transposeMask(lineMask, W, H);
+  const vr = bridgeRuns(findRuns(tlm, H, W, minLen * 0.6, maxThick).map(toRun).filter(r => strictFrac(r, false) >= 0.5 || isolated(r, false, lineMask)), 14, 2.5);
   const { tables, used } = detectTables(hr, vr, 6);
   const tblBoxes = tables.map(t => ({ x0: t.x0 - 2, y0: t.y0 - 2, x1: t.x1 + 2, y1: t.y1 + 2 }));
 
@@ -714,11 +930,12 @@ async function analyzePage(srcCanvas, opts) {
   panels.forEach(p => { const d = dl((p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2); model.elements.push({ type: 'rect', box: p, color: hex(p.color[0] + d[0], p.color[1] + d[1], p.color[2] + d[2]), z: 0 }); });
 
   /* 4 ─ pictures */
-  photos.forEach(z => {
-    const c = cropCanvas(srcCanvas, z);
-    model.elements.push({ type: 'image', box: z, canvas: c, z: 1 });
+  for (const z of photos) {
+    const ic = opts.icons === false ? null : matchIcon(srcCanvas, z, await getIconIndex(opts));
+    if (ic) model.elements.push(ic);
+    else model.elements.push({ type: 'image', box: z, canvas: cropCanvas(srcCanvas, z), z: 1 });
     fillRect(clean, z, bgCss);
-  });
+  }
 
   /* 5 ─ tables */
   const worker = opts.worker || await getWorker(opts);
@@ -738,6 +955,8 @@ async function analyzePage(srcCanvas, opts) {
       const cm = buildMask(cp, cbg), ratio = cm.mask.reduce((a, v) => a + v, 0) / cm.mask.length;
       if (ratio > 0.002) {
         const sc = crop.height < 70 ? 3 : crop.height < 140 ? 2 : 1, big = cropCanvas(srcCanvas, ib, sc);
+        if (0.299 * cbg[0] + 0.587 * cbg[1] + 0.114 * cbg[2] < 110) { const bg2 = big.getContext('2d'); bg2.save(); bg2.globalCompositeOperation = 'difference'; bg2.fillStyle = '#fff'; bg2.fillRect(0, 0, big.width, big.height); bg2.restore(); }   // light text on a dark fill
+        enhanceForOcr(big);
         let ls = await ocr(worker, big, crop.height < 48 ? 7 : 6);
         ls = ls.filter(l => l.conf > 25);
         ls.forEach(l => { ['x0', 'x1'].forEach(k => l.bbox[k] = l.bbox[k] / sc + ib.x0); ['y0', 'y1'].forEach(k => l.bbox[k] = l.bbox[k] / sc + ib.y0); l.words.forEach(w => { ['x0', 'x1'].forEach(k => w.bbox[k] = w.bbox[k] / sc + ib.x0); ['y0', 'y1'].forEach(k => w.bbox[k] = w.bbox[k] / sc + ib.y0); }); });
@@ -789,6 +1008,13 @@ async function analyzePage(srcCanvas, opts) {
     }
   }
   lines = lines.filter(l => l.conf > 30 || /[0-9=+]/.test(l.text));
+  lines = lines.filter(l => {                                                           // "- - - -", "_____", "......" are lines, not text
+    const w = l.bbox.x1 - l.bbox.x0, h = l.bbox.y1 - l.bbox.y0 + 1;
+    if (!(/^[\s\-_—–‒―=~.·•*|‑¯°]+$/.test(l.text) && l.text.replace(/\s/g, '').length >= 3 && w >= 6 * h)) return true;
+    const m = measureRule(P, lineMask, { x0: l.bbox.x0 - 2, x1: l.bbox.x1 + 2, y0: l.bbox.y0 - 3, y1: l.bbox.y1 + 3 }, dl);
+    if (m && m.thick <= maxThick + 2) model.elements.push(ruleEl(m));
+    return false;
+  });
 
   // underline / strikethrough / rule classification
   const textRules = [];
@@ -804,6 +1030,8 @@ async function analyzePage(srcCanvas, opts) {
     } else if (longRule(rb) && !lines.some(l => boxesOverlap(rb, l.bbox, 0))) textRules.push(rb);
   });
   textRules.forEach(rb => {
+    const m = measureRule(P, lineMask, rb, dl);
+    if (m) { model.elements.push(ruleEl(m)); return; }
     const j = (Math.round((rb.y0 + rb.y1) / 2) * W + Math.round((rb.x0 + rb.x1) / 2)) * 4;
     model.elements.push({ type: 'rule', box: rb, color: hex(P.d[j], P.d[j + 1], P.d[j + 2]), thick: rb.t, z: 3 });
   });
@@ -842,6 +1070,17 @@ async function analyzePage(srcCanvas, opts) {
   prog('Checking for missed items…', 0.64);
   try {
     const medLh = median(lines.map(l => l.bbox.y1 - l.bbox.y0 + 1)) || 20, covers = [];
+    const bodyLh = median(lines.filter(l => l.text.replace(/\s/g, '').length >= 5).map(l => l.bbox.y1 - l.bbox.y0 + 1)) || medLh;   // height of real text, not of stray glyphs
+    if (opts.icons !== false) {                                                         // a short, doubtful "word" that is taller than the text is probably an icon
+      const idx = await getIconIndex(opts);
+      if (idx.items.length) lines = lines.filter(l => {
+        const t = l.text.replace(/\s/g, ''), h = l.bbox.y1 - l.bbox.y0 + 1;
+        if (t.length > 4 || !(h >= 1.15 * bodyLh || l.conf < 60)) return true;
+        const ic = matchIcon(srcCanvas, l.bbox, idx, ICON_MIN);
+        if (ic) { model.elements.push(ic); covers.push({ x0: l.bbox.x0 - 4, y0: l.bbox.y0 - 4, x1: l.bbox.x1 + 4, y1: l.bbox.y1 + 4 }); return false; }   // covered, so the missed-ink pass won't add it again
+        return true;
+      });
+    }
     const addCover = (b, pd) => covers.push({ x0: b.x0 - pd, y0: b.y0 - pd, x1: b.x1 + pd, y1: b.y1 + pd });
     lines.forEach(l => addCover(l.bbox, Math.max(3, Math.round((l.bbox.y1 - l.bbox.y0) * 0.3))));
     if (pnLine) addCover(pnLine.bbox, 4);
@@ -852,6 +1091,14 @@ async function analyzePage(srcCanvas, opts) {
       prog('Checking for missed items…', 0.64 + 0.04 * (++ri / found.length)); await ENV.yield();
       const w = r.x1 - r.x0 + 1, h = r.y1 - r.y0 + 1, pd = 6;
       const box = { x0: Math.max(0, r.x0 - pd), y0: Math.max(0, r.y0 - pd), x1: Math.min(W - 1, r.x1 + pd), y1: Math.min(H - 1, r.y1 + pd) };
+      if (h <= maxThick + 4 && w >= Math.max(30, 8 * h)) {                               // a thin, wide mark is a line (solid, dashed or dotted)
+        const m = measureRule(P, lineMask, r, dl);
+        if (m && m.thick <= maxThick + 2) { model.elements.push(ruleEl(m)); continue; }
+      }
+      if (opts.icons !== false && h >= 10 && w >= 10) {
+        const ic = matchIcon(srcCanvas, r, await getIconIndex(opts));
+        if (ic) { model.elements.push(ic); continue; }
+      }
       let got = [];
       if (h >= 8 && w >= 8) {
         try {
@@ -981,10 +1228,15 @@ function modelToHtml(model, pageWpx, pageHpx, mg) {
     if (el.type === 'rect') {
       out.push(`<div data-remake="panel" contenteditable="false" style="position:absolute;left:${px(b.x0)};top:${px(b.y0)};width:${px(b.x1 - b.x0 + 1)};height:${px(b.y1 - b.y0 + 1)};background:${el.color};"></div>`);
     } else if (el.type === 'image') {
+      if (el.svg) { out.push(`<img data-remake="icon" alt="${esc(el.name).replace(/"/g, '&quot;')}" src="data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(el.svg)))}" style="position:absolute;left:${px(b.x0)};top:${px(b.y0)};width:${px(b.x1 - b.x0 + 1)};height:${px(b.y1 - b.y0 + 1)};max-width:none;">`); continue; }
       out.push(`<img data-remake="image" alt="" src="${dataUrl(el.canvas)}" style="position:absolute;left:${px(b.x0)};top:${px(b.y0)};width:${px(b.x1 - b.x0 + 1)};height:${px(b.y1 - b.y0 + 1)};">`);
     } else if (el.type === 'rule') {
       if (el.vertical) out.push(`<div data-remake="rule" contenteditable="false" style="position:absolute;left:${px(b.x0)};top:${px(b.y0)};width:${px(b.x1 - b.x0 + 1)};height:${px(b.y1 - b.y0 + 1)};background:${el.color};"></div>`);
-      else out.push(`<hr data-remake="rule" style="position:absolute;margin:0;left:${px(b.x0)};top:${px(b.y0)};width:${px(b.x1 - b.x0 + 1)};border:none;border-top:${Math.max(1, Math.round(el.thick * k))}px solid ${el.color};height:0;">`);
+      else {
+        const th = Math.max(1, Math.round(el.thick * k)), pos = `position:absolute;margin:0;left:${px(b.x0)};top:${px(b.y0)};width:${px(b.x1 - b.x0 + 1)};`;
+        if (el.grad) out.push(`<hr data-remake="rule" style="${pos}border:none;height:${th}px;border-radius:${th}px;background:linear-gradient(90deg,${el.grad[0]},${el.grad[1]});">`);
+        else out.push(`<hr data-remake="rule"${el.style && el.style !== 'solid' ? ` data-hr-line-style="${el.style}"` : ''} style="${pos}border:none;border-top:${th}px ${el.style || 'solid'} ${el.color};height:0;">`);
+      }
     } else if (el.type === 'math') {
       if (el.latex && root.katex) {
         let h = ''; try { h = root.katex.renderToString(el.latex, { throwOnError: false, displayMode: !!el.display }); } catch (e) { }
@@ -1023,7 +1275,7 @@ function modelToHtml(model, pageWpx, pageHpx, mg) {
 
 /* ═══════════════════════ document assembly ═══════════════════════ */
 async function remakeDocument(canvases, opts) {
-  opts = opts || {}; const prog = opts.onProgress || (() => { });
+  opts = opts || {}; opts.iconCtx = opts.iconCtx || {}; const prog = opts.onProgress || (() => { });
   const models = [];
   for (let i = 0; i < canvases.length; i++) {
     const cv = canvases[i];
@@ -1098,7 +1350,7 @@ async function fileToCanvas(file) {
   return c;
 }
 
-const SCRemake = { remakeDocument, analyzePage, fileToCanvas, matchFont, fitSize, setWorker, getWorker, ENV, FONT_CANDIDATES, _internal: { fixWord, joinWords, enhanceForOcr, findResidualInk, detectPageSize, detectBackground, flattenCanvas, decidePageNumbers, contentBounds, snapSpacing, findRuns, detectTables, buildGrid, findPhotoZones, findPanels, mathScore, estimateBg, buildMask, cropCanvas, getPix } };
+const SCRemake = { remakeDocument, analyzePage, fileToCanvas, matchFont, fitSize, setWorker, getWorker, ENV, FONT_CANDIDATES, _internal: { modelToHtml, measureRule, bridgeRuns, matchIcon, buildIconIndex, covFeature, parseIconUrl, colorizeSvg, fixWord, joinWords, enhanceForOcr, findResidualInk, detectPageSize, detectBackground, flattenCanvas, decidePageNumbers, contentBounds, snapSpacing, findRuns, detectTables, buildGrid, findPhotoZones, findPanels, mathScore, estimateBg, buildMask, cropCanvas, getPix } };
 root.SCRemake = SCRemake;
 if (typeof module !== 'undefined' && module.exports) module.exports = SCRemake;
 
