@@ -34,7 +34,7 @@ const ENV = {
   ocrInput(c) { return c; },
   async svgToCanvas(svg, size) {                                   // SVG text -> size x size canvas (transparent background)
     const url = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
-    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('svg')); i.src = url; });
+    const img = await new Promise((res, rej) => { const i = new Image(), t = setTimeout(() => rej(new Error('svg timeout')), 2000); i.onload = () => { clearTimeout(t); res(i); }; i.onerror = () => { clearTimeout(t); rej(new Error('svg')); }; i.src = url; });
     const c = this.mk(size, size); c.getContext('2d').drawImage(img, 0, 0, size, size); return c;
   }
 };
@@ -662,7 +662,8 @@ function parseIconUrl(url) {
 }
 
 /* Only icons the person has already loaded: the in-memory cache, the saved icon cache, and the recents list. No network. */
-async function loadLoadedIcons() {
+async function loadLoadedIcons() { return Promise.race([loadLoadedIconsRaw(), new Promise(res => setTimeout(() => res([]), 5000))]); }
+async function loadLoadedIconsRaw() {
   const out = new Map(), add = (source, name, svg) => { if (source && name && typeof svg === 'string' && svg.indexOf('<svg') >= 0) out.set(source + '|' + name, { source, name, svg }); };
   try { if (typeof iconSvgCache !== 'undefined') Object.keys(iconSvgCache).forEach(u => { const m = parseIconUrl(u); if (m) add(m.source, m.name, iconSvgCache[u]); }); } catch (e) { }
   try {
@@ -678,7 +679,7 @@ async function loadLoadedIcons() {
     }
   } catch (e) { }
   try { JSON.parse(localStorage.getItem('sc_recent_icons') || '[]').forEach(r => add(r.source, r.name, r.raw)); } catch (e) { }
-  return [...out.values()].slice(0, 6000);
+  return [...out.values()].slice(0, 3000);
 }
 
 function sizeSvg(svg, size) {                                            // fixed pixel size, namespace present, currentColor -> black
@@ -738,10 +739,13 @@ async function indexIcon(it) {
 
 async function buildIconIndex(opts) {
   let list = []; try { list = Array.isArray(opts.icons) ? opts.icons : await loadLoadedIcons(); } catch (e) { list = []; }
-  const items = [], prog = opts.progress || (() => { });
-  for (let i = 0; i < list.length; i++) {
-    if (i % 40 === 0) { prog('Preparing the icons you have loaded…', 0.08); await ENV.yield(); }
-    const it = await indexIcon(list[i]); if (it) items.push(it);
+  const items = [], prog = opts.progress || (() => { }), t0 = Date.now(), BUDGET = 8000, BATCH = 16;
+  for (let i = 0; i < list.length; i += BATCH) {
+    prog(`Preparing icons (${Math.min(i, list.length)}/${list.length})…`, 0.05 + 0.05 * (i / list.length));
+    await ENV.yield();
+    const got = await Promise.all(list.slice(i, i + BATCH).map(it => indexIcon(it).catch(() => null)));
+    got.forEach(g => { if (g) items.push(g); });
+    if (Date.now() - t0 > BUDGET) break;                                  // never hold the remake up: use what's ready (already-indexed icons are kept for next time)
   }
   return { items };
 }
