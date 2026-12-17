@@ -660,8 +660,9 @@ async function analyzePage(srcCanvas, opts) {
   if (!lines.some(l => pnIsNum(l) && pnInBand(l))) {
     for (const [by0, by1] of [[Math.floor(H - pnBand), H], [0, Math.ceil(pnBand)]]) {
       const sc = 2, strip = cropCanvas(clean, { x0: 0, y0: by0, x1: W - 1, y1: by1 - 1 }, sc);
-      const found = [];
-      (await ocr(worker, strip, 6)).forEach(l => {                                       // block mode: sparse mode drops a lone digit
+      const found = []; let stripLines = [];
+      try { stripLines = await ocr(worker, strip, 6); } catch (e) { console.warn('Remake: page-number strip skipped', e); }   // never let this stop the remake
+      stripLines.forEach(l => {                                       // block mode: sparse mode drops a lone digit
         if (pnIsNum(l)) { found.push(l); return; }
         const ws = l.words, h = l.bbox.y1 - l.bbox.y0;                                   // or a number parked at the far end of a header row
         if (ws.length < 2) return;
@@ -918,6 +919,30 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SCRemake;
 
 /* ═══════════════════════ converter-page integration ═══════════════════════ */
 if (typeof document !== 'undefined') {
+  /* Error box: wraps, stays until dismissed, with a Copy button above the message (copies the full text incl. stack). */
+  function remakeError(err) {
+    const clean = t => String(t).replace(/data:[^\s"']{40,}/g, 'data:…');
+    const full = clean('Remake failed: ' + (err && err.message || err) + (err && err.stack ? '\n\n' + err.stack : ''));
+    const short = clean(err && err.message || err).replace(/\s+/g, ' ').slice(0, 300);
+    const host = document.getElementById('conv-toast-container') || document.body;
+    const box = document.createElement('div');
+    box.style.cssText = 'pointer-events:auto;box-sizing:border-box;max-width:min(92vw,560px);background:#2b1416;color:#ffe9e9;border:1px solid #b3424a;border-radius:12px;padding:10px 12px;font:13px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35);';
+    const bar = document.createElement('div'); bar.style.cssText = 'display:flex;gap:8px;align-items:center;margin-bottom:8px;';
+    const btn = (label) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.style.cssText = 'cursor:pointer;border:1px solid #d9777e;background:transparent;color:#ffe9e9;border-radius:8px;padding:4px 10px;font:600 12px system-ui,sans-serif;'; return b; };
+    const copy = btn('Copy error'), close = btn('Dismiss'); close.style.marginLeft = 'auto';
+    copy.onclick = async () => {
+      let ok = false;
+      try { await navigator.clipboard.writeText(full); ok = true; } catch (e) {
+        try { const ta = document.createElement('textarea'); ta.value = full; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); ta.remove(); } catch (e2) { }
+      }
+      copy.textContent = ok ? 'Copied ✓' : 'Copy failed'; setTimeout(() => { copy.textContent = 'Copy error'; }, 1800);
+    };
+    close.onclick = () => box.remove();
+    bar.append(copy, close);
+    const msg = document.createElement('div'); msg.style.cssText = 'white-space:pre-wrap;word-break:break-word;max-height:30vh;overflow:auto;'; msg.textContent = 'Remake failed: ' + short + (short.length >= 300 ? '…' : '');
+    box.append(bar, msg); host.appendChild(box);
+  }
+
   root.remakeRun = async function remakeRun(files) {
     files = [...files].filter(f => /^image\//.test(f.type) || /\.(png|jpe?g|webp|bmp|gif|avif)$/i.test(f.name));
     if (!files.length) { convToast('Please choose a picture (PNG, JPG, WebP…)'); return; }
@@ -941,7 +966,7 @@ if (typeof document !== 'undefined') {
       convShowDone(`${doc.pages.length} page${doc.pages.length !== 1 ? 's' : ''} rebuilt from ${files.length} picture${files.length !== 1 ? 's' : ''}`);
     } catch (err) {
       console.error('Remake failed', err);
-      convToast('Remake failed: ' + (err && err.message || err));
+      remakeError(err);
       convShowPage('upload');
     }
   };
