@@ -1,3 +1,7 @@
+## 5.10.2
+
+* Cleaner Home screen: shortcuts are now a single row of buttons, Tools sit directly on the page in a tidy grid, and Recent has its own card.
+
 ## 5.9.28
 
 * Watermark page: add, change or remove watermarks page by page, then export the .scd.
