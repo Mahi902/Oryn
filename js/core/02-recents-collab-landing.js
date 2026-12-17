@@ -6,10 +6,11 @@
      #scd2jpgl / #scd2jpgd  -> SCD to JPG, light/dark
      #old2newl / #old2newd  -> Update old .scd to latest version, light/dark
      #watermarkl / #watermarkd -> Apply a saved watermark to chosen pages of an .scd, light/dark
+     #remakel / #remaked -> Upload a picture of a document; it is rebuilt as an editable .scd, light/dark
      #rearrangel / #rearranged -> Merge, choose and rearrange pages of several .scd files, light/dark
    Theme is one-time (via URL only), never saved.
 ═══════════════════════════════════════════════════════ */
-let _convMode = null; // 'pdf' | 'jpg' | 'update' | 'translate' | 'viewer' | 'rearrange' | 'watermark'
+let _convMode = null; // 'pdf' | 'jpg' | 'update' | 'translate' | 'viewer' | 'rearrange' | 'watermark' | 'remake'
 
 async function checkConverterHash() {
   const hash = location.hash.toLowerCase();
@@ -26,6 +27,8 @@ async function checkConverterHash() {
     '#viewerd': {mode:'viewer', theme:'dark'},
     '#watermarkl': {mode:'watermark', theme:'light'},
     '#watermarkd': {mode:'watermark', theme:'dark'},
+    '#remakel': {mode:'remake', theme:'light'},
+    '#remaked': {mode:'remake', theme:'dark'},
     '#rearrangel': {mode:'rearrange', theme:'light'},
     '#rearranged': {mode:'rearrange', theme:'dark'},
   };

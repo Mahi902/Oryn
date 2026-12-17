@@ -41,6 +41,11 @@ function initConverterUI(mode) {
   } else if (mode === 'watermark') {
     titleEl.innerHTML = '<strong>SCD</strong> Watermark';
     subEl.textContent = 'Upload your Sugarcane document to add, change or remove watermarks';
+  } else if (mode === 'remake') {
+    titleEl.innerHTML = '<strong>Remake</strong> from a picture';
+    subEl.textContent = 'Upload a picture or scan of a document — it is rebuilt 1:1 as an editable .scd (text, fonts, tables, lines, images, maths)';
+    fmt.accept = 'image/*';
+    fmt.multiple = true;
   } else if (mode === 'rearrange') {
     titleEl.innerHTML = '<strong>SCD</strong> Merge &amp; Rearrange';
     subEl.textContent = 'Upload one or more Sugarcane documents to merge, choose and rearrange their pages';
@@ -77,7 +82,8 @@ function bindConverterEvents() {
   browseBtn.addEventListener('click', e => { e.stopPropagation(); fileInput.click(); });
   dropZone.addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', e => {
-    if (CONV.mode === 'rearrange') { rearrAddFiles([...e.target.files]); fileInput.value = ''; }
+    if (CONV.mode === 'remake') { window.remakeRun([...e.target.files]); fileInput.value = ''; }
+    else if (CONV.mode === 'rearrange') { rearrAddFiles([...e.target.files]); fileInput.value = ''; }
     else if (e.target.files[0]) convHandleFile(e.target.files[0]);
   });
   document.getElementById('conv-rearr-add-btn').addEventListener('click', () => fileInput.click());
@@ -89,6 +95,7 @@ function bindConverterEvents() {
   dropZone.addEventListener('drop', e => {
     e.preventDefault();
     dropZone.classList.remove('drag-over');
+    if (CONV.mode === 'remake') { window.remakeRun([...e.dataTransfer.files]); return; }
     if (CONV.mode === 'rearrange') { rearrAddFiles([...e.dataTransfer.files]); return; }
     const f = e.dataTransfer.files[0];
     if (f && f.name.toLowerCase().endsWith('.scd')) convHandleFile(f);

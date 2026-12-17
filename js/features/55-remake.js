@@ -1,0 +1,753 @@
+'use strict';
+/* ═══════════════════════════════════════════════════════════════════
+   REMAKE  (#remakel / #remaked)
+   Upload a picture of a document -> get an editable .scd rebuilt
+   1:1: text (OCR) in the matching bundled font / size / weight /
+   style / colour, tables (grid + merged cells + fills), horizontal
+   rules, underlines, photos & illustrations (cropped pixel-exact),
+   coloured panels, and maths (detected and kept pixel-exact, or
+   typeset with KaTeX when a LaTeX recogniser is supplied).
+   Everything runs on-device; the OCR engine is vendored in vendor/ocr.
+═══════════════════════════════════════════════════════════════════ */
+(function (root) {
+
+const CM_PX = 37.7953, A4_W_CM = 21, A4_H_CM = 29.7;
+
+/* Bundled families (vendor/fonts/fonts.css) the matcher may choose from. */
+const FONT_CANDIDATES = [
+  'Roboto', 'Open Sans', 'Lato', 'Montserrat', 'Poppins', 'Noto Sans', 'Raleway', 'Nunito', 'DM Sans', 'Barlow',
+  'Karla', 'Rubik', 'Ubuntu', 'Manrope', 'Figtree', 'Outfit', 'Oswald', 'Titillium Web', 'Josefin Sans', 'Quicksand',
+  'Lexend', 'Sora', 'Plus Jakarta Sans', 'Exo 2',
+  'Noto Serif', 'Lora', 'Merriweather', 'Playfair Display', 'PT Serif', 'Source Serif 4', 'Libre Baskerville',
+  'EB Garamond', 'Cormorant Garamond', 'Crimson Text', 'Spectral',
+  'Source Code Pro', 'IBM Plex Mono', 'Roboto Mono', 'DM Mono', 'JetBrains Mono', 'Fira Code',
+  'Caveat', 'Dancing Script', 'Pacifico', 'Satisfy'
+];
+
+/* ── environment (browser or node test harness) ── */
+const ENV = {
+  mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; },
+  async loadFont(name, weight, style) {
+    try { await document.fonts.load(`${style} ${weight} 24px "${name}"`); } catch (e) {}
+  },
+  yield() { return new Promise(r => setTimeout(r, 0)); },
+  ocrInput(c) { return c; }
+};
+
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const hex = (r, g, b) => '#' + [r, g, b].map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('');
+const median = a => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/* ───────────────────────── pixel helpers ───────────────────────── */
+function getPix(canvas) {
+  const ctx = canvas.getContext('2d');
+  const id = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  return { w: canvas.width, h: canvas.height, d: id.data };
+}
+
+function estimateBg(P, x0, y0, x1, y1) {
+  const bins = new Map();
+  const step = Math.max(1, Math.floor(Math.sqrt(((x1 - x0) * (y1 - y0)) / 60000)));
+  for (let y = y0; y < y1; y += step) for (let x = x0; x < x1; x += step) {
+    const i = (y * P.w + x) * 4, k = (P.d[i] >> 3) << 10 | (P.d[i + 1] >> 3) << 5 | (P.d[i + 2] >> 3);
+    let b = bins.get(k); if (!b) { b = [0, 0, 0, 0]; bins.set(k, b); }
+    b[0]++; b[1] += P.d[i]; b[2] += P.d[i + 1]; b[3] += P.d[i + 2];
+  }
+  let best = null; bins.forEach(b => { if (!best || b[0] > best[0]) best = b; });
+  return best ? [best[1] / best[0], best[2] / best[0], best[3] / best[0]] : [255, 255, 255];
+}
+
+function buildMask(P, bg) {
+  const n = P.w * P.h, dist = new Uint8Array(n), hist = new Uint32Array(256);
+  for (let i = 0, j = 0; i < n; i++, j += 4) {
+    const v = Math.max(Math.abs(P.d[j] - bg[0]), Math.abs(P.d[j + 1] - bg[1]), Math.abs(P.d[j + 2] - bg[2]));
+    dist[i] = v; hist[v]++;
+  }
+  // Otsu on the distance histogram, clamped
+  let tot = n, sum = 0; for (let t = 0; t < 256; t++) sum += t * hist[t];
+  let wB = 0, sB = 0, best = -1, thr = 60;
+  for (let t = 0; t < 256; t++) {
+    wB += hist[t]; if (!wB) continue; const wF = tot - wB; if (!wF) break;
+    sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF);
+    if (v > best) { best = v; thr = t; }
+  }
+  thr = clamp(thr, 28, 110);
+  const mask = new Uint8Array(n); for (let i = 0; i < n; i++) mask[i] = dist[i] > thr ? 1 : 0;
+  return { mask, dist, thr };
+}
+
+function transposeMask(m, w, h) {
+  const t = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) t[x * h + y] = m[y * w + x];
+  return t;
+}
+
+/* Long thin runs -> {a0,a1 (extent), b0,b1 (thickness span)} in the mask's row-major axes. */
+function findRuns(mask, w, h, minLen, maxThick) {
+  const active = [], done = [];
+  for (let y = 0; y < h; y++) {
+    const segs = []; let x = 0;
+    while (x < w) {
+      if (!mask[y * w + x]) { x++; continue; }
+      let s = x, last = x, gap = 0;
+      while (x < w && (mask[y * w + x] || gap < 2)) { if (mask[y * w + x]) { last = x; gap = 0; } else gap++; x++; if (gap >= 2 && !mask[y * w + x - 1]) break; }
+      if (last - s + 1 >= minLen) segs.push([s, last]);
+      x = Math.max(x, last + 1);
+    }
+    const next = [];
+    for (const sg of segs) {
+      let hit = null;
+      for (const a of active) {
+        if (a.lastY !== y - 1) continue;
+        const ov = Math.min(a.a1, sg[1]) - Math.max(a.a0, sg[0]);
+        if (ov >= 0.6 * Math.min(a.a1 - a.a0, sg[1] - sg[0])) { hit = a; break; }
+      }
+      if (hit) { hit.a0 = Math.min(hit.a0, sg[0]); hit.a1 = Math.max(hit.a1, sg[1]); hit.b1 = y; hit.lastY = y; next.push(hit); }
+      else next.push({ a0: sg[0], a1: sg[1], b0: y, b1: y, lastY: y });
+    }
+    active.forEach(a => { if (!next.includes(a)) done.push(a); });
+    active.length = 0; next.forEach(a => active.push(a));
+  }
+  active.forEach(a => done.push(a));
+  return done.filter(r => r.b1 - r.b0 + 1 <= maxThick);
+}
+
+function boxesOverlap(a, b, pad) {
+  pad = pad || 0;
+  return a.x0 < b.x1 + pad && a.x1 > b.x0 - pad && a.y0 < b.y1 + pad && a.y1 > b.y0 - pad;
+}
+function fillRect(canvas, b, color) {
+  const c = canvas.getContext('2d'); c.fillStyle = color;
+  c.fillRect(Math.floor(b.x0), Math.floor(b.y0), Math.ceil(b.x1 - b.x0 + 1), Math.ceil(b.y1 - b.y0 + 1));
+}
+function cropCanvas(src, b, scale) {
+  scale = scale || 1;
+  const x0 = Math.max(0, Math.floor(b.x0)), y0 = Math.max(0, Math.floor(b.y0));
+  const w = Math.max(1, Math.min(src.width - x0, Math.ceil(b.x1 - b.x0 + 1))), h = Math.max(1, Math.min(src.height - y0, Math.ceil(b.y1 - b.y0 + 1)));
+  const c = ENV.mk(Math.round(w * scale), Math.round(h * scale)), g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high'; g.drawImage(src, x0, y0, w, h, 0, 0, c.width, c.height); return c;
+}
+
+/* ───────────────── photo / illustration detection ───────────────── */
+function findPhotoZones(P, mask) {
+  const B = 24, bw = Math.ceil(P.w / B), bh = Math.ceil(P.h / B), flag = new Uint8Array(bw * bh);
+  for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+    const seen = new Map(); let fg = 0, tot = 0;
+    for (let y = by * B; y < Math.min(P.h, by * B + B); y++) for (let x = bx * B; x < Math.min(P.w, bx * B + B); x++) {
+      const i = (y * P.w + x); tot++; if (mask[i]) fg++;
+      const j = i * 4, k = (P.d[j] >> 3) << 10 | (P.d[j + 1] >> 3) << 5 | (P.d[j + 2] >> 3);
+      seen.set(k, (seen.get(k) || 0) + 1);
+    }
+    let distinct = 0; seen.forEach(c => { if (c >= 2) distinct++; });
+    flag[by * bw + bx] = (distinct >= 48 && fg > tot * 0.12) ? 1 : 0;
+  }
+  // components of flagged blocks (8-neighbour)
+  const lab = new Int32Array(bw * bh).fill(-1), zones = [];
+  for (let s = 0; s < flag.length; s++) {
+    if (!flag[s] || lab[s] >= 0) continue;
+    const st = [s]; lab[s] = zones.length; let x0 = bw, y0 = bh, x1 = 0, y1 = 0, cnt = 0;
+    while (st.length) {
+      const c = st.pop(), cx = c % bw, cy = (c / bw) | 0; cnt++;
+      x0 = Math.min(x0, cx); x1 = Math.max(x1, cx); y0 = Math.min(y0, cy); y1 = Math.max(y1, cy);
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= bw || ny >= bh) continue;
+        const n = ny * bw + nx; if (flag[n] && lab[n] < 0) { lab[n] = zones.length; st.push(n); }
+      }
+    }
+    zones.push({ x0: x0 * B, y0: y0 * B, x1: Math.min(P.w - 1, x1 * B + B - 1), y1: Math.min(P.h - 1, y1 * B + B - 1), cnt });
+  }
+  const out = [];
+  for (const z of zones) {
+    if (z.x1 - z.x0 < 40 || z.y1 - z.y0 < 40) continue;
+    // tighten to the foreground inside the zone (+ small margin)
+    let x0 = z.x1, y0 = z.y1, x1 = z.x0, y1 = z.y0;
+    const m = 10, ax0 = Math.max(0, z.x0 - m), ay0 = Math.max(0, z.y0 - m), ax1 = Math.min(P.w - 1, z.x1 + m), ay1 = Math.min(P.h - 1, z.y1 + m);
+    for (let y = ay0; y <= ay1; y++) for (let x = ax0; x <= ax1; x++) if (mask[y * P.w + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 > x0 && y1 > y0) {
+      // grow outward while the next 1px strip is still mostly non-background (block grid can clip an edge)
+      const strong = (x, y) => mask[y * P.w + x] === 1;
+      for (let k = 0; k < 30; k++) { let c = 0, n = 0; if (x1 + 1 >= P.w) break; for (let y = y0; y <= y1; y++) { n++; if (strong(x1 + 1, y)) c++; } if (c / n > 0.5) x1++; else break; }
+      for (let k = 0; k < 30; k++) { let c = 0, n = 0; if (x0 - 1 < 0) break; for (let y = y0; y <= y1; y++) { n++; if (strong(x0 - 1, y)) c++; } if (c / n > 0.5) x0--; else break; }
+      for (let k = 0; k < 30; k++) { let c = 0, n = 0; if (y1 + 1 >= P.h) break; for (let x = x0; x <= x1; x++) { n++; if (strong(x, y1 + 1)) c++; } if (c / n > 0.5) y1++; else break; }
+      for (let k = 0; k < 30; k++) { let c = 0, n = 0; if (y0 - 1 < 0) break; for (let x = x0; x <= x1; x++) { n++; if (strong(x, y0 - 1)) c++; } if (c / n > 0.5) y0--; else break; }
+      out.push({ x0, y0, x1, y1 });
+    }
+  }
+  // merge overlapping zones
+  let merged = true;
+  while (merged) {
+    merged = false;
+    for (let i = 0; i < out.length && !merged; i++) for (let j = i + 1; j < out.length && !merged; j++) {
+      if (boxesOverlap(out[i], out[j], 6)) {
+        out[i] = { x0: Math.min(out[i].x0, out[j].x0), y0: Math.min(out[i].y0, out[j].y0), x1: Math.max(out[i].x1, out[j].x1), y1: Math.max(out[i].y1, out[j].y1) };
+        out.splice(j, 1); merged = true;
+      }
+    }
+  }
+  return out;
+}
+
+/* ───────────────────── flat coloured panels ───────────────────── */
+function findPanels(P, bg, dist, thr) {
+  const B = 6, bw = Math.floor(P.w / B), bh = Math.floor(P.h / B), col = new Array(bw * bh).fill(null);
+  for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+    let r = 0, g = 0, b = 0, n = 0, flat = true;
+    for (let y = by * B; y < by * B + B && flat; y++) for (let x = bx * B; x < bx * B + B; x++) { const j = (y * P.w + x) * 4; r += P.d[j]; g += P.d[j + 1]; b += P.d[j + 2]; n++; }
+    r /= n; g /= n; b /= n;
+    for (let y = by * B; y < by * B + B && flat; y++) for (let x = bx * B; x < bx * B + B; x++) {
+      const j = (y * P.w + x) * 4; if (Math.max(Math.abs(P.d[j] - r), Math.abs(P.d[j + 1] - g), Math.abs(P.d[j + 2] - b)) > 9) { flat = false; break; }
+    }
+    if (flat && Math.max(Math.abs(r - bg[0]), Math.abs(g - bg[1]), Math.abs(b - bg[2])) > Math.max(14, thr * 0.35)) col[by * bw + bx] = [r, g, b];
+  }
+  const lab = new Int32Array(bw * bh).fill(-1), out = [];
+  const same = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2])) < 14;
+  for (let s = 0; s < col.length; s++) {
+    if (!col[s] || lab[s] >= 0) continue;
+    const st = [s], ref = col[s]; lab[s] = out.length; let x0 = bw, y0 = bh, x1 = 0, y1 = 0, cnt = 0, sr = 0, sg = 0, sb = 0;
+    while (st.length) {
+      const c = st.pop(), cx = c % bw, cy = (c / bw) | 0; cnt++; sr += col[c][0]; sg += col[c][1]; sb += col[c][2];
+      x0 = Math.min(x0, cx); x1 = Math.max(x1, cx); y0 = Math.min(y0, cy); y1 = Math.max(y1, cy);
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+        const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= bw || ny >= bh) return;
+        const n = ny * bw + nx; if (col[n] && lab[n] < 0 && same(col[n], ref)) { lab[n] = out.length; st.push(n); }
+      });
+    }
+    const area = (x1 - x0 + 1) * (y1 - y0 + 1);
+    if (cnt / area >= 0.78 && (x1 - x0 + 1) * B >= 36 && (y1 - y0 + 1) * B >= 20) {
+      out.push({ x0: x0 * B, y0: y0 * B, x1: x1 * B + B - 1, y1: y1 * B + B - 1, color: [sr / cnt, sg / cnt, sb / cnt] });
+    }
+  }
+  // grow each panel outward while the edge still matches its colour
+  out.forEach(p => {
+    const match = (x, y) => { if (x < 0 || y < 0 || x >= P.w || y >= P.h) return false; const j = (y * P.w + x) * 4; return Math.max(Math.abs(P.d[j] - p.color[0]), Math.abs(P.d[j + 1] - p.color[1]), Math.abs(P.d[j + 2] - p.color[2])) < 16; };
+    const edgeOk = (xs, ys) => { let ok = 0, n = 0; for (const [x, y] of [[xs, ys]]) { n++; if (match(x, y)) ok++; } return ok; };
+    for (let k = 0; k < 14; k++) {
+      let cnt = 0, tot = 0; for (let x = p.x0; x <= p.x1; x += 3) { tot++; if (match(x, p.y0 - 1)) cnt++; } if (cnt / tot > 0.7) p.y0--; else break;
+    }
+    for (let k = 0; k < 14; k++) { let cnt = 0, tot = 0; for (let x = p.x0; x <= p.x1; x += 3) { tot++; if (match(x, p.y1 + 1)) cnt++; } if (cnt / tot > 0.7) p.y1++; else break; }
+    for (let k = 0; k < 14; k++) { let cnt = 0, tot = 0; for (let y = p.y0; y <= p.y1; y += 3) { tot++; if (match(p.x0 - 1, y)) cnt++; } if (cnt / tot > 0.7) p.x0--; else break; }
+    for (let k = 0; k < 14; k++) { let cnt = 0, tot = 0; for (let y = p.y0; y <= p.y1; y += 3) { tot++; if (match(p.x1 + 1, y)) cnt++; } if (cnt / tot > 0.7) p.x1++; else break; }
+  });
+  return out;
+}
+
+/* ─────────────────────────── tables ─────────────────────────── */
+function clusterPositions(vals, tol) {
+  const s = [...vals].sort((a, b) => a - b), out = [];
+  s.forEach(v => { const l = out[out.length - 1]; if (l && v - l.max <= tol) { l.max = v; l.sum += v; l.n++; } else out.push({ min: v, max: v, sum: v, n: 1 }); });
+  return out.map(c => c.sum / c.n);
+}
+
+function detectTables(H, V, lineTol) {
+  const lines = [...H.map(l => Object.assign({ o: 'h' }, l)), ...V.map(l => Object.assign({ o: 'v' }, l))];
+  const par = lines.map((_, i) => i), find = i => par[i] === i ? i : (par[i] = find(par[i]));
+  for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
+    const a = lines[i], b = lines[j]; if (a.o === b.o) continue;
+    const h = a.o === 'h' ? a : b, v = a.o === 'h' ? b : a;
+    if (v.pos >= h.s0 - lineTol && v.pos <= h.s1 + lineTol && h.pos >= v.s0 - lineTol && h.pos <= v.s1 + lineTol) par[find(i)] = find(j);
+  }
+  const groups = new Map(); lines.forEach((l, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(l); });
+  const tables = [], used = new Set();
+  groups.forEach(g => {
+    const hs = g.filter(l => l.o === 'h'), vs = g.filter(l => l.o === 'v');
+    if (hs.length < 2 || vs.length < 2) return;
+    const x0 = Math.min(...hs.map(l => l.s0), ...vs.map(l => l.pos)), x1 = Math.max(...hs.map(l => l.s1), ...vs.map(l => l.pos));
+    const y0 = Math.min(...vs.map(l => l.s0), ...hs.map(l => l.pos)), y1 = Math.max(...vs.map(l => l.s1), ...hs.map(l => l.pos));
+    if (x1 - x0 < 30 || y1 - y0 < 20) return;
+    tables.push({ x0, y0, x1, y1, hs, vs }); g.forEach(l => used.add(l));
+  });
+  return { tables, used };
+}
+
+function lineCovers(lines, pos, tol, a, b) {
+  // fraction of [a,b] covered by lines whose position is within tol of pos
+  const segs = lines.filter(l => Math.abs(l.pos - pos) <= tol).map(l => [l.s0, l.s1]).sort((p, q) => p[0] - q[0]);
+  let cov = 0, cur = a;
+  segs.forEach(([s, e]) => { const s2 = Math.max(s, cur, a), e2 = Math.min(e, b); if (e2 > s2) { cov += e2 - s2; cur = e2; } });
+  return cov / Math.max(1, b - a);
+}
+
+function buildGrid(t) {
+  const ys = clusterPositions(t.hs.map(l => l.pos), 6), xs = clusterPositions(t.vs.map(l => l.pos), 6);
+  const R = ys.length - 1, C = xs.length - 1; if (R < 1 || C < 1) return null;
+  const vSep = (c, r) => lineCovers(t.vs, xs[c], 6, ys[r] + 3, ys[r + 1] - 3) >= 0.8;   // boundary c (0..C) in row r
+  const hSep = (r, c) => lineCovers(t.hs, ys[r], 6, xs[c] + 3, xs[c + 1] - 3) >= 0.8;   // boundary r (0..R) over column c
+  const occ = Array.from({ length: R }, () => new Array(C).fill(false)), cells = [];
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+    if (occ[r][c]) continue;
+    let c2 = c; while (c2 + 1 < C && !vSep(c2 + 1, r)) c2++;
+    let r2 = r; while (r2 + 1 < R) {
+      let sep = false; for (let k = c; k <= c2; k++) if (hSep(r2 + 1, k)) { sep = true; break; }
+      if (sep) break; let free = true; for (let k = c; k <= c2; k++) if (occ[r2 + 1][k]) free = false; if (!free) break; r2++;
+    }
+    for (let rr = r; rr <= r2; rr++) for (let cc = c; cc <= c2; cc++) occ[rr][cc] = true;
+    cells.push({ r, c, rs: r2 - r + 1, cs: c2 - c + 1, x0: xs[c], x1: xs[c2 + 1], y0: ys[r], y1: ys[r2 + 1] });
+  }
+  return { xs, ys, R, C, cells };
+}
+
+/* ───────────────────── font / style identification ───────────────────── */
+const _fontLoaded = new Set();
+async function ensureFont(name, weight, style) {
+  const k = name + weight + style; if (_fontLoaded.has(k)) return; _fontLoaded.add(k);
+  await ENV.loadFont(name, weight, style);
+}
+
+function inkOf(canvas, lum) {
+  // returns {w,h,ink:Uint8Array} using a luminance contrast against the local background mode
+  const P = getPix(canvas), bg = estimateBg(P, 0, 0, P.w, P.h), n = P.w * P.h, ink = new Uint8Array(n);
+  let maxd = 0; const dd = new Uint8Array(n);
+  for (let i = 0, j = 0; i < n; i++, j += 4) { const d = Math.max(Math.abs(P.d[j] - bg[0]), Math.abs(P.d[j + 1] - bg[1]), Math.abs(P.d[j + 2] - bg[2])); dd[i] = d; if (d > maxd) maxd = d; }
+  const thr = Math.max(24, maxd * 0.5); for (let i = 0; i < n; i++) ink[i] = dd[i] > thr ? 1 : 0;
+  return { w: P.w, h: P.h, ink, bg, dist: dd, maxd };
+}
+function profiles(I, w, h, bins) {
+  let x0 = w, x1 = -1, y0 = h, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (I[y * w + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return null;
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1, col = new Float32Array(bins * 2), row = new Float32Array(24); let ink = 0;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (I[y * w + x]) {
+    col[Math.min(bins * 2 - 1, ((x - x0) / bw * bins * 2) | 0)]++; row[Math.min(23, ((y - y0) / bh * 24) | 0)]++; ink++;
+  }
+  return { col, row, ink, bw, bh, density: ink / (bw * bh) };
+}
+function corr(a, b, shift) {
+  let best = -1;
+  for (let s = -(shift || 0); s <= (shift || 0); s++) {
+    let sa = 0, sb = 0, n = 0; for (let i = 0; i < a.length; i++) { const j = i + s; if (j < 0 || j >= b.length) continue; sa += a[i]; sb += b[j]; n++; }
+    if (!n) continue; const ma = sa / n, mb = sb / n; let num = 0, da = 0, db = 0;
+    for (let i = 0; i < a.length; i++) { const j = i + s; if (j < 0 || j >= b.length) continue; const x = a[i] - ma, y = b[j] - mb; num += x * y; da += x * x; db += y * y; }
+    const c = num / Math.sqrt((da * db) || 1); if (c > best) best = c;
+  }
+  return best;
+}
+
+function renderLineProfile(text, font, weight, style, targetW, targetH) {
+  const probe = ENV.mk(8, 8).getContext('2d'); probe.font = `${style} ${weight} 100px "${font}"`;
+  const m = probe.measureText(text); const w100 = m.width || 1;
+  const size = 100 * targetW / w100; if (!(size > 3 && size < 600)) return null;
+  const cw = Math.ceil(targetW + size), ch = Math.ceil(size * 2.2), cv = ENV.mk(cw, ch), g = cv.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, cw, ch); g.fillStyle = '#000'; g.font = `${style} ${weight} ${size}px "${font}"`; g.textBaseline = 'alphabetic';
+  g.fillText(text, size * 0.5, size * 1.4);
+  const I = inkOf(cv); const pr = profiles(I.ink, I.w, I.h, 40); if (!pr) return null; pr.size = size; return pr;
+}
+
+async function matchFont(lineCrops, deep) {
+  // lineCrops: [{text, canvas}] ; returns {font, weight, style, score}
+  const combos = [];
+  for (const f of FONT_CANDIDATES) for (const wt of [400, 700]) for (const st of ['normal', 'italic']) combos.push([f, wt, st]);
+  const refs = lineCrops.map(l => { const I = inkOf(l.canvas); const pr = profiles(I.ink, I.w, I.h, 40); return pr ? { l, pr } : null; }).filter(Boolean);
+  if (!refs.length) return { font: 'Open Sans', weight: 400, style: 'normal', score: 0 };
+  const scoreCombo = (combo, rs) => {
+    let tot = 0, n = 0;
+    for (const { l, pr } of rs) {
+      const rp = renderLineProfile(l.text, combo[0], combo[1], combo[2], pr.bw, pr.bh); if (!rp) continue;
+      const c1 = corr(pr.col, rp.col, 3), c2 = corr(pr.row, rp.row, 1), dens = Math.abs(Math.log((pr.density + 1e-3) / (rp.density + 1e-3)));
+      tot += 0.55 * c1 + 0.45 * c2 - 0.6 * dens - 0.35 * Math.abs(Math.log((pr.bh / pr.bw + 1e-3) / (rp.bh / rp.bw + 1e-3))); n++;
+    }
+    return n ? tot / n : -9;
+  };
+  // stage 1: the longest line only
+  const first = [refs.sort((a, b) => b.l.text.length - a.l.text.length)[0]];
+  const need = new Set(); combos.forEach(c => need.add(c[0] + '|' + c[1] + '|' + c[2]));
+  for (const f of FONT_CANDIDATES) for (const wt of [400, 700]) for (const st of ['normal', 'italic']) await ensureFont(f, wt, st);
+  let scored = combos.map(c => ({ c, s: scoreCombo(c, first) })).sort((a, b) => b.s - a.s).slice(0, deep ? 8 : 5);
+  if (refs.length > 1) scored = scored.map(o => ({ c: o.c, s: scoreCombo(o.c, refs.slice(0, 3)) })).sort((a, b) => b.s - a.s);
+  return { font: scored[0].c[0], weight: scored[0].c[1], style: scored[0].c[2], score: scored[0].s };
+}
+
+function fitSize(text, font, weight, style, width) {
+  const g = ENV.mk(8, 8).getContext('2d'); g.font = `${style} ${weight} 100px "${font}"`;
+  const w = g.measureText(text).width || 1; return 100 * width / w;
+}
+function fontMetrics(font, weight, style, size) {
+  const g = ENV.mk(8, 8).getContext('2d'); g.font = `${style} ${weight} ${size}px "${font}"`;
+  const m = g.measureText('Hxg');
+  return { asc: m.fontBoundingBoxAscent || m.actualBoundingBoxAscent * 1.1 || size * 0.95, desc: m.fontBoundingBoxDescent || size * 0.25 };
+}
+
+/* ─────────────────────── ink colour & local bg ─────────────────────── */
+function inkColor(canvas, b) {
+  const c = cropCanvas(canvas, b), P = getPix(c), bg = estimateBg(P, 0, 0, P.w, P.h);
+  const arr = [];
+  for (let i = 0; i < P.w * P.h; i++) { const j = i * 4; arr.push([Math.max(Math.abs(P.d[j] - bg[0]), Math.abs(P.d[j + 1] - bg[1]), Math.abs(P.d[j + 2] - bg[2])), j]); }
+  arr.sort((x, y) => y[0] - x[0]);
+  const k = Math.max(1, Math.floor(arr.length * 0.02)); let r = 0, g = 0, bl = 0;
+  for (let i = 0; i < k; i++) { r += P.d[arr[i][1]]; g += P.d[arr[i][1] + 1]; bl += P.d[arr[i][1] + 2]; }
+  return { ink: [r / k, g / k, bl / k], bg };
+}
+
+/* ─────────────────────────── math detection ─────────────────────────── */
+const MATH_SYM = /[=+\u2212×÷±∑∫√≤≥≠≈∞π∂∆∇∈∉∪∩⊂⊃→⇒↔^_{}<>|\\∀∃∝αβγδεθλμσφωΩΣΠ]/g;
+function mathScore(line, avgConf, neighbours) {
+  const t = line.text.replace(/\s+/g, ''); if (t.length < 2) return 0;
+  const sym = (t.match(MATH_SYM) || []).length, group = (t.match(/[()\[\]\/]/g) || []).length;
+  const special = /[∑∫√∂∇∞≤≥≠≈π]|\\frac|\^|_\{/.test(t);
+  const alpha = (t.match(/[A-Za-z]{4,}/g) || []).length;           // real words argue against maths
+  const toks = line.text.split(/\s+/).filter(Boolean), shortTok = toks.filter(w => w.replace(/[^A-Za-z0-9]/g, '').length <= 2).length / Math.max(1, toks.length);
+  let s = (sym + 0.5 * group) / t.length;
+  if (special) s += 0.35;
+  if (/=/.test(t) && alpha === 0 && t.length >= 5) s += 0.4;
+  if (shortTok > 0.6 && toks.length >= 3 && alpha === 0) s += 0.2;
+  if (/\d\s*[=+\-×/]\s*[\dA-Za-z(]/.test(line.text) && alpha === 0) s += 0.2;
+  if (avgConf < 60 && sym) s += 0.15;
+  const hs = (line.words || []).map(w => w.bbox.y1 - w.bbox.y0).filter(v => v > 3); if (hs.length > 2 && Math.max(...hs) > 2.1 * Math.min(...hs)) s += 0.2; // sub/superscripts, fractions
+  if (neighbours) s += 0.25;                                          // stacked fraction partner above/below
+  if (alpha >= 2) s -= 0.4;
+  return s;
+}
+
+/* ═════════════════════════ OCR engine glue ═════════════════════════ */
+let _worker = null, _workerP = null;
+async function getWorker(progress) {
+  if (_worker) return _worker;
+  if (_workerP) return _workerP;
+  _workerP = (async () => {
+    if (!root.Tesseract) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/ocr/tesseract.min.js'; s.onload = res; s.onerror = () => rej(new Error('OCR engine failed to load')); document.head.appendChild(s); });
+    const abs = p => new URL(p, location.href).href;
+    const w = await root.Tesseract.createWorker('eng', 1, {
+      workerPath: abs('vendor/ocr/worker.min.js'), corePath: abs('vendor/ocr/'), langPath: abs('vendor/ocr/'), gzip: false, workerBlobURL: false,
+      logger: m => { if (progress && m && m.status === 'recognizing text') progress.tick && progress.tick(m.progress); }
+    });
+    await w.setParameters({ preserve_interword_spaces: '1', user_defined_dpi: '200' });
+    _worker = w; return w;
+  })();
+  return _workerP;
+}
+function setWorker(w) { _worker = w; }
+
+async function ocr(worker, canvas, psm) {
+  await worker.setParameters({ tessedit_pageseg_mode: String(psm || 3) });
+  const { data } = await worker.recognize(ENV.ocrInput(canvas), {}, { blocks: true });
+  const lines = [];
+  (data.blocks || []).forEach(bl => (bl.paragraphs || []).forEach((pa, pi) => (pa.lines || []).forEach(li => {
+    const words = (li.words || []).filter(w => w.text && w.text.trim()).map(w => ({ text: w.text, conf: w.confidence, bbox: w.bbox }));
+    if (!words.length) return;
+    const text = words.map(w => w.text).join(' ').replace(/\s+([,.;:!?%)\]])/g, '$1');
+    lines.push({
+      text, words, bbox: { x0: li.bbox.x0, y0: li.bbox.y0, x1: li.bbox.x1, y1: li.bbox.y1 },
+      conf: words.reduce((a, w) => a + w.conf, 0) / words.length, baseline: li.baseline || null, para: bl.blocktype + ':' + (bl.bbox ? bl.bbox.x0 + ',' + bl.bbox.y0 : '') + ':' + pi
+    });
+  })));
+  return lines.filter(l => l.text.replace(/\s/g, '').length > 0);
+}
+
+/* ═══════════════════════ page analysis ═══════════════════════ */
+async function analyzePage(srcCanvas, opts) {
+  opts = opts || {}; const prog = opts.progress || (() => { });
+  const W = srcCanvas.width, H = srcCanvas.height, P = getPix(srcCanvas);
+  const bg = estimateBg(P, 0, 0, W, H), { mask, dist, thr } = buildMask(P, bg);
+  const model = { W, H, bg, elements: [] };
+  const clean = ENV.mk(W, H); clean.getContext('2d').drawImage(srcCanvas, 0, 0);       // what OCR sees
+  const bgCss = hex(bg[0], bg[1], bg[2]);
+  prog('Finding pictures and panels…', 0.1);
+
+  /* 1 ─ photos / illustrations */
+  const photos = findPhotoZones(P, mask);
+  photos.forEach(z => { for (let y = z.y0; y <= z.y1; y++) for (let x = z.x0; x <= z.x1; x++) mask[y * W + x] = 0; });
+
+  /* 2 ─ lines, tables, rules */
+  prog('Detecting tables and rules…', 0.2);
+  const minLen = Math.max(36, Math.round(W * 0.03)), maxThick = Math.max(6, Math.round(W * 0.006));
+  const hr = findRuns(mask, W, H, minLen, maxThick).map(r => ({ pos: (r.b0 + r.b1) / 2, s0: r.a0, s1: r.a1, t: r.b1 - r.b0 + 1, b0: r.b0, b1: r.b1 }));
+  const tm = transposeMask(mask, W, H);
+  const vr = findRuns(tm, H, W, minLen * 0.6, maxThick).map(r => ({ pos: (r.b0 + r.b1) / 2, s0: r.a0, s1: r.a1, t: r.b1 - r.b0 + 1, b0: r.b0, b1: r.b1 }));
+  const { tables, used } = detectTables(hr, vr, 6);
+  const tblBoxes = tables.map(t => ({ x0: t.x0 - 2, y0: t.y0 - 2, x1: t.x1 + 2, y1: t.y1 + 2 }));
+
+  /* 3 ─ flat coloured panels (outside tables / photos) */
+  const panels = findPanels(P, bg, dist, thr).filter(p => !tblBoxes.some(t => boxesOverlap(p, t)) && !photos.some(z => boxesOverlap(p, z)));
+  panels.forEach(p => model.elements.push({ type: 'rect', box: p, color: hex(p.color[0], p.color[1], p.color[2]), z: 0 }));
+
+  /* 4 ─ pictures */
+  photos.forEach(z => {
+    const c = cropCanvas(srcCanvas, z);
+    model.elements.push({ type: 'image', box: z, canvas: c, z: 1 });
+    fillRect(clean, z, bgCss);
+  });
+
+  /* 5 ─ tables */
+  const worker = opts.worker || await getWorker(opts);
+  let ti = 0;
+  for (const t of tables) {
+    prog(`Reading table ${++ti} of ${tables.length}…`, 0.25 + 0.25 * (ti / tables.length));
+    const grid = buildGrid(t); if (!grid) continue;
+    const thick = median([...t.hs, ...t.vs].map(l => l.t)), lc = (() => { const l = t.hs[0]; const j = (Math.round(l.pos) * W + Math.round((l.s0 + l.s1) / 2)) * 4; return [P.d[j], P.d[j + 1], P.d[j + 2]]; })();
+    const tb = { type: 'table', box: { x0: t.x0, y0: t.y0, x1: t.x1, y1: t.y1 }, grid, border: { w: Math.max(1, thick), color: hex(lc[0], lc[1], lc[2]) }, cells: [], z: 2 };
+    for (const c of grid.cells) {
+      const ins = Math.ceil(thick) + 2, ib = { x0: c.x0 + ins, y0: c.y0 + ins, x1: c.x1 - ins, y1: c.y1 - ins };
+      const cell = { r: c.r, c: c.c, rs: c.rs, cs: c.cs, w: c.x1 - c.x0, h: c.y1 - c.y0, fill: null, lines: [] };
+      if (ib.x1 - ib.x0 < 6 || ib.y1 - ib.y0 < 6) { tb.cells.push(cell); continue; }
+      const crop = cropCanvas(srcCanvas, ib), cp = getPix(crop), cbg = estimateBg(cp, 0, 0, cp.w, cp.h);
+      if (Math.max(Math.abs(cbg[0] - bg[0]), Math.abs(cbg[1] - bg[1]), Math.abs(cbg[2] - bg[2])) > 14) cell.fill = hex(cbg[0], cbg[1], cbg[2]);
+      const cm = buildMask(cp, cbg), ratio = cm.mask.reduce((a, v) => a + v, 0) / cm.mask.length;
+      if (ratio > 0.002) {
+        const sc = crop.height < 70 ? 3 : crop.height < 140 ? 2 : 1, big = cropCanvas(srcCanvas, ib, sc);
+        let ls = await ocr(worker, big, crop.height < 48 ? 7 : 6);
+        ls = ls.filter(l => l.conf > 25);
+        ls.forEach(l => { ['x0', 'x1'].forEach(k => l.bbox[k] = l.bbox[k] / sc + ib.x0); ['y0', 'y1'].forEach(k => l.bbox[k] = l.bbox[k] / sc + ib.y0); l.words.forEach(w => { ['x0', 'x1'].forEach(k => w.bbox[k] = w.bbox[k] / sc + ib.x0); ['y0', 'y1'].forEach(k => w.bbox[k] = w.bbox[k] / sc + ib.y0); }); });
+        cell.lines = ls; cell.ib = ib;
+      }
+      tb.cells.push(cell);
+    }
+    model.elements.push(tb);
+    fillRect(clean, { x0: t.x0 - 3, y0: t.y0 - 3, x1: t.x1 + 3, y1: t.y1 + 3 }, bgCss);
+  }
+
+  /* 6 ─ erase leftover rules from the OCR copy, keep them as rule candidates */
+  const rules = hr.filter(l => !used.has(Object.assign({ o: 'h' }, l)) && !tblBoxes.some(t => boxesOverlap({ x0: l.s0, x1: l.s1, y0: l.pos, y1: l.pos }, t)));
+  const looseH = hr.filter(l => !tables.some(t => t.hs.some(x => x.pos === l.pos && x.s0 === l.s0 && x.s1 === l.s1)));
+  const ruleBoxes = looseH.map(l => ({ x0: l.s0, x1: l.s1, y0: l.b0, y1: l.b1, t: l.t }));
+  const longRule = b => b.x1 - b.x0 >= W * 0.1;
+  // a rule touching text (underline / strike-through) stays in the OCR image; only free-standing rules are erased
+  const touchesText = b => {
+    let ink = 0, tot = 0;
+    for (const yy of [b.y0 - 4, b.y0 - 3, b.y0 - 2, b.y1 + 2, b.y1 + 3, b.y1 + 4]) { if (yy < 0 || yy >= H) continue; for (let x = b.x0; x <= b.x1; x += 2) { tot++; if (mask[yy * W + x]) ink++; } }
+    const through = (() => { let c = 0, n = 0; for (const yy of [b.y0 - 1, b.y1 + 1]) { if (yy < 0 || yy >= H) continue; for (let x = b.x0; x <= b.x1; x += 2) { n++; if (mask[yy * W + x]) c++; } } return n ? c / n : 0; })();
+    return tot && (ink / tot > 0.06 || through > 0.06);
+  };
+  ruleBoxes.forEach(b => { b.touch = touchesText(b); });
+  ruleBoxes.filter(b => longRule(b) && !b.touch).forEach(b => fillRect(clean, { x0: b.x0 - 1, y0: b.y0 - 1, x1: b.x1 + 1, y1: b.y1 + 1 }, bgCss));
+  const looseV = vr.filter(l => !tables.some(t => t.vs.some(x => x.pos === l.pos && x.s0 === l.s0 && x.s1 === l.s1)));
+  const vRuleBoxes = looseV.filter(l => l.s1 - l.s0 > Math.max(60, H * 0.04)).map(l => ({ x0: l.b0, x1: l.b1, y0: l.s0, y1: l.s1, t: l.t }));
+  vRuleBoxes.forEach(b => fillRect(clean, { x0: b.x0 - 1, y0: b.y0 - 1, x1: b.x1 + 1, y1: b.y1 + 1 }, bgCss));
+
+  /* 7 ─ page text */
+  prog('Reading text…', 0.55);
+  const lum = c => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2], invert = box => {
+    const g = clean.getContext('2d'); g.save(); g.globalCompositeOperation = 'difference'; g.fillStyle = '#ffffff';
+    g.fillRect(Math.floor(box.x0), Math.floor(box.y0), Math.ceil(box.x1 - box.x0 + 1), Math.ceil(box.y1 - box.y0 + 1)); g.restore();
+  };
+  if (lum(bg) < 110) invert({ x0: 0, y0: 0, x1: W - 1, y1: H - 1 });                 // dark page: OCR wants dark-on-light
+  else panels.forEach(p => { if (lum(p.color) < 100) invert(p); });                  // light-on-dark panels
+  let lines = await ocr(worker, clean, 3);
+  lines = lines.filter(l => l.conf > 30 || /[0-9=+]/.test(l.text));
+
+  // underline / strikethrough / rule classification
+  const textRules = [];
+  ruleBoxes.forEach(rb => {
+    const rw = rb.x1 - rb.x0 + 1;
+    const hit = lines.find(l => {
+      const lw = l.bbox.x1 - l.bbox.x0, lh = l.bbox.y1 - l.bbox.y0, ov = Math.min(rb.x1, l.bbox.x1) - Math.max(rb.x0, l.bbox.x0);
+      return ov >= 0.7 * lw && rw <= lw * 1.15 + 12 && rb.y0 >= l.bbox.y0 - lh * 0.1 && rb.y0 <= l.bbox.y1 + lh * 0.55;
+    });
+    if (hit) {
+      const lh = hit.bbox.y1 - hit.bbox.y0, rel = (rb.y0 - hit.bbox.y0) / Math.max(1, lh);
+      if (rel > 0.3 && rel < 0.62) hit.strike = true; else if (rel >= 0.62) hit.underline = true;
+    } else if (longRule(rb) && !lines.some(l => boxesOverlap(rb, l.bbox, 0))) textRules.push(rb);
+  });
+  textRules.forEach(rb => {
+    const j = (Math.round((rb.y0 + rb.y1) / 2) * W + Math.round((rb.x0 + rb.x1) / 2)) * 4;
+    model.elements.push({ type: 'rule', box: rb, color: hex(P.d[j], P.d[j + 1], P.d[j + 2]), thick: rb.t, z: 3 });
+  });
+  vRuleBoxes.filter(rb => !lines.some(l => boxesOverlap(rb, l.bbox, 0))).forEach(rb => { const j = (Math.round((rb.y0 + rb.y1) / 2) * W + Math.round((rb.x0 + rb.x1) / 2)) * 4; model.elements.push({ type: 'rule', box: rb, color: hex(P.d[j], P.d[j + 1], P.d[j + 2]), thick: rb.t, vertical: true, z: 3 }); });
+
+  /* 8 ─ maths vs text */
+  const mathLines = new Set();
+  lines.forEach((l, i) => {
+    const neighbours = lines.some((o, k) => k !== i && Math.abs((o.bbox.x0 + o.bbox.x1) / 2 - (l.bbox.x0 + l.bbox.x1) / 2) < 0.25 * Math.max(o.bbox.x1 - o.bbox.x0, l.bbox.x1 - l.bbox.x0) &&
+      Math.abs(o.bbox.y1 - l.bbox.y0) < (l.bbox.y1 - l.bbox.y0) * 0.5 && (o.bbox.x1 - o.bbox.x0) < W * 0.25 && (l.bbox.x1 - l.bbox.x0) < W * 0.25 && !/[A-Za-z]{4,}/.test(o.text + l.text));
+    l.math = mathScore(l, l.conf, neighbours); if (l.math >= 0.55) mathLines.add(l);
+  });
+  // group adjacent math lines into one region
+  const mathRegions = [];
+  [...mathLines].sort((a, b) => a.bbox.y0 - b.bbox.y0).forEach(l => {
+    const r = mathRegions.find(m => l.bbox.y0 <= m.y1 + (l.bbox.y1 - l.bbox.y0) * 0.6 && l.bbox.x0 < m.x1 + 40 && l.bbox.x1 > m.x0 - 40);
+    if (r) { r.x0 = Math.min(r.x0, l.bbox.x0); r.y0 = Math.min(r.y0, l.bbox.y0); r.x1 = Math.max(r.x1, l.bbox.x1); r.y1 = Math.max(r.y1, l.bbox.y1); r.lines.push(l); }
+    else mathRegions.push({ x0: l.bbox.x0, y0: l.bbox.y0, x1: l.bbox.x1, y1: l.bbox.y1, lines: [l] });
+  });
+  for (const r of mathRegions) {
+    const pad = 3, box = { x0: Math.max(0, r.x0 - pad), y0: Math.max(0, r.y0 - pad), x1: Math.min(W - 1, r.x1 + pad), y1: Math.min(H - 1, r.y1 + pad) };
+    const el = { type: 'math', box, canvas: cropCanvas(srcCanvas, box), guess: r.lines.map(l => l.text).join(' '), z: 4, display: Math.abs((box.x0 + box.x1) / 2 - W / 2) < W * 0.12 && r.lines.length === 1 };
+    if (typeof opts.mathToLatex === 'function') { try { const ltx = await opts.mathToLatex(el.canvas, el.guess); if (ltx) el.latex = ltx; } catch (e) { } }
+    model.elements.push(el);
+  }
+
+  /* 9 ─ text: font identification + placement */
+  const textLines = lines.filter(l => !mathLines.has(l));
+  prog('Identifying fonts…', 0.7);
+  // paragraphs = Tesseract's grouping, merged by key
+  const groups = new Map(); textLines.forEach(l => { if (!groups.has(l.para)) groups.set(l.para, []); groups.get(l.para).push(l); });
+  let gi = 0;
+  for (const [, g] of groups) {
+    prog('Identifying fonts…', 0.7 + 0.25 * (++gi / groups.size)); await ENV.yield();
+    g.sort((a, b) => a.bbox.y0 - b.bbox.y0);
+    const sample = g.filter(l => l.text.replace(/\s/g, '').length >= 5 && l.bbox.x1 - l.bbox.x0 >= 40).sort((a, b) => b.text.length - a.text.length).slice(0, 3)
+      .map(l => ({ text: l.text, canvas: cropCanvas(srcCanvas, { x0: l.bbox.x0 - 1, y0: l.bbox.y0 - 1, x1: l.bbox.x1 + 1, y1: l.bbox.y1 + 1 }) }));
+    let f = { font: 'Open Sans', weight: 400, style: 'normal' };
+    if (sample.length) f = await matchFont(sample, false);
+    const paraId = 'p' + gi, sizes = g.map(l => fitSize(l.text, f.font, f.weight, f.style, l.bbox.x1 - l.bbox.x0));
+    const med = median(sizes.filter((s, i) => g[i].text.replace(/\s/g, '').length >= 5));
+    g.forEach((l, i) => {
+      const len = l.text.replace(/\s/g, '').length, size = (len >= 4 && sizes[i] > 0 && sizes[i] < 400) ? sizes[i] : (med || sizes[i]);
+      const col = inkColor(srcCanvas, l.bbox), met = fontMetrics(f.font, f.weight, f.style, size);
+      let baseY; const hasDesc = /[gjpqy,;()\[\]{}|]/.test(l.text);
+      if (l.baseline && l.baseline.has_baseline) baseY = (l.baseline.y0 + l.baseline.y1) / 2;
+      else baseY = l.bbox.y1 - (hasDesc ? 0.22 * size : 0.02 * size);
+      model.elements.push({ type: 'text', para: paraId, text: l.text, box: l.bbox, font: f.font, weight: f.weight, fstyle: f.style, size, color: hex(col.ink[0], col.ink[1], col.ink[2]), underline: !!l.underline, strike: !!l.strike, baseY, met, z: 5 });
+    });
+  }
+  prog('Building document…', 0.97);
+  return model;
+}
+
+/* ═══════════════════════ HTML generation ═══════════════════════ */
+function dataUrl(canvas, forcePng) {
+  const px = canvas.width * canvas.height;
+  if (!forcePng && px > 20000) return canvas.toDataURL('image/jpeg', 0.9);
+  return canvas.toDataURL('image/png');
+}
+
+function cellHtml(cell, fontsUsed) {
+  let inner = '', style = '';
+  if (cell.fill) style += `background:${cell.fill};`;
+  if (cell.lines && cell.lines.length && cell.ib) {
+    const ls = cell.lines, x0 = Math.min(...ls.map(l => l.bbox.x0)), x1 = Math.max(...ls.map(l => l.bbox.x1)), y0 = Math.min(...ls.map(l => l.bbox.y0)), y1 = Math.max(...ls.map(l => l.bbox.y1));
+    const cl = cell.ib.x0, cr = cell.ib.x1, ct = cell.ib.y0, cb = cell.ib.y1, gl = x0 - cl, gr = cr - x1, gt = y0 - ct, gb = cb - y1;
+    const f = cell.font || { font: 'Open Sans', weight: 400, style: 'normal' }; fontsUsed.add(f.font);
+    const size = cell.size;
+    let al = 'left'; if (gl > 8 && gr > 8 && Math.abs(gl - gr) < 0.15 * (cr - cl)) al = 'center'; else if (gr < 8 && gl > gr * 3) al = 'right';
+    const va = (gt < gb * 0.5) ? 'top' : (gb < gt * 0.5 ? 'bottom' : 'middle');
+    style += `text-align:${al};vertical-align:${va};padding:${va === 'top' ? Math.max(0, gt) : 0}px ${al === 'right' ? Math.max(0, gr) : 0}px ${va === 'bottom' ? Math.max(0, gb) : 0}px ${al === 'left' ? Math.max(0, gl) : 0}px;`;
+    const col = cell.color || '#000000';
+    inner = `<span style="font-family:'${f.font}';font-size:${(size * 0.75).toFixed(1)}pt;font-weight:${f.weight};font-style:${f.style};color:${col};${cell.underline ? 'text-decoration:underline;' : ''}">${ls.map(l => esc(l.text)).join('<br>')}</span>`;
+  } else style += 'padding:0;';
+  return { inner, style };
+}
+
+async function finishTableText(model, srcCanvas) {
+  for (const el of model.elements) {
+    if (el.type !== 'table') continue;
+    for (const cell of el.cells) {
+      if (!cell.lines || !cell.lines.length) continue;
+      const sample = cell.lines.filter(l => l.text.replace(/\s/g, '').length >= 4).sort((a, b) => b.text.length - a.text.length).slice(0, 2)
+        .map(l => ({ text: l.text, canvas: cropCanvas(srcCanvas, { x0: l.bbox.x0 - 1, y0: l.bbox.y0 - 1, x1: l.bbox.x1 + 1, y1: l.bbox.y1 + 1 }) }));
+      cell.font = sample.length ? await matchFont(sample, false) : { font: 'Open Sans', weight: 400, style: 'normal' };
+      const sizes = cell.lines.map(l => fitSize(l.text, cell.font.font, cell.font.weight, cell.font.style, l.bbox.x1 - l.bbox.x0)).filter(s => s > 3 && s < 300);
+      cell.size = median(sizes) || 14;
+      const c = inkColor(srcCanvas, { x0: Math.min(...cell.lines.map(l => l.bbox.x0)), y0: Math.min(...cell.lines.map(l => l.bbox.y0)), x1: Math.max(...cell.lines.map(l => l.bbox.x1)), y1: Math.max(...cell.lines.map(l => l.bbox.y1)) });
+      cell.color = hex(c.ink[0], c.ink[1], c.ink[2]);
+    }
+  }
+}
+
+function modelToHtml(model, pageWpx, pageHpx) {
+  const k = pageWpx / model.W, fonts = new Set(), out = [];
+  const px = v => (v * k).toFixed(2) + 'px';
+  const els = [...model.elements].sort((a, b) => a.z - b.z || a.box.y0 - b.box.y0);
+  for (const el of els) {
+    const b = el.box;
+    if (el.type === 'rect') {
+      out.push(`<div data-remake="panel" contenteditable="false" style="position:absolute;left:${px(b.x0)};top:${px(b.y0)};width:${px(b.x1 - b.x0 + 1)};height:${px(b.y1 - b.y0 + 1)};background:${el.color};"></div>`);
+    } else if (el.type === 'image') {
+      out.push(`<img data-remake="image" alt="" src="${dataUrl(el.canvas)}" style="position:absolute;left:${px(b.x0)};top:${px(b.y0)};width:${px(b.x1 - b.x0 + 1)};height:${px(b.y1 - b.y0 + 1)};">`);
+    } else if (el.type === 'rule') {
+      if (el.vertical) out.push(`<div data-remake="rule" contenteditable="false" style="position:absolute;left:${px(b.x0)};top:${px(b.y0)};width:${px(b.x1 - b.x0 + 1)};height:${px(b.y1 - b.y0 + 1)};background:${el.color};"></div>`);
+      else out.push(`<hr data-remake="rule" style="position:absolute;margin:0;left:${px(b.x0)};top:${px(b.y0)};width:${px(b.x1 - b.x0 + 1)};border:none;border-top:${Math.max(1, Math.round(el.thick * k))}px solid ${el.color};height:0;">`);
+    } else if (el.type === 'math') {
+      if (el.latex && root.katex) {
+        let h = ''; try { h = root.katex.renderToString(el.latex, { throwOnError: false, displayMode: !!el.display }); } catch (e) { }
+        if (h) { out.push(`<div class="latex-${el.display ? 'block' : 'inline'}" data-remake="math" data-latex-src="${esc(el.latex).replace(/"/g, '&quot;')}" contenteditable="false" style="position:absolute;left:${px(b.x0)};top:${px(b.y0)};">${h}</div>`); continue; }
+      }
+      out.push(`<img data-remake="math" data-math-guess="${esc(el.guess).replace(/"/g, '&quot;')}" alt="${esc(el.guess).replace(/"/g, '&quot;')}" src="${dataUrl(el.canvas, true)}" style="position:absolute;left:${px(b.x0)};top:${px(b.y0)};width:${px(b.x1 - b.x0 + 1)};height:${px(b.y1 - b.y0 + 1)};">`);
+    } else if (el.type === 'table') {
+      const g = el.grid, bw = Math.max(1, Math.round(el.border.w * k)), colW = g.xs.slice(1).map((x, i) => (x - g.xs[i]) * k), rowH = g.ys.slice(1).map((y, i) => (y - g.ys[i]) * k);
+      let h = `<table data-remake="table" style="position:absolute;left:${px(g.xs[0])};top:${px(g.ys[0])};border-collapse:collapse;table-layout:fixed;width:${(colW.reduce((a, v) => a + v, 0)).toFixed(2)}px;"><colgroup>${colW.map(w => `<col style="width:${w.toFixed(2)}px">`).join('')}</colgroup><tbody>`;
+      for (let r = 0; r < g.R; r++) {
+        h += `<tr style="height:${rowH[r].toFixed(2)}px">`;
+        el.cells.filter(c => c.r === r).sort((a, c) => a.c - c.c).forEach(c => {
+          const ch = cellHtml(c, fonts);
+          h += `<td${c.cs > 1 ? ` colspan="${c.cs}"` : ''}${c.rs > 1 ? ` rowspan="${c.rs}"` : ''} style="border:${bw}px solid ${el.border.color};box-sizing:border-box;overflow:hidden;${ch.style}">${ch.inner || '&nbsp;'}</td>`;
+        });
+        h += '</tr>';
+      }
+      out.push(h + '</tbody></table>');
+    } else if (el.type === 'text') {
+      fonts.add(el.font);
+      const size = el.size * k, L = Math.round(size * 1.35 * 100) / 100, baseInBox = (L - (el.met.asc + el.met.desc) * k / (1) * (size / (el.size * k)) * 0) / 1;
+      // baseline offset inside a line box of height L (content area centred): half-leading + ascent
+      const asc = el.met.asc * k, desc = el.met.desc * k, half = (L - (asc + desc)) / 2, top = el.baseY * k - (half + asc);
+      out.push(`<div data-remake="text" data-p="${el.para}" style="position:absolute;left:${px(el.box.x0)};top:${top.toFixed(2)}px;height:${L}px;line-height:${L}px;white-space:nowrap;"><span style="font-family:'${el.font}';font-size:${(size * 0.75).toFixed(2)}pt;font-weight:${el.weight};font-style:${el.fstyle};color:${el.color};${el.underline || el.strike ? 'text-decoration:' + [el.underline ? 'underline' : '', el.strike ? 'line-through' : ''].filter(Boolean).join(' ') + ';' : ''}">${esc(el.text)}</span></div>`);
+    }
+  }
+  return { html: `<div data-remake="page" style="position:relative;width:${pageWpx.toFixed(1)}px;height:${Math.floor(pageHpx - 4)}px;overflow:hidden;">${out.join('')}</div>`, fonts: [...fonts] };
+}
+
+/* ═══════════════════════ document assembly ═══════════════════════ */
+async function remakeDocument(canvases, opts) {
+  opts = opts || {}; const prog = opts.onProgress || (() => { });
+  const pages = [], pageSizes = [], bgs = [];
+  for (let i = 0; i < canvases.length; i++) {
+    const cv = canvases[i];
+    const p = (msg, f) => prog(`Page ${i + 1}/${canvases.length} · ${msg}`, (i + f) / canvases.length);
+    const model = await analyzePage(cv, Object.assign({}, opts, { progress: p }));
+    await finishTableText(model, cv);
+    const ratio = cv.height / cv.width, isA4 = Math.abs(ratio - A4_H_CM / A4_W_CM) < 0.04;
+    const wcm = A4_W_CM, hcm = isA4 ? A4_H_CM : A4_W_CM * ratio;
+    const res = modelToHtml(model, wcm * CM_PX, hcm * CM_PX);
+    pages.push(res.html); pageSizes.push(isA4 ? 0 : ['custom', wcm, +hcm.toFixed(3)]); bgs.push(model.bg);
+  }
+  const bg = bgs[0] || [255, 255, 255];
+  const title = opts.title || 'Remake';
+  return {
+    title,
+    settings: {
+      margin: '0', marginTop: '0', marginBottom: '0', marginLeft: '0', marginRight: '0',
+      bgType: 'solid', bgColor: hex(bg[0], bg[1], bg[2]), bgColor2: '#e3f2fd', angle: '135', spacing: '1', font: 'Default', zoom: 100, wordSpacing: '0',
+      watermark: '', wmColor: '#000000', wmFontSize: '72', wmPosition: 'center', wmBold: false, wmFont: '',
+      pnEnabled: false, pnPages: '', pnStart: '1', pnPosition: 'top-center', pnFormats: [], pnSize: '11', pnColor: '#888888', pnHighlight: '#ffffff',
+      customMarginsEnabled: false, activeMargins: []
+    },
+    pages, headers: pages.map(() => ''), footers: pages.map(() => ''),
+    pageSizes: pageSizes.some(Boolean) ? pageSizes : undefined,
+    meta: { exportedAt: new Date().toISOString(), version: '3.1', app: 'Sugarcane Editor', pageCount: pages.length, remake: true }
+  };
+}
+
+/* ═══════════════════════ browser: file -> canvas ═══════════════════════ */
+async function fileToCanvas(file) {
+  const bmp = await createImageBitmap(file);
+  let w = bmp.width, h = bmp.height; const target = 1700;
+  const s = (w > 2400) ? 2400 / w : (w < 1400 ? Math.min(2, target / w) : 1);
+  w = Math.round(w * s); h = Math.round(h * s);
+  const c = ENV.mk(w, h), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.imageSmoothingQuality = 'high'; g.drawImage(bmp, 0, 0, w, h);
+  return c;
+}
+
+const SCRemake = { remakeDocument, analyzePage, fileToCanvas, matchFont, fitSize, setWorker, getWorker, ENV, FONT_CANDIDATES, _internal: { findRuns, detectTables, buildGrid, findPhotoZones, findPanels, mathScore, estimateBg, buildMask, cropCanvas, getPix } };
+root.SCRemake = SCRemake;
+if (typeof module !== 'undefined' && module.exports) module.exports = SCRemake;
+
+/* ═══════════════════════ converter-page integration ═══════════════════════ */
+if (typeof document !== 'undefined') {
+  root.remakeRun = async function remakeRun(files) {
+    files = [...files].filter(f => /^image\//.test(f.type) || /\.(png|jpe?g|webp|bmp|gif|avif)$/i.test(f.name));
+    if (!files.length) { convToast('Please choose a picture (PNG, JPG, WebP…)'); return; }
+    files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    convShowPage('converting');
+    const titleEl = document.getElementById('conv-convert-title'), subEl = document.getElementById('conv-convert-sub'), fill = document.getElementById('conv-progress-fill'), lab = document.getElementById('conv-progress-label');
+    titleEl.textContent = 'Remaking document'; subEl.textContent = 'Loading the reader…'; fill.style.width = '3%'; lab.textContent = '';
+    try {
+      const canvases = [];
+      for (const f of files) canvases.push(await fileToCanvas(f));
+      await getWorker({});
+      const name = files[0].name.replace(/\.[^.]+$/, '') || 'remake';
+      const doc = await remakeDocument(canvases, {
+        title: name,
+        onProgress: (msg, frac) => { subEl.textContent = msg; fill.style.width = Math.round(5 + 93 * Math.min(1, frac)) + '%'; lab.textContent = Math.round(frac * 100) + '%'; }
+      });
+      fill.style.width = '100%'; lab.textContent = '100%';
+      CONV.fileName = name;
+      CONV.resultBlobs = [{ blob: new Blob([JSON.stringify(doc)], { type: 'application/x-sugarcane-document' }), name: name + '.scd' }];
+      CONV.resultIsZip = false;
+      convShowDone(`${doc.pages.length} page${doc.pages.length !== 1 ? 's' : ''} rebuilt from ${files.length} picture${files.length !== 1 ? 's' : ''}`);
+    } catch (err) {
+      console.error('Remake failed', err);
+      convToast('Remake failed: ' + (err && err.message || err));
+      convShowPage('upload');
+    }
+  };
+}
+
+})(typeof window !== 'undefined' ? window : globalThis);
