@@ -352,8 +352,8 @@ async function matchFont(lineCrops, deep) {
   const first = [refs.sort((a, b) => b.l.text.length - a.l.text.length)[0]];
   const need = new Set(); combos.forEach(c => need.add(c[0] + '|' + c[1] + '|' + c[2]));
   for (const f of FONT_CANDIDATES) for (const wt of [400, 700]) for (const st of ['normal', 'italic']) await ensureFont(f, wt, st);
-  let scored = combos.map(c => ({ c, s: scoreCombo(c, first) })).sort((a, b) => b.s - a.s).slice(0, deep ? 8 : 5);
-  if (refs.length > 1) scored = scored.map(o => ({ c: o.c, s: scoreCombo(o.c, refs.slice(0, 3)) })).sort((a, b) => b.s - a.s);
+  let scored = combos.map(c => ({ c, s: scoreCombo(c, first) })).sort((a, b) => b.s - a.s).slice(0, 8);
+  if (refs.length > 1) scored = scored.map(o => ({ c: o.c, s: scoreCombo(o.c, refs.slice(0, 4)) })).sort((a, b) => b.s - a.s);
   return { font: scored[0].c[0], weight: scored[0].c[1], style: scored[0].c[2], score: scored[0].s };
 }
 
@@ -414,7 +414,7 @@ async function getWorker(progress) {
       workerPath: abs('vendor/ocr/worker.min.js'), corePath: abs(coreFile), langPath: abs('vendor/ocr/'), gzip: false, workerBlobURL: false,
       logger: m => { if (progress && m && m.status === 'recognizing text') progress.tick && progress.tick(m.progress); }
     });
-    await w.setParameters({ preserve_interword_spaces: '1', user_defined_dpi: '200' });
+    await w.setParameters({ preserve_interword_spaces: '1', user_defined_dpi: '300' });
     _worker = w; return w;
   })();
   return _workerP;
@@ -426,15 +426,153 @@ async function ocr(worker, canvas, psm) {
   const { data } = await worker.recognize(ENV.ocrInput(canvas), {}, { blocks: true });
   const lines = [];
   (data.blocks || []).forEach(bl => (bl.paragraphs || []).forEach((pa, pi) => (pa.lines || []).forEach(li => {
-    const words = (li.words || []).filter(w => w.text && w.text.trim()).map(w => ({ text: w.text, conf: w.confidence, bbox: w.bbox }));
+    const raw = (li.words || []).filter(w => w.text && w.text.trim() && !(w.text.trim().length === 1 && !/[A-Za-z0-9]/.test(w.text) && w.confidence < 45));   // stray specks
+    const words = raw.map((w, k) => ({ text: fixWord(w.text, raw[k + 1] && raw[k + 1].text), conf: w.confidence, bbox: w.bbox }));
     if (!words.length) return;
-    const text = words.map(w => w.text).join(' ').replace(/\s+([,.;:!?%)\]])/g, '$1');
+    const text = joinWords(words);
     lines.push({
       text, words, bbox: { x0: li.bbox.x0, y0: li.bbox.y0, x1: li.bbox.x1, y1: li.bbox.y1 },
       conf: words.reduce((a, w) => a + w.conf, 0) / words.length, baseline: li.baseline || null, para: bl.blocktype + ':' + (bl.bbox ? bl.bbox.x0 + ',' + bl.bbox.y0 : '') + ':' + pi
     });
   })));
   return lines.filter(l => l.text.replace(/\s/g, '').length > 0);
+}
+
+/* ═════════════ accuracy helpers: clean-up, re-reading, recovery ═════════════ */
+const joinWords = words => words.map(w => w.text).join(' ').replace(/\s+([,.;:!?%)\]])/g, '$1');
+
+/* Fix the classic single-character OCR slips, only where the surrounding characters make the intent clear. */
+function fixWord(t, next) {
+  t = String(t).replace(/\u00a0/g, ' ').trim();
+  if (t === '|' && next && /^[a-z]/.test(next)) return 'I';                                   // "| am" -> "I am"
+  t = t.replace(/^[lI|]['’](m|ll|ve|d)$/, 'I\'$1');                                            // l'm -> I'm
+  t = t.replace(/([A-Za-z])0(?=[a-z]{2})/g, '$1o');                                                // B0ok -> Book
+  t = t.replace(/([a-z]{2})1(?=[a-z]{2})/g, '$1l');                                                   // he1lo -> hello
+  t = t.replace(/(\d)O(?=\d)/g, '$10').replace(/(\d)[lI|](?=\d)/g, '$11');                      // 1O5 -> 105
+  t = t.replace(/^(\d+)[Oo]$/, (m, d) => (d.length >= 2 ? d + '0' : m));                        // 20O -> 200
+  return t;
+}
+
+function scaleLine(l, k) {
+  const sb = b => { b.x0 *= k; b.x1 *= k; b.y0 *= k; b.y1 *= k; };
+  sb(l.bbox); l.words.forEach(w => sb(w.bbox));
+  if (l.baseline && l.baseline.has_baseline) l.baseline = { has_baseline: true, x0: l.baseline.x0 * k, x1: l.baseline.x1 * k, y0: l.baseline.y0 * k, y1: l.baseline.y1 * k };
+}
+
+/* OCR at a larger size: the engine is far more accurate when letters are ~25+ px tall, so small pages are read enlarged. */
+async function ocrAt(worker, canvas, psm, sc) {
+  if (!(sc > 1.05)) return ocr(worker, canvas, psm);
+  const big = cropCanvas(canvas, { x0: 0, y0: 0, x1: canvas.width - 1, y1: canvas.height - 1 }, sc);
+  const ls = await ocr(worker, big, psm);
+  ls.forEach(l => scaleLine(l, 1 / sc)); return ls;
+}
+
+/* OCR one region on its own: enlarged to a comfortable letter height, on a white margin, results in source coordinates. */
+async function ocrRegion(worker, src, box, psm, targetH) {
+  const h = box.y1 - box.y0 + 1, sc = clamp(targetH / Math.max(4, h), 1, 4), M = 16;
+  const crop = cropCanvas(src, box, sc), cv = ENV.mk(crop.width + 2 * M, crop.height + 2 * M), g = cv.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(crop, M, M);
+  const ls = await ocr(worker, cv, psm), k = 1 / sc, mx = v => (v - M) * k + box.x0, my = v => (v - M) * k + box.y0;
+  ls.forEach(l => {
+    const mb = b => { b.x0 = mx(b.x0); b.x1 = mx(b.x1); b.y0 = my(b.y0); b.y1 = my(b.y1); };
+    mb(l.bbox); l.words.forEach(w => mb(w.bbox));
+    if (l.baseline && l.baseline.has_baseline) l.baseline = { has_baseline: true, x0: mx(l.baseline.x0), x1: mx(l.baseline.x1), y0: my(l.baseline.y0), y1: my(l.baseline.y1) };
+  });
+  return ls;
+}
+
+/* Uneven lighting / faint ink: divide out the paper brightness (local background) and stretch contrast.
+   A clean digital page is left unchanged; a photographed or scanned one gets evenly lit, dark-on-white text. */
+function enhanceForOcr(canvas) {
+  const W = canvas.width, H = canvas.height, g = canvas.getContext('2d'), id = g.getImageData(0, 0, W, H), d = id.data, n = W * H;
+  const lum = new Uint8ClampedArray(n);
+  for (let i = 0, j = 0; i < n; i++, j += 4) lum[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
+  const s = Math.max(4, Math.round(Math.min(W, H) / 150)), gw = Math.ceil(W / s), gh = Math.ceil(H / s);
+  let grid = new Float32Array(gw * gh);
+  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+    let m = 0; const ye = Math.min(H, (gy + 1) * s), xe = Math.min(W, (gx + 1) * s);
+    for (let y = gy * s; y < ye; y++) { const o = y * W; for (let x = gx * s; x < xe; x++) if (lum[o + x] > m) m = lum[o + x]; }
+    grid[gy * gw + gx] = m;
+  }
+  const R = Math.max(2, Math.ceil(0.02 * W / s));
+  const pass = (src, horizontal, r, useMax) => {
+    const out = new Float32Array(src.length), len = horizontal ? gw : gh, lines = horizontal ? gh : gw;
+    for (let a = 0; a < lines; a++) for (let b = 0; b < len; b++) {
+      let acc = useMax ? 0 : 0, cnt = 0;
+      for (let k = -r; k <= r; k++) {
+        const q = b + k; if (q < 0 || q >= len) continue;
+        const v = src[horizontal ? a * gw + q : q * gw + a];
+        if (useMax) { if (v > acc) acc = v; } else { acc += v; cnt++; }
+      }
+      out[horizontal ? a * gw + b : b * gw + a] = useMax ? acc : acc / cnt;
+    }
+    return out;
+  };
+  grid = pass(pass(grid, true, R, true), false, R, true);                    // paper brightness under the ink
+  grid = pass(pass(grid, true, R, false), false, R, false);                  // smooth it
+  const bgAt = (x, y) => {
+    const fx = clamp(x / s - 0.5, 0, gw - 1), fy = clamp(y / s - 0.5, 0, gh - 1), x0 = fx | 0, y0 = fy | 0, x1 = Math.min(gw - 1, x0 + 1), y1 = Math.min(gh - 1, y0 + 1), ax = fx - x0, ay = fy - y0;
+    return (grid[y0 * gw + x0] * (1 - ax) + grid[y0 * gw + x1] * ax) * (1 - ay) + (grid[y1 * gw + x0] * (1 - ax) + grid[y1 * gw + x1] * ax) * ay;
+  };
+  const hist = new Uint32Array(256);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, bgv = Math.max(60, bgAt(x, y)), v = Math.min(255, lum[i] * 255 / bgv) | 0;
+    lum[i] = v; hist[v]++;
+  }
+  let cum = 0, lo = 0; const cut = n * 0.002;
+  for (let v = 0; v < 256; v++) { cum += hist[v]; if (cum >= cut) { lo = v; break; } }
+  lo = Math.min(lo, 140);
+  const mul = 255 / Math.max(1, 255 - lo);
+  for (let i = 0, j = 0; i < n; i++, j += 4) { const v = clamp((lum[i] - lo) * mul, 0, 255); d[j] = d[j + 1] = d[j + 2] = v; d[j + 3] = 255; }
+  g.putImageData(id, 0, 0);
+}
+
+/* Read a doubtful line again on its own, enlarged; keep the new reading only if the engine is clearly surer of it. */
+async function rereadLine(worker, src, line) {
+  const b0 = line.bbox, lh = Math.max(4, b0.y1 - b0.y0 + 1), pad = Math.max(5, Math.round(lh * 0.3));
+  const box = { x0: Math.max(0, Math.floor(b0.x0 - pad)), y0: Math.max(0, Math.floor(b0.y0 - pad)), x1: Math.min(src.width - 1, Math.ceil(b0.x1 + pad)), y1: Math.min(src.height - 1, Math.ceil(b0.y1 + pad)) };
+  const ls = (await ocrRegion(worker, src, box, 7, 48)).filter(l => l.text.trim());
+  if (!ls.length) return null;
+  const words = []; ls.forEach(l => l.words.forEach(w => words.push(w))); words.sort((a, b) => a.bbox.x0 - b.bbox.x0);
+  return { text: joinWords(words), words, conf: words.reduce((a, w) => a + w.conf, 0) / words.length };
+}
+
+/* Ink that no text line, table, rule, picture or panel accounts for. Returns pixel boxes, biggest first. */
+function findResidualInk(P, mask, covers, panels, thr, lineH) {
+  const W = P.w, H = P.h, res = Uint8Array.from(mask), lim = Math.max(20, thr * 0.6);
+  panels.forEach(p => {
+    for (let y = Math.max(0, Math.floor(p.y0)); y <= Math.min(H - 1, Math.ceil(p.y1)); y++) for (let x = Math.max(0, Math.floor(p.x0)); x <= Math.min(W - 1, Math.ceil(p.x1)); x++) {
+      const i = y * W + x; if (!res[i]) continue; const j = i * 4;
+      if (Math.max(Math.abs(P.d[j] - p.color[0]), Math.abs(P.d[j + 1] - p.color[1]), Math.abs(P.d[j + 2] - p.color[2])) <= lim) res[i] = 0;
+    }
+  });
+  covers.forEach(b => { for (let y = Math.max(0, Math.floor(b.y0)); y <= Math.min(H - 1, Math.ceil(b.y1)); y++) for (let x = Math.max(0, Math.floor(b.x0)); x <= Math.min(W - 1, Math.ceil(b.x1)); x++) res[y * W + x] = 0; });
+  const B = 4, bw = Math.ceil(W / B), bh = Math.ceil(H / B), cnt = new Uint16Array(bw * bh);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (res[y * W + x]) cnt[((y / B) | 0) * bw + ((x / B) | 0)]++;
+  const flag = new Uint8Array(bw * bh); for (let i = 0; i < flag.length; i++) flag[i] = cnt[i] >= 2 ? 1 : 0;
+  const gx = clamp(Math.round(lineH / B), 2, 12), gy = 1, dil = new Uint8Array(bw * bh);
+  for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) if (flag[by * bw + bx]) {
+    for (let yy = Math.max(0, by - gy); yy <= Math.min(bh - 1, by + gy); yy++) for (let xx = Math.max(0, bx - gx); xx <= Math.min(bw - 1, bx + gx); xx++) dil[yy * bw + xx] = 1;
+  }
+  const lab = new Uint8Array(bw * bh), out = [];
+  for (let s0 = 0; s0 < dil.length; s0++) {
+    if (!dil[s0] || lab[s0]) continue;
+    const st = [s0]; lab[s0] = 1; let x0 = bw, y0 = bh, x1 = -1, y1 = -1, ink = 0;
+    while (st.length) {
+      const c = st.pop(), cx = c % bw, cy = (c / bw) | 0;
+      if (flag[c]) { ink += cnt[c]; if (cx < x0) x0 = cx; if (cx > x1) x1 = cx; if (cy < y0) y0 = cy; if (cy > y1) y1 = cy; }
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= bw || ny >= bh) return; const q = ny * bw + nx; if (dil[q] && !lab[q]) { lab[q] = 1; st.push(q); } });
+    }
+    if (x1 < 0 || ink < 20) continue;
+    let px0 = W, py0 = H, px1 = -1, py1 = -1;
+    for (let y = y0 * B; y < Math.min(H, (y1 + 1) * B); y++) for (let x = x0 * B; x < Math.min(W, (x1 + 1) * B); x++) if (res[y * W + x]) { if (x < px0) px0 = x; if (x > px1) px1 = x; if (y < py0) py0 = y; if (y > py1) py1 = y; }
+    if (px1 < 0) continue;
+    const w = px1 - px0 + 1, h = py1 - py0 + 1;
+    if (w < 6 || h < 6) continue;
+    if ((w > W * 0.8 && h < H * 0.02) || (h > H * 0.8 && w < W * 0.02)) continue;                 // scan edge / page border
+    out.push({ x0: px0, y0: py0, x1: px1, y1: py1, ink });
+  }
+  return out.sort((a, b) => b.ink - a.ink);
 }
 
 /* ═════════════ page-level settings: background, size, spacing, margins, numbering ═════════════ */
@@ -637,7 +775,19 @@ async function analyzePage(srcCanvas, opts) {
   };
   if (lum(bg) < 110) invert({ x0: 0, y0: 0, x1: W - 1, y1: H - 1 });                 // dark page: OCR wants dark-on-light
   else panels.forEach(p => { if (lum(p.color) < 100) invert(p); });                  // light-on-dark panels
-  let lines = await ocr(worker, clean, 3);
+  enhanceForOcr(clean);                                                               // even lighting, full-contrast ink
+  const pageSc = W < 2200 ? Math.min(2, 2200 / W) : 1;                                // read small pages enlarged
+  let lines = await ocrAt(worker, clean, 3, pageSc);
+  prog('Double-checking uncertain text…', 0.6);
+  {
+    const weak = lines.filter(l => l.conf < 78 && l.conf >= 12 && /[A-Za-z0-9]/.test(l.text)).sort((a, b) => a.conf - b.conf).slice(0, 100);
+    for (const l of weak) {
+      try {
+        const r = await rereadLine(worker, clean, l);
+        if (r && r.conf > l.conf + 2 && r.text.replace(/\s/g, '').length >= 0.5 * l.text.replace(/\s/g, '').length) { l.text = r.text; l.words = r.words; l.conf = r.conf; }
+      } catch (e) { console.warn('Remake: re-read skipped', e); }                    // never let a re-read stop the remake
+    }
+  }
   lines = lines.filter(l => l.conf > 30 || /[0-9=+]/.test(l.text));
 
   // underline / strikethrough / rule classification
@@ -688,6 +838,37 @@ async function analyzePage(srcCanvas, opts) {
     if (hit.length) { hit.sort((a, b) => Math.min(a.bbox.y0, H - a.bbox.y1) - Math.min(b.bbox.y0, H - b.bbox.y1)); pnLine = hit[0]; lines = lines.filter(l => l !== pnLine); }
   }
 
+  /* 7c ─ anything the page-wide pass skipped: read it on its own, and keep what can't be read as a pixel-exact picture */
+  prog('Checking for missed items…', 0.64);
+  try {
+    const medLh = median(lines.map(l => l.bbox.y1 - l.bbox.y0 + 1)) || 20, covers = [];
+    const addCover = (b, pd) => covers.push({ x0: b.x0 - pd, y0: b.y0 - pd, x1: b.x1 + pd, y1: b.y1 + pd });
+    lines.forEach(l => addCover(l.bbox, Math.max(3, Math.round((l.bbox.y1 - l.bbox.y0) * 0.3))));
+    if (pnLine) addCover(pnLine.bbox, 4);
+    tblBoxes.forEach(b => addCover(b, 4)); ruleBoxes.forEach(b => addCover(b, 3)); vRuleBoxes.forEach(b => addCover(b, 3));
+    const found = findResidualInk(P, mask, covers, panels, thr, medLh).slice(0, 40);
+    let ri = 0;
+    for (const r of found) {
+      prog('Checking for missed items…', 0.64 + 0.04 * (++ri / found.length)); await ENV.yield();
+      const w = r.x1 - r.x0 + 1, h = r.y1 - r.y0 + 1, pd = 6;
+      const box = { x0: Math.max(0, r.x0 - pd), y0: Math.max(0, r.y0 - pd), x1: Math.min(W - 1, r.x1 + pd), y1: Math.min(H - 1, r.y1 + pd) };
+      let got = [];
+      if (h >= 8 && w >= 8) {
+        try {
+          got = (await ocrRegion(worker, clean, box, h <= 90 ? 7 : 6, 48)).filter(l => {
+            const t = l.text.replace(/\s/g, ''), an = (t.match(/[A-Za-z0-9]/g) || []).length;
+            return an >= 1 && an >= 0.5 * t.length && l.conf >= (t.length <= 1 ? 80 : 55);
+          });
+        } catch (e) { got = []; }
+      }
+      if (got.length) got.forEach(l => { l.para = 'rc' + ri; lines.push(l); });
+      else if (r.ink >= 20) {
+        const ib = { x0: Math.max(0, r.x0 - 2), y0: Math.max(0, r.y0 - 2), x1: Math.min(W - 1, r.x1 + 2), y1: Math.min(H - 1, r.y1 + 2) };
+        model.elements.push({ type: 'image', box: ib, canvas: cropCanvas(srcCanvas, ib), z: 1 });
+      }
+    }
+  } catch (e) { console.warn('Remake: missed-item check skipped', e); }
+
   /* 8 ─ maths vs text */
   const mathLines = new Set();
   lines.forEach((l, i) => {
@@ -718,7 +899,7 @@ async function analyzePage(srcCanvas, opts) {
   for (const [, g] of groups) {
     prog('Identifying fonts…', 0.7 + 0.25 * (++gi / groups.size)); await ENV.yield();
     g.sort((a, b) => a.bbox.y0 - b.bbox.y0);
-    const sample = g.filter(l => l.text.replace(/\s/g, '').length >= 5 && l.bbox.x1 - l.bbox.x0 >= 40).sort((a, b) => b.text.length - a.text.length).slice(0, 3)
+    const sample = g.filter(l => l.text.replace(/\s/g, '').length >= 5 && l.bbox.x1 - l.bbox.x0 >= 40).sort((a, b) => b.text.length - a.text.length).slice(0, 4)
       .map(l => ({ text: l.text, canvas: cropCanvas(srcCanvas, { x0: l.bbox.x0 - 1, y0: l.bbox.y0 - 1, x1: l.bbox.x1 + 1, y1: l.bbox.y1 + 1 }) }));
     let f = { font: 'Open Sans', weight: 400, style: 'normal' };
     if (sample.length) f = await matchFont(sample, false);
@@ -917,7 +1098,7 @@ async function fileToCanvas(file) {
   return c;
 }
 
-const SCRemake = { remakeDocument, analyzePage, fileToCanvas, matchFont, fitSize, setWorker, getWorker, ENV, FONT_CANDIDATES, _internal: { detectPageSize, detectBackground, flattenCanvas, decidePageNumbers, contentBounds, snapSpacing, findRuns, detectTables, buildGrid, findPhotoZones, findPanels, mathScore, estimateBg, buildMask, cropCanvas, getPix } };
+const SCRemake = { remakeDocument, analyzePage, fileToCanvas, matchFont, fitSize, setWorker, getWorker, ENV, FONT_CANDIDATES, _internal: { fixWord, joinWords, enhanceForOcr, findResidualInk, detectPageSize, detectBackground, flattenCanvas, decidePageNumbers, contentBounds, snapSpacing, findRuns, detectTables, buildGrid, findPhotoZones, findPanels, mathScore, estimateBg, buildMask, cropCanvas, getPix } };
 root.SCRemake = SCRemake;
 if (typeof module !== 'undefined' && module.exports) module.exports = SCRemake;
 
