@@ -406,8 +406,12 @@ async function getWorker(progress) {
   _workerP = (async () => {
     if (!root.Tesseract) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/ocr/tesseract.min.js'; s.onload = res; s.onerror = () => rej(new Error('OCR engine failed to load')); document.head.appendChild(s); });
     const abs = p => new URL(p, location.href).href;
+    /* A directory corePath makes the worker ask for tesseract-core-*.wasm.js (wasm-in-JS builds we don't ship); a path ending in .js is
+       loaded as-is, and the core then finds its .wasm beside worker.min.js. Pick the SIMD build when the browser can run it. */
+    const simd = (() => { try { return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])); } catch (e) { return false; } })();
+    const coreFile = 'vendor/ocr/tesseract-core' + (simd ? '-simd' : '') + '-lstm.js';
     const w = await root.Tesseract.createWorker('eng', 1, {
-      workerPath: abs('vendor/ocr/worker.min.js'), corePath: abs('vendor/ocr/'), langPath: abs('vendor/ocr/'), gzip: false, workerBlobURL: false,
+      workerPath: abs('vendor/ocr/worker.min.js'), corePath: abs(coreFile), langPath: abs('vendor/ocr/'), gzip: false, workerBlobURL: false,
       logger: m => { if (progress && m && m.status === 'recognizing text') progress.tick && progress.tick(m.progress); }
     });
     await w.setParameters({ preserve_interword_spaces: '1', user_defined_dpi: '200' });
