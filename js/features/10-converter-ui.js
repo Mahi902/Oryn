@@ -43,7 +43,7 @@ function initConverterUI(mode) {
     subEl.textContent = 'Upload your Sugarcane document to add, change or remove watermarks';
   } else if (mode === 'remake') {
     titleEl.innerHTML = '<strong>Remake</strong> from a picture';
-    subEl.textContent = 'Upload a picture or scan of a document — it is rebuilt 1:1 as an editable .scd (text, fonts, tables, lines, images, maths)';
+    subEl.textContent = 'Upload a picture of a document to turn it into an editable one';
     fmt.accept = 'image/*';
     fmt.multiple = true;
   } else if (mode === 'rearrange') {
