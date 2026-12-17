@@ -433,13 +433,124 @@ async function ocr(worker, canvas, psm) {
   return lines.filter(l => l.text.replace(/\s/g, '').length > 0);
 }
 
+/* ═════════════ page-level settings: background, size, spacing, margins, numbering ═════════════ */
+const PAGE_PRESETS = [['a4', 21, 29.7], ['letter', 21.59, 27.94], ['legal', 21.59, 35.56], ['tabloid', 27.94, 43.18], ['executive', 18.41, 26.67]];
+const LINE_SPACINGS = [1, 1.15, 1.5, 2, 2.5, 3];                         // the choices in the editor's Line Spacing menu
+
+/* Page size from the picture's proportions (a picture carries no physical size, so A4 wins the A-series tie). */
+function detectPageSize(w, h) {
+  const land = w > h, r = Math.max(w, h) / Math.min(w, h);
+  let best = null;
+  PAGE_PRESETS.forEach(p => { const pr = p[2] / p[1], d = Math.abs(r - pr) / pr; if (!best || d < best.d) best = { p, d }; });
+  if (best && best.d < 0.02) { const key = best.p[0], pw = best.p[1], ph = best.p[2]; return land ? { key, w: ph, h: pw } : { key, w: pw, h: ph }; }
+  return land ? { key: 'custom', w: +(A4_W_CM * r).toFixed(3), h: A4_W_CM } : { key: 'custom', w: A4_W_CM, h: +(A4_W_CM * r).toFixed(3) };
+}
+
+function solveLS3(rows, ys) {                                            // y = a + b*u + c*v (least squares)
+  let s00 = 0, s01 = 0, s02 = 0, s11 = 0, s12 = 0, s22 = 0, t0 = 0, t1 = 0, t2 = 0;
+  for (let i = 0; i < rows.length; i++) { const u = rows[i][0], v = rows[i][1], y = ys[i]; s00++; s01 += u; s02 += v; s11 += u * u; s12 += u * v; s22 += v * v; t0 += y; t1 += u * y; t2 += v * y; }
+  const det = s00 * (s11 * s22 - s12 * s12) - s01 * (s01 * s22 - s12 * s02) + s02 * (s01 * s12 - s11 * s02);
+  if (Math.abs(det) < 1e-9) return null;
+  return [
+    (t0 * (s11 * s22 - s12 * s12) - s01 * (t1 * s22 - s12 * t2) + s02 * (t1 * s12 - s11 * t2)) / det,
+    (s00 * (t1 * s22 - s12 * t2) - t0 * (s01 * s22 - s12 * s02) + s02 * (s01 * t2 - t1 * s02)) / det,
+    (s00 * (s11 * t2 - t1 * s12) - s01 * (s01 * t2 - t1 * s02) + t0 * (s01 * s12 - s11 * s02)) / det
+  ];
+}
+
+/* Page background: a flat colour, or (when the page fades smoothly) a linear gradient like the editor's own. */
+function detectBackground(P) {
+  const W = P.w, H = P.h, N = 12, cells = [];
+  for (let gy = 0; gy < N; gy++) for (let gx = 0; gx < N; gx++) {
+    const x0 = Math.floor(gx * W / N), x1 = Math.floor((gx + 1) * W / N), y0 = Math.floor(gy * H / N), y1 = Math.floor((gy + 1) * H / N);
+    if (x1 - x0 < 4 || y1 - y0 < 4) continue;
+    cells.push({ u: (x0 + x1) / 2 / W, v: (y0 + y1) / 2 / H, c: estimateBg(P, x0, y0, x1, y1) });
+  }
+  const solid = { type: 'solid' };
+  if (cells.length < 16) return solid;
+  let use = cells, fit = null;
+  for (let it = 0; it < 4; it++) {                                       // robust plane fit: panels, photos and text cells drop out
+    const rows = use.map(c => [c.u, c.v]);
+    fit = [0, 1, 2].map(ch => solveLS3(rows, use.map(c => c.c[ch])));
+    if (fit.some(f => !f)) return solid;
+    const res = cells.map(c => Math.max(...[0, 1, 2].map(k => Math.abs(c.c[k] - (fit[k][0] + fit[k][1] * c.u + fit[k][2] * c.v)))));
+    const sorted = [...res].sort((a, b) => a - b), med = sorted[sorted.length >> 1], lim = Math.max(7, 2.5 * med);
+    use = cells.filter((c, i) => res[i] <= lim);
+    if (use.length < cells.length * 0.5) return solid;
+  }
+  let ch = 0, mag = 0;
+  for (let c = 0; c < 3; c++) { const m = Math.hypot(fit[c][1], fit[c][2]); if (m > mag) { mag = m; ch = c; } }
+  if (mag < 12) return solid;                                            // < 12 levels across the whole page = just a flat page
+  let deg = Math.atan2(fit[ch][1] / W, -fit[ch][2] / H) * 180 / Math.PI; deg = (deg % 360 + 360) % 360;
+  const snap = Math.round(deg / 45) * 45; if (Math.abs(deg - snap) <= 6) deg = snap % 360;
+  const rad = deg * Math.PI / 180, ux = Math.sin(rad), uy = -Math.cos(rad), L = Math.abs(W * ux) + Math.abs(H * uy);
+  const at = (x, y) => [0, 1, 2].map(c => fit[c][0] + fit[c][1] * (x / W) + fit[c][2] * (y / H));
+  const c1 = at(W / 2 - ux * L / 2, H / 2 - uy * L / 2).map(v => clamp(v, 0, 255)), c2 = at(W / 2 + ux * L / 2, H / 2 + uy * L / 2).map(v => clamp(v, 0, 255));
+  const k0 = ux / L, k1 = uy / L, dc = [c2[0] - c1[0], c2[1] - c1[1], c2[2] - c1[2]];
+  let err = 0; use.forEach(c => { const t = (c.u * W - W / 2) * k0 + (c.v * H - H / 2) * k1 + 0.5; err += Math.max(...[0, 1, 2].map(i => Math.abs(c.c[i] - (c1[i] + dc[i] * t)))) ** 2; });
+  if (Math.sqrt(err / use.length) > 8) return solid;                     // not a straight linear fade (vignette, texture...) -> flat
+  // same picture either way; report it the way people write it (running left->right / top->bottom), like the editor's 135deg
+  let a1 = c1, a2 = c2; if (deg >= 270 || deg < 90) { deg = (deg + 180) % 360; a1 = c2; a2 = c1; }
+  return {
+    type: 'gradient', c1: hex(a1[0], a1[1], a1[2]), c2: hex(a2[0], a2[1], a2[2]), angle: Math.round(deg),
+    k0, k1, dc, W, H, delta(x, y) { const t = (x - W / 2) * k0 + (y - H / 2) * k1; return [dc[0] * t, dc[1] * t, dc[2] * t]; }
+  };
+}
+
+/* A copy of the page with the gradient taken out, so every detector below sees one flat background. */
+function flattenCanvas(P, info) {
+  const W = P.w, H = P.h, out = ENV.mk(W, H), g = out.getContext('2d'), id = g.createImageData(W, H), d = id.data, s = P.d;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const j = (y * W + x) * 4, t = (x - W / 2) * info.k0 + (y - H / 2) * info.k1;
+    d[j] = s[j] - info.dc[0] * t; d[j + 1] = s[j + 1] - info.dc[1] * t; d[j + 2] = s[j + 2] - info.dc[2] * t; d[j + 3] = 255;
+  }
+  g.putImageData(id, 0, 0); return out;
+}
+
+/* Line spacing as a multiple of the font size, snapped to what the editor's menu offers. */
+function snapSpacing(r) { let b = LINE_SPACINGS[0]; LINE_SPACINGS.forEach(v => { if (Math.abs(v - r) < Math.abs(b - r)) b = v; }); return String(b); }
+
+/* Box around everything that is real content (panels are backdrops, not content). */
+function contentBounds(model) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1, n = 0;
+  model.elements.forEach(el => {
+    if (el.type === 'rect' || !el.box) return;
+    if (el.type === 'text' && el.text.replace(/\s/g, '').length < 2) return;
+    x0 = Math.min(x0, el.box.x0); y0 = Math.min(y0, el.box.y0); x1 = Math.max(x1, el.box.x1); y1 = Math.max(y1, el.box.y1); n++;
+  });
+  return n ? { x0, y0, x1, y1 } : null;
+}
+
+/* Page numbers: the same number every page + 1, in the same corner. Returns null when there is no pattern. */
+function decidePageNumbers(models, scales) {
+  const total = models.length, cands = [];
+  models.forEach((m, i) => { if (m.pnCand) cands.push({ i, c: m.pnCand }); });
+  if (!cands.length) return null;
+  const votes = {}; cands.forEach(o => { votes[o.c.pos] = (votes[o.c.pos] || 0) + 1; });
+  const pos = Object.keys(votes).sort((a, b) => votes[b] - votes[a])[0], same = cands.filter(o => o.c.pos === pos);
+  const offs = {}; same.forEach(o => { const k = o.c.num - o.i; offs[k] = (offs[k] || 0) + 1; });     // printed number minus page index stays constant
+  const off = +Object.keys(offs).sort((a, b) => offs[b] - offs[a])[0], inl = same.filter(o => o.c.num - o.i === off);
+  const first = inl[0].i, last = inl[inl.length - 1].i, span = last - first + 1;
+  if (total >= 3 && (inl.length < 2 || inl.length < span * 0.5)) return null;
+  const maj = key => inl.filter(o => o.c[key]).length * 2 > inl.length;
+  const sizes = inl.map(o => o.c.sizePx * scales[o.i] * 0.75);
+  return {
+    adopted: new Set(inl.map(o => o.i)), pos, start: inl[0].c.num, pages: (first === 0 && last === total - 1) ? '' : (first === last ? String(first + 1) : (first + 1) + '-' + (last + 1)),
+    size: String(clamp(Math.round(median(sizes)), 6, 48)), color: inl[0].c.color, highlight: inl[0].c.bgHex, formats: [maj('underline') ? 'underline' : '', maj('strike') ? 'strike' : ''].filter(Boolean)
+  };
+}
+
 /* ═══════════════════════ page analysis ═══════════════════════ */
 async function analyzePage(srcCanvas, opts) {
   opts = opts || {}; const prog = opts.progress || (() => { });
-  const W = srcCanvas.width, H = srcCanvas.height, P = getPix(srcCanvas);
+  const W = srcCanvas.width, H = srcCanvas.height, P0 = getPix(srcCanvas);
+  const bgInfo = detectBackground(P0);                                                  // flat colour or linear gradient
+  const grad = bgInfo.type === 'gradient';
+  const flat = grad ? flattenCanvas(P0, bgInfo) : srcCanvas, P = grad ? getPix(flat) : P0;   // detectors see a flat page
   const bg = estimateBg(P, 0, 0, W, H), { mask, dist, thr } = buildMask(P, bg);
-  const model = { W, H, bg, elements: [] };
-  const clean = ENV.mk(W, H); clean.getContext('2d').drawImage(srcCanvas, 0, 0);       // what OCR sees
+  const dl = (x, y) => grad ? bgInfo.delta(x, y) : [0, 0, 0];                           // gradient offset at a point
+  const model = { W, H, bg, elements: [], pageBg: grad ? { type: 'gradient', c1: bgInfo.c1, c2: bgInfo.c2, angle: bgInfo.angle } : { type: 'solid', c1: hex(bg[0], bg[1], bg[2]) }, spacing: [] };
+  const clean = ENV.mk(W, H); clean.getContext('2d').drawImage(flat, 0, 0);            // what OCR sees
   const bgCss = hex(bg[0], bg[1], bg[2]);
   prog('Finding pictures and panels…', 0.1);
 
@@ -458,7 +569,7 @@ async function analyzePage(srcCanvas, opts) {
 
   /* 3 ─ flat coloured panels (outside tables / photos) */
   const panels = findPanels(P, bg, dist, thr).filter(p => !tblBoxes.some(t => boxesOverlap(p, t)) && !photos.some(z => boxesOverlap(p, z)));
-  panels.forEach(p => model.elements.push({ type: 'rect', box: p, color: hex(p.color[0], p.color[1], p.color[2]), z: 0 }));
+  panels.forEach(p => { const d = dl((p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2); model.elements.push({ type: 'rect', box: p, color: hex(p.color[0] + d[0], p.color[1] + d[1], p.color[2] + d[2]), z: 0 }); });
 
   /* 4 ─ pictures */
   photos.forEach(z => {
@@ -473,14 +584,15 @@ async function analyzePage(srcCanvas, opts) {
   for (const t of tables) {
     prog(`Reading table ${++ti} of ${tables.length}…`, 0.25 + 0.25 * (ti / tables.length));
     const grid = buildGrid(t); if (!grid) continue;
-    const thick = median([...t.hs, ...t.vs].map(l => l.t)), lc = (() => { const l = t.hs[0]; const j = (Math.round(l.pos) * W + Math.round((l.s0 + l.s1) / 2)) * 4; return [P.d[j], P.d[j + 1], P.d[j + 2]]; })();
+    const thick = median([...t.hs, ...t.vs].map(l => l.t)), lc = (() => { const l = t.hs[0]; const j = (Math.round(l.pos) * W + Math.round((l.s0 + l.s1) / 2)) * 4, d = dl((l.s0 + l.s1) / 2, l.pos); return [P.d[j] + d[0], P.d[j + 1] + d[1], P.d[j + 2] + d[2]]; })();
     const tb = { type: 'table', box: { x0: t.x0, y0: t.y0, x1: t.x1, y1: t.y1 }, grid, border: { w: Math.max(1, thick), color: hex(lc[0], lc[1], lc[2]) }, cells: [], z: 2 };
     for (const c of grid.cells) {
       const ins = Math.ceil(thick) + 2, ib = { x0: c.x0 + ins, y0: c.y0 + ins, x1: c.x1 - ins, y1: c.y1 - ins };
       const cell = { r: c.r, c: c.c, rs: c.rs, cs: c.cs, w: c.x1 - c.x0, h: c.y1 - c.y0, fill: null, lines: [] };
       if (ib.x1 - ib.x0 < 6 || ib.y1 - ib.y0 < 6) { tb.cells.push(cell); continue; }
       const crop = cropCanvas(srcCanvas, ib), cp = getPix(crop), cbg = estimateBg(cp, 0, 0, cp.w, cp.h);
-      if (Math.max(Math.abs(cbg[0] - bg[0]), Math.abs(cbg[1] - bg[1]), Math.abs(cbg[2] - bg[2])) > 14) cell.fill = hex(cbg[0], cbg[1], cbg[2]);
+      const dd = dl((ib.x0 + ib.x1) / 2, (ib.y0 + ib.y1) / 2);
+      if (Math.max(Math.abs(cbg[0] - bg[0] - dd[0]), Math.abs(cbg[1] - bg[1] - dd[1]), Math.abs(cbg[2] - bg[2] - dd[2])) > 14) cell.fill = hex(cbg[0], cbg[1], cbg[2]);
       const cm = buildMask(cp, cbg), ratio = cm.mask.reduce((a, v) => a + v, 0) / cm.mask.length;
       if (ratio > 0.002) {
         const sc = crop.height < 70 ? 3 : crop.height < 140 ? 2 : 1, big = cropCanvas(srcCanvas, ib, sc);
@@ -543,6 +655,34 @@ async function analyzePage(srcCanvas, opts) {
   });
   vRuleBoxes.filter(rb => !lines.some(l => boxesOverlap(rb, l.bbox, 0))).forEach(rb => { const j = (Math.round((rb.y0 + rb.y1) / 2) * W + Math.round((rb.x0 + rb.x1) / 2)) * 4; model.elements.push({ type: 'rule', box: rb, color: hex(P.d[j], P.d[j + 1], P.d[j + 2]), thick: rb.t, vertical: true, z: 3 }); });
 
+  /* 7a ─ the page-wide pass often skips a lone number, so read the top and bottom strips on their own */
+  const pnBand = H * 0.1, pnIsNum = l => /^\d{1,3}$/.test(l.text.replace(/\s/g, '')), pnInBand = l => l.bbox.y1 < pnBand || l.bbox.y0 > H - pnBand;
+  if (!lines.some(l => pnIsNum(l) && pnInBand(l))) {
+    for (const [by0, by1] of [[Math.floor(H - pnBand), H], [0, Math.ceil(pnBand)]]) {
+      const sc = 2, strip = cropCanvas(clean, { x0: 0, y0: by0, x1: W - 1, y1: by1 - 1 }, sc);
+      const found = [];
+      (await ocr(worker, strip, 6)).forEach(l => {                                       // block mode: sparse mode drops a lone digit
+        if (pnIsNum(l)) { found.push(l); return; }
+        const ws = l.words, h = l.bbox.y1 - l.bbox.y0;                                   // or a number parked at the far end of a header row
+        if (ws.length < 2) return;
+        [[0, ws[1].bbox.x0 - ws[0].bbox.x1], [ws.length - 1, ws[ws.length - 1].bbox.x0 - ws[ws.length - 2].bbox.x1]].forEach(([a, gap]) => {
+          if (/^\d{1,3}$/.test(ws[a].text) && gap > 2.5 * h) found.push({ text: ws[a].text, conf: ws[a].conf, bbox: Object.assign({}, ws[a].bbox), words: [ws[a]], baseline: null, para: 'pn' });
+        });
+      });
+      found.splice(0, found.length, ...found.filter(l => l.conf > 40));
+      found.forEach(l => { ['x0', 'x1'].forEach(k => l.bbox[k] = l.bbox[k] / sc); ['y0', 'y1'].forEach(k => l.bbox[k] = l.bbox[k] / sc + by0); });
+      const ok = found.filter(l => !lines.some(o => boxesOverlap(o.bbox, l.bbox, 0)));
+      if (ok.length) { lines.push(ok[0]); break; }
+    }
+  }
+
+  /* 7b ─ a lone number in the top / bottom band may be the page number (the editor can draw those itself) */
+  let pnLine = null;
+  {
+    const band = pnBand, hit = lines.filter(l => /^\d{1,3}$/.test(l.text.replace(/\s/g, '')) && (l.bbox.y1 < band || l.bbox.y0 > H - band));
+    if (hit.length) { hit.sort((a, b) => Math.min(a.bbox.y0, H - a.bbox.y1) - Math.min(b.bbox.y0, H - b.bbox.y1)); pnLine = hit[0]; lines = lines.filter(l => l !== pnLine); }
+  }
+
   /* 8 ─ maths vs text */
   const mathLines = new Set();
   lines.forEach((l, i) => {
@@ -569,7 +709,7 @@ async function analyzePage(srcCanvas, opts) {
   prog('Identifying fonts…', 0.7);
   // paragraphs = Tesseract's grouping, merged by key
   const groups = new Map(); textLines.forEach(l => { if (!groups.has(l.para)) groups.set(l.para, []); groups.get(l.para).push(l); });
-  let gi = 0;
+  let gi = 0, bodyF = null;
   for (const [, g] of groups) {
     prog('Identifying fonts…', 0.7 + 0.25 * (++gi / groups.size)); await ENV.yield();
     g.sort((a, b) => a.bbox.y0 - b.bbox.y0);
@@ -577,7 +717,8 @@ async function analyzePage(srcCanvas, opts) {
       .map(l => ({ text: l.text, canvas: cropCanvas(srcCanvas, { x0: l.bbox.x0 - 1, y0: l.bbox.y0 - 1, x1: l.bbox.x1 + 1, y1: l.bbox.y1 + 1 }) }));
     let f = { font: 'Open Sans', weight: 400, style: 'normal' };
     if (sample.length) f = await matchFont(sample, false);
-    const paraId = 'p' + gi, sizes = g.map(l => fitSize(l.text, f.font, f.weight, f.style, l.bbox.x1 - l.bbox.x0));
+    if (g.length >= (bodyF ? bodyF.n : 1)) bodyF = { n: g.length, f };
+    const gEls = [], paraId = 'p' + gi, sizes = g.map(l => fitSize(l.text, f.font, f.weight, f.style, l.bbox.x1 - l.bbox.x0));
     const med = median(sizes.filter((s, i) => g[i].text.replace(/\s/g, '').length >= 5));
     g.forEach((l, i) => {
       const len = l.text.replace(/\s/g, '').length, size = (len >= 4 && sizes[i] > 0 && sizes[i] < 400) ? sizes[i] : (med || sizes[i]);
@@ -585,8 +726,21 @@ async function analyzePage(srcCanvas, opts) {
       let baseY; const hasDesc = /[gjpqy,;()\[\]{}|]/.test(l.text);
       if (l.baseline && l.baseline.has_baseline) baseY = (l.baseline.y0 + l.baseline.y1) / 2;
       else baseY = l.bbox.y1 - (hasDesc ? 0.22 * size : 0.02 * size);
-      model.elements.push({ type: 'text', para: paraId, text: l.text, box: l.bbox, font: f.font, weight: f.weight, fstyle: f.style, size, color: hex(col.ink[0], col.ink[1], col.ink[2]), underline: !!l.underline, strike: !!l.strike, baseY, met, z: 5 });
+      const tel = { type: 'text', para: paraId, text: l.text, box: l.bbox, font: f.font, weight: f.weight, fstyle: f.style, size, color: hex(col.ink[0], col.ink[1], col.ink[2]), underline: !!l.underline, strike: !!l.strike, baseY, met, z: 5 };
+      model.elements.push(tel); gEls.push(tel);
     });
+    // baseline-to-baseline distance of neighbouring lines in one paragraph, relative to the font size
+    if (med > 0) for (let i = 1; i < gEls.length; i++) {
+      const a = gEls[i - 1], b = gEls[i], r = (b.baseY - a.baseY) / med;
+      if (r > 0.9 && r < 3.2 && Math.abs(a.box.x0 - b.box.x0) < W * 0.5) model.spacing.push(r);
+    }
+  }
+  if (pnLine) {                                                                          // style the page-number candidate like the rest of the page
+    const f = bodyF ? bodyF.f : { font: 'Open Sans', weight: 400, style: 'normal' }, h = pnLine.bbox.y1 - pnLine.bbox.y0, size = clamp(h / 0.72, 6, 200);
+    const col = inkColor(srcCanvas, pnLine.bbox), met = fontMetrics(f.font, 400, 'normal', size), cx = (pnLine.bbox.x0 + pnLine.bbox.x1) / 2 / W;
+    const color = hex(col.ink[0], col.ink[1], col.ink[2]);
+    const el = { type: 'text', para: 'pn', text: pnLine.text, box: pnLine.bbox, font: f.font, weight: 400, fstyle: 'normal', size, color, underline: !!pnLine.underline, strike: !!pnLine.strike, baseY: pnLine.bbox.y1, met, z: 5 };
+    model.pnCand = { el, num: parseInt(pnLine.text.replace(/\s/g, ''), 10), pos: (pnLine.bbox.y1 < H / 2 ? 'top' : 'bottom') + '-' + (cx < 0.36 ? 'left' : cx > 0.64 ? 'right' : 'center'), sizePx: size, color, bgHex: hex(col.bg[0], col.bg[1], col.bg[2]), underline: !!pnLine.underline, strike: !!pnLine.strike };
   }
   prog('Building document…', 0.97);
   return model;
@@ -632,7 +786,7 @@ async function finishTableText(model, srcCanvas) {
   }
 }
 
-function modelToHtml(model, pageWpx, pageHpx) {
+function modelToHtml(model, pageWpx, pageHpx, mg) {
   const k = pageWpx / model.W, fonts = new Set(), out = [];
   const px = v => (v * k).toFixed(2) + 'px';
   const els = [...model.elements].sort((a, b) => a.z - b.z || a.box.y0 - b.box.y0);
@@ -671,32 +825,75 @@ function modelToHtml(model, pageWpx, pageHpx) {
       out.push(`<div data-remake="text" data-p="${el.para}" style="position:absolute;left:${px(el.box.x0)};top:${top.toFixed(2)}px;height:${L}px;line-height:${L}px;white-space:nowrap;"><span style="font-family:'${el.font}';font-size:${(size * 0.75).toFixed(2)}pt;font-weight:${el.weight};font-style:${el.fstyle};color:${el.color};${el.underline || el.strike ? 'text-decoration:' + [el.underline ? 'underline' : '', el.strike ? 'line-through' : ''].filter(Boolean).join(' ') + ';' : ''}">${esc(el.text)}</span></div>`);
     }
   }
-  return { html: `<div data-remake="page" style="position:relative;width:${pageWpx.toFixed(1)}px;height:${Math.floor(pageHpx - 4)}px;overflow:hidden;">${out.join('')}</div>`, fonts: [...fonts] };
+  const layer = out.join(''), h0 = Math.floor(pageHpx - 4);
+  if (!mg || !(mg.l || mg.t || mg.r || mg.b))
+    return { html: `<div data-remake="page" style="position:relative;width:${pageWpx.toFixed(1)}px;height:${h0}px;overflow:hidden;">${layer}</div>`, fonts: [...fonts] };
+  /* The editor pads each page by its margins and .page-content is the box inside them. The in-flow wrapper is exactly that box
+     (so nothing overflows or paginates); the layer inside is pulled back out to the page corner so every coordinate stays
+     relative to the paper edge, and overflow:clip + a clip margin keeps the margin zone visible without adding scroll height. */
+  const cw = Math.max(1, pageWpx - mg.l - mg.r), ch = Math.max(1, Math.floor(pageHpx - mg.t - mg.b - 4)), clip = Math.ceil(Math.max(mg.l, mg.r, mg.t, mg.b) + 4);
+  return { html: `<div data-remake="page" style="position:relative;width:${cw.toFixed(1)}px;height:${ch}px;overflow:hidden;overflow:clip;overflow-clip-margin:${clip}px;"><div data-remake="layer" style="position:absolute;left:${(-mg.l).toFixed(2)}px;top:${(-mg.t).toFixed(2)}px;width:${pageWpx.toFixed(1)}px;height:${h0}px;overflow:hidden;">${layer}</div></div>`, fonts: [...fonts] };
 }
 
 /* ═══════════════════════ document assembly ═══════════════════════ */
 async function remakeDocument(canvases, opts) {
   opts = opts || {}; const prog = opts.onProgress || (() => { });
-  const pages = [], pageSizes = [], bgs = [];
+  const models = [];
   for (let i = 0; i < canvases.length; i++) {
     const cv = canvases[i];
     const p = (msg, f) => prog(`Page ${i + 1}/${canvases.length} · ${msg}`, (i + f) / canvases.length);
     const model = await analyzePage(cv, Object.assign({}, opts, { progress: p }));
     await finishTableText(model, cv);
-    const ratio = cv.height / cv.width, isA4 = Math.abs(ratio - A4_H_CM / A4_W_CM) < 0.04;
-    const wcm = A4_W_CM, hcm = isA4 ? A4_H_CM : A4_W_CM * ratio;
-    const res = modelToHtml(model, wcm * CM_PX, hcm * CM_PX);
-    pages.push(res.html); pageSizes.push(isA4 ? 0 : ['custom', wcm, +hcm.toFixed(3)]); bgs.push(model.bg);
+    models.push(model);
   }
-  const bg = bgs[0] || [255, 255, 255];
+  prog('Setting up pages…', 0.98);
+
+  /* page size (per page, from the picture's proportions) */
+  const sizes = canvases.map(cv => detectPageSize(cv.width, cv.height));
+  const scales = models.map((m, i) => sizes[i].w * CM_PX / m.W);                         // picture px -> document px
+
+  /* page numbering: adopt the editor's own numbers when the pattern holds, otherwise keep the digits as plain text */
+  const pn = decidePageNumbers(models, scales);
+  models.forEach((m, i) => { if (m.pnCand && !(pn && pn.adopted.has(i))) m.elements.push(m.pnCand.el); });
+
+  /* page margins: where the content of the pages starts and stops (median over pages) */
+  const side = { l: [], t: [], r: [], b: [] };
+  models.forEach((m, i) => {
+    const b = contentBounds(m); if (!b) return;
+    const sx = sizes[i].w / m.W, sy = sizes[i].h / m.H;
+    side.l.push(b.x0 * sx); side.t.push(b.y0 * sy); side.r.push((m.W - 1 - b.x1) * sx); side.b.push((m.H - 1 - b.y1) * sy);
+  });
+  /* Pages rarely fill to the margin on every side (ragged right, a short last page), so take a low percentile of the gaps:
+     the fullest pages show where the text area really ends. A bottom gap that is far larger than the top is just a short page. */
+  const lowPct = a => { if (!a.length) return 0; const q = [...a].sort((x, y) => x - y); return q[Math.floor((q.length - 1) * 0.25)]; };
+  const cmOf = v => clamp(Math.round(v * 10) / 10, 0, 8);
+  const mg = { l: cmOf(lowPct(side.l)), t: cmOf(lowPct(side.t)), r: cmOf(lowPct(side.r)), b: 0 };
+  const gapB = lowPct(side.b); mg.b = cmOf(gapB <= mg.t + 3 ? gapB : mg.t);
+  if (mg.l + mg.r > sizes[0].w * 0.6) { mg.l = 0; mg.r = 0; }
+  if (mg.t + mg.b > sizes[0].h * 0.6) { mg.t = 0; mg.b = 0; }
+  const mgPx = { l: mg.l * CM_PX, t: mg.t * CM_PX, r: mg.r * CM_PX, b: mg.b * CM_PX };
+
+  const pages = [], pageSizes = [];
+  models.forEach((m, i) => {
+    const z = sizes[i];
+    pages.push(modelToHtml(m, z.w * CM_PX, z.h * CM_PX, mgPx).html);
+    pageSizes.push((z.key === 'a4' && z.w === 21 && z.h === 29.7) ? 0 : [z.key, z.w, z.h]);
+  });
+
+  /* page background (first page decides, like the editor's single document-wide setting) and line spacing */
+  const pb = models[0].pageBg, grad = pb.type === 'gradient';
+  const pitch = []; models.forEach(m => m.spacing.forEach(v => pitch.push(v)));
+  const spacing = pitch.length >= 2 ? snapSpacing(median(pitch)) : '1';
+  const f1 = v => String(+v.toFixed(2));
   const title = opts.title || 'Remake';
   return {
     title,
     settings: {
-      margin: '0', marginTop: '0', marginBottom: '0', marginLeft: '0', marginRight: '0',
-      bgType: 'solid', bgColor: hex(bg[0], bg[1], bg[2]), bgColor2: '#e3f2fd', angle: '135', spacing: '1', font: 'Default', zoom: 100, wordSpacing: '0',
+      margin: f1((mg.l + mg.r + mg.t + mg.b) / 4), marginTop: f1(mg.t), marginBottom: f1(mg.b), marginLeft: f1(mg.l), marginRight: f1(mg.r),
+      bgType: grad ? 'gradient' : 'solid', bgColor: pb.c1, bgColor2: grad ? pb.c2 : '#e3f2fd', angle: grad ? String(pb.angle) : '135', spacing, font: 'Default', zoom: 100, wordSpacing: '0',
       watermark: '', wmColor: '#000000', wmFontSize: '72', wmPosition: 'center', wmBold: false, wmFont: '',
-      pnEnabled: false, pnPages: '', pnStart: '1', pnPosition: 'top-center', pnFormats: [], pnSize: '11', pnColor: '#888888', pnHighlight: '#ffffff',
+      pnEnabled: !!pn, pnPages: pn ? pn.pages : '', pnStart: pn ? String(pn.start) : '1', pnPosition: pn ? pn.pos : 'top-center', pnFormats: pn ? pn.formats : [],
+      pnSize: pn ? pn.size : '11', pnColor: pn ? pn.color : '#888888', pnHighlight: pn ? pn.highlight : '#ffffff',
       customMarginsEnabled: false, activeMargins: []
     },
     pages, headers: pages.map(() => ''), footers: pages.map(() => ''),
@@ -715,7 +912,7 @@ async function fileToCanvas(file) {
   return c;
 }
 
-const SCRemake = { remakeDocument, analyzePage, fileToCanvas, matchFont, fitSize, setWorker, getWorker, ENV, FONT_CANDIDATES, _internal: { findRuns, detectTables, buildGrid, findPhotoZones, findPanels, mathScore, estimateBg, buildMask, cropCanvas, getPix } };
+const SCRemake = { remakeDocument, analyzePage, fileToCanvas, matchFont, fitSize, setWorker, getWorker, ENV, FONT_CANDIDATES, _internal: { detectPageSize, detectBackground, flattenCanvas, decidePageNumbers, contentBounds, snapSpacing, findRuns, detectTables, buildGrid, findPhotoZones, findPanels, mathScore, estimateBg, buildMask, cropCanvas, getPix } };
 root.SCRemake = SCRemake;
 if (typeof module !== 'undefined' && module.exports) module.exports = SCRemake;
 
