@@ -962,10 +962,8 @@ function _updateMarginsCore(v) {
 
 function updateIndividualMargins() { const r = _updateIndividualMarginsCore.apply(this, arguments); if (_mgReady) mgAfterMargins(); return r; }
 function _updateIndividualMarginsCore() {
-  const t = parseFloat(document.getElementById('marginTop').value)||2;
-  const b = parseFloat(document.getElementById('marginBottom').value)||2;
-  const l = parseFloat(document.getElementById('marginLeft').value)||2;
-  const r = parseFloat(document.getElementById('marginRight').value)||2;
+  const mv = id => { const v = parseFloat(document.getElementById(id).value); return isNaN(v) ? 2 : v; }; // 0 is a real margin (|| 2 turned it into 2cm)
+  const t = mv('marginTop'), b = mv('marginBottom'), l = mv('marginLeft'), r = mv('marginRight');
   document.querySelectorAll('#editorArea .page').forEach(p => {
     p.style.padding = `${t}cm ${r}cm ${b}cm ${l}cm`;
   });
