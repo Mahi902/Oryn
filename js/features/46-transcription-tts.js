@@ -2,7 +2,7 @@
 /* Transcription — text → speech; the reverse of Dictation. Enabled from Assistive Writing → Transcription.
    While reading: floating panel on wide screens, banner under the toolbar on small screens (Snippets styles, like Dictation). */
 (function(){
-  var LS='sc_transcription_v1',on=false,speaking=false,paused=false,ss=window.speechSynthesis,panel,bar,total=0,idx=0,live='';
+  var LS='sc_transcription_v1',on=false,speaking=false,paused=false,ss=window.speechSynthesis,panel,bar,total=0,idx=0,live='',queue=[],watch=0;
   function $(id){return document.getElementById(id);}
   try{on=JSON.parse(localStorage.getItem(LS)||'{}').enabled===true;}catch(_){}
   function toast(m,t){if(typeof showToast==='function')showToast(m,t||'info');}
@@ -92,7 +92,7 @@
     var sb=$('stStartBtn');if(sb)setIcon(sb.querySelector('.material-symbols-outlined'),speaking?'stop_circle':'volume_up');
     var r=$('tpReadBtn');if(r)r.style.display=on?'':'none';
   }
-  function stop(quiet){if(!ss)return;ss.cancel();speaking=false;paused=false;live='';sync();if(!quiet)toast('Stopped reading','success');}
+  function stop(quiet){if(!ss)return;clearTimeout(watch);queue=[];ss.cancel();speaking=false;paused=false;live='';sync();if(!quiet)toast('Stopped reading','success');}
   function togglePause(){
     if(!speaking)return;
     if(paused){ss.resume();paused=false;}else{ss.pause();paused=true;}
@@ -102,13 +102,24 @@
     if(!ss||!window.SpeechSynthesisUtterance)return toast('Read aloud isn’t supported on this device.','error');
     var q=chunks(gather(sel).trim());
     if(!q.length)return toast('Nothing to read.','error');
-    ss.cancel();total=q.length;idx=0;paused=false;live=q[0];
-    q.forEach(function(c,i){
-      var u=new SpeechSynthesisUtterance(c);u.lang=document.documentElement.lang||navigator.language||'en-US';
-      u.onstart=function(){idx=i;live=c.trim();render();};
-      if(i===q.length-1){u.onend=u.onerror=function(){setTimeout(sync,50);};}
-      ss.speak(u);
+    clearTimeout(watch);if(ss.speaking||ss.pending)ss.cancel();ss.resume();
+    total=q.length;idx=0;paused=false;live=q[0];
+    var lang=/[\u0980-\u09FF]/.test(q.join(' '))?'bn-BD':(document.documentElement.lang||navigator.language||'en-US');
+    var base=lang.split('-')[0].toLowerCase();
+    var voice=ss.getVoices().filter(function(v){return v.lang.replace('_','-').split('-')[0].toLowerCase()===base;})[0];
+    /* queue keeps a reference to each utterance so its events are not lost to garbage collection */
+    queue=q.map(function(c,i){
+      var u=new SpeechSynthesisUtterance(c);u.lang=lang;if(voice)u.voice=voice;
+      u.onstart=function(){clearTimeout(watch);idx=i;live=c.trim();render();};
+      u.onerror=function(e){
+        if(e.error==='canceled'||e.error==='interrupted')return;
+        stop(true);toast('Read aloud failed: '+e.error+' ('+lang+')','error');
+      };
+      if(i===q.length-1)u.onend=function(){setTimeout(sync,50);};
+      return u;
     });
+    queue.forEach(function(u){ss.speak(u);});
+    watch=setTimeout(function(){toast('No speech started. Check that this device has a voice for '+lang+'.','error');},5000);
     speaking=true;sync();showUi(true);
   }
   function toggle(sel){
