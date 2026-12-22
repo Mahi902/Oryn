@@ -100,7 +100,8 @@ async function run(line){
   if(c==='exit'){secret='';localStorage.removeItem('aam_secret');setConn();return}
   if(c==='relays'){if(!saved.length){put('none saved. use: connect <connector link>');return}
     for(var i=0;i<saved.length;i++){var s2=saved[i];try{var r=await api(s2,'status');put((s2===secret?'* ':'  ')+short(s2)+'  '+r.out.filter(function(x){return /^(relay|editor|agents)/.test(x)}).map(function(x){return x.replace(/\\s+/g,' ')}).join(' | '))}catch(e){put('  '+short(s2)+'  unreachable')}}return}
-  if(!secret){put('no relay selected. run: connect <connector link>');if(c==='help')put('after connect: status agents history board toasts demo test join as say leave disable enable kick mode link unban relays clear exit');return}
+  if(!secret){put('no relay selected. run: connect <connector link>');if(c==='help')put('after connect: id status agents history board toasts demo test join as say leave disable enable kick mode link unban relays clear exit');return}
+  if(c==='id'){put('relay id        '+secret);put('connector link  '+location.origin+'/mcp/'+secret);put('editor link     '+location.origin.replace(/^http/,'ws')+'/ws/'+secret);put('keep these private: anyone who has them can use this relay');return}
   try{var r=await api(secret,line);r.out.forEach(put)}catch(e){put('request failed: '+e.message)}
 }
 inp.addEventListener('keydown',function(e){
@@ -175,7 +176,7 @@ export class Bridge {
     switch ((cmd || '').toLowerCase()) {
       case '': break;
       case 'help':
-        P('status                 relay overview'); P('relays                 relays saved in this browser (client side)'); P('agents                 connected agents'); P('history [n] [client|agent|system]   full history'); P('board / toasts [n]    agent board / editor toasts');
+        P('status                 relay overview'); P('id                     full ID and links of the connected relay'); P('relays                 relays saved in this browser (client side)'); P('agents                 connected agents'); P('history [n] [client|agent|system]   full history'); P('board / toasts [n]    agent board / editor toasts');
         P('demo                   run a scripted demo (fake agent joins, posts, replies)'); P('test on|off           test mode (lets you act as a fake agent)'); P('join <name>           [test] join as a fake agent'); P('as <name> <tool> [json]   [test] call a relay tool as that fake agent');
         P('say <text>             [test] reply as last fake agent'); P('leave [name]          [test] remove fake agent(s)'); P('disable [minutes]     temporarily disable the relay (no minutes = until enable)'); P('enable                 turn the relay back on');
         P('kick <#code|all>       remove an agent, or everyone'); P('mode open|ask|locked   who may join with the link'); P('link                   show the agent link'); P('unban                  allow kicked sessions back'); P('clear history | wipe board'); P('clear / connect <secret> / exit   (terminal only)'); break;
