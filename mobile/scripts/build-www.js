@@ -7,7 +7,8 @@ const out = path.resolve(__dirname, '../www');
 const skip = new Set(['.git', '.github', 'mobile', 'archive']);
 
 // Assets are already inside the APK, so the service worker is switched off.
-const head = '<script>try{delete Navigator.prototype.serviceWorker}catch(e){}</script>';
+const native = fs.readFileSync(path.resolve(__dirname, '../native.js'), 'utf8');
+const head = '<script>try{delete Navigator.prototype.serviceWorker}catch(e){}\n' + native + '</script>';
 
 function copy(from, to) {
   if (fs.statSync(from).isDirectory()) {
