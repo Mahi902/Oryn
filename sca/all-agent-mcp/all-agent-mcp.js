@@ -2779,52 +2779,39 @@
 
   // ── v2.0.67: /speak — one agent at a time says a short message aloud ──
   const SPEAK_MAX = 200;
-  let aamSpeech = null; // {id, name, u, at, watch} while a /speak message is playing
+  let aamSpeech = null; // {id, name} while a /speak message is playing
   const speakOn = a => !!((a && a.ov && a.ov.speaking !== undefined) ? a.ov.speaking : cfg.speaking);
-  function aamSpeechEnd(u){ if(aamSpeech && aamSpeech.u === u){ clearTimeout(aamSpeech.watch); aamSpeech = null; } }
   function aamSpeechStop(){
     if(!aamSpeech) return;
-    clearTimeout(aamSpeech.watch); aamSpeech = null;
-    try { window.speechSynthesis.cancel(); } catch(e){}
+    aamSpeech = null;
+    try { window.SCTranscribe.stop(true); } catch(e){}
   }
   // cut a message off if the agent saying it has just lost the permission
   function aamSpeechRecheck(){ if(aamSpeech && aamSpeech.id && !speakOn(agents.get(aamSpeech.id))) aamSpeechStop(); }
 
-  reg('speak', 'rest', 'action', 'speak <message> — say a short message (up to ' + SPEAK_MAX + ' characters) out loud on the person\'s device. Needs the Speaking permission (Agent Permissions) and Transcription turned on (Assistive Writing). Only one voice at a time: if another agent or read aloud is speaking, nothing is queued and the reply says so, so try again later.', (txt) => {
+  reg('speak', 'rest', 'action', 'speak <message> — say a short message (up to ' + SPEAK_MAX + ' characters) out loud on the person\'s device, starting with "<your name> said". They can pause or cancel it. Needs the Speaking permission (Agent Permissions) and Transcription turned on (Assistive Writing). Only one voice at a time: if another agent or read aloud is speaking, nothing is queued and the reply says so, so try again later.', (txt) => {
     const agent = manualMode ? null : curAgent;
     if(!manualMode && !speakOn(agent)) return 'Permission denied: Speaking is turned off for you. Ask the user to turn on "Speaking" at the bottom of Agent Permissions.';
     const msg = stripWrappingQuotes(String(txt || '').trim()).replace(/\s+/g, ' ').trim();
     if(!msg) return 'Usage: speak <message>.';
     const ss = window.speechSynthesis;
-    if(!window.SCTranscribe || !ss || !window.SpeechSynthesisUtterance) return 'Not spoken: speech is not supported on this device or editor version.';
+    if(!window.SCTranscribe || !window.SCTranscribe.say || !ss || !window.SpeechSynthesisUtterance) return 'Not spoken: speech is not supported on this device or editor version.';
     if(aamBoxChk('awTranscription') !== true) return 'Not spoken: Transcription is off. Ask the user to turn it on in the sidebar under Assistive Writing.';
     if(msg.length > SPEAK_MAX) return 'Not spoken: the message is too long (' + msg.length + ' characters, the limit is ' + SPEAK_MAX + '). Shorten it and try again.';
     // a finished or dropped message does not always fire its end event
-    if(aamSpeech && !ss.speaking && !ss.pending) aamSpeechEnd(aamSpeech.u);
+    if(aamSpeech && !ss.speaking && !ss.pending) aamSpeech = null;
     if(aamSpeech) return (agent && aamSpeech.id === agent.id)
       ? 'Not spoken: your previous message is still being read out. Try again when it has finished.'
       : 'Not spoken: ' + aamSpeech.name + ' is speaking right now. Try again in a few seconds.';
     if(ss.speaking || ss.pending) return 'Not spoken: the editor is already reading something aloud. Try again later.';
     if(window.SCDictate && window.SCDictate.isActive()) return 'Not spoken: Dictation is listening and would type your words into the document. Try again later.';
-    const u = new SpeechSynthesisUtterance(msg);
-    const lang = /[\u0980-\u09FF]/.test(msg) ? 'bn-BD' : (document.documentElement.lang || navigator.language || 'en-US');
-    const base = lang.split('-')[0].toLowerCase();
-    const voice = ss.getVoices().filter(v => v.lang.replace('_', '-').split('-')[0].toLowerCase() === base)[0];
-    u.lang = lang; if(voice) u.voice = voice;
-    u.onstart = () => { if(aamSpeech && aamSpeech.u === u) clearTimeout(aamSpeech.watch); };
-    u.onend = () => aamSpeechEnd(u);
-    u.onerror = (e) => {
-      aamSpeechEnd(u);
-      if(e.error !== 'canceled' && e.error !== 'interrupted') hostToast('Speaking failed: ' + e.error + ' (' + lang + ')', 'error');
-    };
-    aamSpeech = {id: agent ? agent.id : '', name: agent ? agent.name + (agent.code ? ' #' + agent.code : '') : 'the user\'s /speak message', u, at: Date.now()};
-    aamSpeech.watch = setTimeout(() => {
-      if(!aamSpeech || aamSpeech.u !== u) return;
-      aamSpeechStop();
-      hostToast('No speech started. Check that this device has a voice for ' + lang + '.', 'error');
-    }, 5000);
-    ss.resume(); ss.speak(u);
-    return 'Speaking: "' + msg + '"';
+    const name = agent ? agent.name : 'You';
+    const mine = {id: agent ? agent.id : '', name: agent ? agent.name + (agent.code ? ' #' + agent.code : '') : 'the user\'s /speak message'};
+    aamSpeech = mine;
+    if(!window.SCTranscribe.say(msg, name, () => { if(aamSpeech === mine) aamSpeech = null; })){
+      aamSpeech = null; return 'Not spoken: the editor could not start reading. Try again later.';
+    }
+    return 'Speaking: "' + name + ' said, ' + msg + '"';
   });
 
   // ── v2.0.40: Font chooser — document font, online fonts, custom fonts ─

@@ -2,7 +2,8 @@
 /* Transcription — text → speech; the reverse of Dictation. Enabled from Assistive Writing → Transcription.
    While reading: floating panel on wide screens, banner under the toolbar on small screens (Snippets styles, like Dictation). */
 (function(){
-  var LS='sc_transcription_v1',on=false,speaking=false,paused=false,ss=window.speechSynthesis,panel,bar,total=0,idx=0,live='',queue=[],watch=0;
+  var LS='sc_transcription_v1',on=false,speaking=false,paused=false,ss=window.speechSynthesis,panel,bar,total=0,idx=0,live='',queue=[],watch=0,who='',done=null;
+  function finish(){var f=done;done=null;who='';if(f)f();}
   function $(id){return document.getElementById(id);}
   try{on=JSON.parse(localStorage.getItem(LS)||'{}').enabled===true;}catch(_){}
   function toast(m,t){if(typeof showToast==='function')showToast(m,t||'info');}
@@ -62,7 +63,9 @@
   }
   function render(){
     if(!panel)return;
-    var label=paused?'Paused':'Reading…',pos=total>1?' '+Math.min(idx+1,total)+'/'+total:'';
+    var label=(who?who+' · ':'')+(paused?'Paused':'Reading…'),pos=total>1?' '+Math.min(idx+1,total)+'/'+total:'';
+    $('stStop').lastChild.textContent=who?'Cancel':'Stop';
+    $('stBarStop').lastChild.textContent=who?'Cancel':'Stop';
     var t=live.length>90?live.slice(0,90)+'…':live;
     $('stStatus').textContent=label+pos;
     $('stLive').textContent=paused?'Paused — tap to resume':(t||label);
@@ -81,7 +84,7 @@
   /* ── state sync ── */
   function sync(){
     speaking=!!(ss&&(ss.speaking||ss.pending));
-    if(!speaking){paused=false;showUi(false);}
+    if(!speaking){paused=false;showUi(false);finish();}
     var b=$('tbTranscribeBtn');
     if(b){b.style.display=on?'':'none';b.classList.toggle('active',speaking);b.setAttribute('aria-pressed',speaking?'true':'false');
       setIcon(b.querySelector('.material-symbols-outlined'),speaking?'stop_circle':'volume_up');
@@ -92,7 +95,7 @@
     var sb=$('stStartBtn');if(sb)setIcon(sb.querySelector('.material-symbols-outlined'),speaking?'stop_circle':'volume_up');
     var r=$('tpReadBtn');if(r)r.style.display=on?'':'none';
   }
-  function stop(quiet){if(!ss)return;clearTimeout(watch);queue=[];ss.cancel();speaking=false;paused=false;live='';sync();if(!quiet)toast('Stopped reading','success');}
+  function stop(quiet){if(!ss)return;clearTimeout(watch);queue=[];ss.cancel();speaking=false;paused=false;live='';finish();sync();if(!quiet)toast('Stopped reading','success');}
   function togglePause(){
     if(!speaking)return;
     if(paused){ss.resume();paused=false;}else{ss.pause();paused=true;}
@@ -102,6 +105,17 @@
     if(!ss||!window.SpeechSynthesisUtterance)return toast('Read aloud isn’t supported on this device.','error');
     var q=chunks(gather(sel).trim());
     if(!q.length)return toast('Nothing to read.','error');
+    finish();play(q);
+  }
+  /* A short message from someone else (an add-on agent), shown in the same panel / banner.
+     Returns false instead of interrupting anything that is already being read. */
+  function say(text,name,onDone){
+    if(!on||!ss||!window.SpeechSynthesisUtterance||ss.speaking||ss.pending)return false;
+    var q=chunks((name+' said, '+text).trim());
+    if(!q.length)return false;
+    finish();who=name;done=onDone||null;play(q);return true;
+  }
+  function play(q){
     clearTimeout(watch);if(ss.speaking||ss.pending)ss.cancel();ss.resume();
     total=q.length;idx=0;paused=false;live=q[0];
     var lang=/[\u0980-\u09FF]/.test(q.join(' '))?'bn-BD':(document.documentElement.lang||navigator.language||'en-US');
@@ -119,7 +133,7 @@
       return u;
     });
     queue.forEach(function(u){ss.speak(u);});
-    watch=setTimeout(function(){toast('No speech started. Check that this device has a voice for '+lang+'.','error');},5000);
+    watch=setTimeout(function(){if(who)stop(true);toast('No speech started. Check that this device has a voice for '+lang+'.','error');},5000);
     speaking=true;sync();showUi(true);
   }
   function toggle(sel){
@@ -132,6 +146,6 @@
   if(typeof _t==='function')window.toggleAssistiveWriting=function(){var r=_t.apply(this,arguments);sync();return r;};
   window.addEventListener('pagehide',function(){try{ss.cancel();}catch(_){}});
   document.addEventListener('visibilitychange',function(){if(document.hidden)stop(true);});
-  window.SCTranscribe={toggle:toggle,start:start,stop:stop,pause:togglePause,setEnabled:setEnabled,isActive:function(){return speaking;}};
+  window.SCTranscribe={toggle:toggle,start:start,say:say,stop:stop,pause:togglePause,setEnabled:setEnabled,isActive:function(){return speaking;}};
   sync();
 })();
