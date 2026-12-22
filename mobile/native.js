@@ -1,56 +1,51 @@
-// Native behaviour for the Android app. Injected into every page by build-www.js.
+// Android-only behaviour. Injected into every page of the APK by build-www.js.
 (function () {
-  var cap = window.Capacitor;
-  try { cap = cap || window.top.Capacitor; } catch (e) {}
+  const cap = window.Capacitor || (window.top && window.top.Capacitor);
   if (!cap || !cap.isNativePlatform()) return;
-  var P = cap.Plugins;
+  const { App, Filesystem, Share } = cap.Plugins;
 
-  // Android Back: go back inside Oryn, leave the app only from the first screen.
+  // Back button: go back a step, leave the app only from the first screen.
   if (window === window.top) {
-    P.App.addListener('backButton', function (e) {
-      if (e.canGoBack) history.back(); else P.App.exitApp();
+    App.addListener('backButton', ({ canGoBack }) => {
+      if (canGoBack) history.back(); else App.exitApp();
     });
   }
 
-  // WebView ignores <a download> for blob/data URLs, so hand the file to the share sheet.
-  function save(a) {
-    var name = (a.getAttribute('download') || 'oryn-file').replace(/[\\/:*?"<>|]/g, '_');
-    fetch(a.href)
-      .then(function (r) { return r.blob(); })
-      .then(function (blob) {
-        return new Promise(function (ok, no) {
-          var reader = new FileReader();
-          reader.onload = function () { ok(reader.result.split(',')[1]); };
-          reader.onerror = no;
-          reader.readAsDataURL(blob);
-        });
-      })
-      .then(function (data) {
-        return P.Filesystem.writeFile({ path: name, data: data, directory: 'CACHE' });
-      })
-      .then(function (file) {
-        return P.Share.share({ title: name, files: [file.uri] })
-          .catch(function () {}); // user closed the share sheet
-      })
-      .catch(function (err) { alert('Could not save ' + name + ': ' + (err.message || err)); });
-  }
-  function isFile(a) {
-    return a && a.hasAttribute('download') && /^(blob|data):/.test(a.href);
+  // The WebView ignores <a download>, so write the file and open the share sheet.
+  const toBase64 = blob => new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result.slice(r.result.indexOf(',') + 1));
+    r.onerror = () => rej(r.error);
+    r.readAsDataURL(blob);
+  });
+
+  async function save(blobPromise, name) {
+    try {
+      const data = await toBase64(await blobPromise);
+      const { uri } = await Filesystem.writeFile({
+        path: name.replace(/[\\/:*?"<>|]/g, '_'), data, directory: 'CACHE'
+      });
+      await Share.share({ title: name, files: [uri] });
+    } catch (e) {
+      if (!/cancel/i.test(e && e.message)) alert('Could not save ' + name + ': ' + e.message);
+    }
   }
 
-  // Scripted a.click() on a link that may not be in the page.
-  var click = HTMLAnchorElement.prototype.click;
+  function handle(a) {
+    if (!a || !a.hasAttribute('download') || !/^(blob|data):/.test(a.href)) return false;
+    // fetch starts now, before the page can revoke the blob URL.
+    save(fetch(a.href).then(r => r.blob()), a.download || 'oryn-file');
+    return true;
+  }
+
+  // Links created in code and clicked without being on the page.
+  const click = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function () {
-    if (isFile(this)) save(this); else click.call(this);
+    if (!handle(this)) click.call(this);
   };
-  // Taps and dispatched click events.
-  document.addEventListener('click', function (e) {
-    var a = e.target.closest && e.target.closest('a');
-    if (isFile(a)) { e.preventDefault(); save(a); }
+  // Links the user taps (or that receive a dispatched click).
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('a');
+    if (handle(a)) e.preventDefault();
   }, true);
-  var dispatch = HTMLAnchorElement.prototype.dispatchEvent;
-  HTMLAnchorElement.prototype.dispatchEvent = function (ev) {
-    if (ev.type === 'click' && !this.isConnected && isFile(this)) { save(this); return false; }
-    return dispatch.call(this, ev);
-  };
 })();

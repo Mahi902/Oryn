@@ -31,4 +31,5 @@ fs.rmSync(out, { recursive: true, force: true });
 copy(root, out);
 // The app opens straight into app.html, not the website landing page.
 fs.copyFileSync(path.join(out, 'app.html'), path.join(out, 'index.html'));
+fs.copyFileSync(path.resolve(__dirname, '../native.js'), path.join(out, 'native.js'));
 console.log('Built', out);
