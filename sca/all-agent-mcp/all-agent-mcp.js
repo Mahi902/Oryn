@@ -7755,19 +7755,19 @@
     const section = document.createElement('div');
     section.className = 'sb-section aam-root'; section.id = 'aamSbSection';
     section.setAttribute('data-aam-ui', '1'); section.dataset.sugarcaneAddon = 'all-agent-mcp';
-    const item = (k, ic, t, sub, badge) => '<button type="button" class="mbtn sec aam-mi" data-m="' + k + '"><span class="aam-mi-ic">' + icon(ic) + '</span><span class="aam-mi-t"><b>' + t + '</b><em>' + sub + '</em></span>' +
-      (badge ? '<i class="aam-badge" id="' + badge + '" style="display:none"></i>' : '') + '<span class="aam-mi-go">' + icon('chevR') + '</span></button>';
+    const item = (k, t, sub, badge) => '<button type="button" class="aw-row aam-mi" data-m="' + k + '"><span class="aam-mi-t"><span class="aw-row-label">' + t + '</span><span class="aw-row-sub">' + sub + '</span></span>' +
+      (badge ? '<i class="aam-badge" id="' + badge + '" style="display:none"></i>' : '') + '<span class="material-symbols-outlined aam-mi-go">chevron_right</span></button>';
     section.innerHTML =
       '<div class="aw-header" id="aamSbHead"><span class="aw-header-label aw-label-blue">Agents</span><div class="aw-header-right"><span class="material-symbols-outlined aw-chevron" id="aamSbChevron">expand_more</span></div></div>' +
       '<div class="aw-dropdown" id="aamSbDropdown"><div class="aw-inner" id="aamCard">' +
-        '<div class="sb-toggle-row"><span class="sb-toggle-label" id="aamSbState"></span>' +
+        '<div class="aw-row"><span class="aw-row-label" id="aamSbState"></span>' +
           swHtml('id="aamMasterToggle" title="Master switch: off stops everything"', cfg.enabled) + '</div>' +
         '<div class="aam-menu" id="aamMenu">' +
-          item('list', 'users', 'Agent List', 'Who is connected', 'aamBadgeList') +
-          item('chat', 'chat', 'Agent Chat', 'Messages and the Agent Board', 'aamBadgeChat') +
-          item('history', 'history', 'Agent History', 'Everything agents did') +
-          item('perms', 'shield', 'Agent Permissions', 'What each agent may do') +
-          item('config', 'sliders', 'Agent Configurations', 'Relay and joining') +
+          item('list', 'Agent List', 'Who is connected', 'aamBadgeList') +
+          item('chat', 'Agent Chat', 'Messages and the Agent Board', 'aamBadgeChat') +
+          item('history', 'Agent History', 'Everything agents did') +
+          item('perms', 'Agent Permissions', 'What each agent may do') +
+          item('config', 'Agent Configurations', 'Relay and joining') +
         '</div></div></div>';
     const collapseBtn = sidebar.querySelector('.collapse-btn');
     if(collapseBtn) sidebar.insertBefore(section, collapseBtn); else sidebar.appendChild(section);
@@ -7819,7 +7819,7 @@
     workEl = document.createElement('div');
     workEl.id = 'aamBanner'; workEl.className = 'sc-top-banner aam-banner';
     workEl.setAttribute('data-aam-ui', '1'); workEl.dataset.sugarcaneAddon = 'all-agent-mcp';
-    workEl.innerHTML = '<span class="aam-banner-ic">' + icon('hub') + '</span><span class="aam-working-spin"></span>' +
+    workEl.innerHTML = '<span class="material-symbols-outlined aam-banner-ic">smart_toy</span><span class="aam-working-spin"></span>' +
       '<div class="aam-working-text"><b class="aam-working-title"></b><span class="aam-working-sub"></span></div>' +
       '<button type="button" class="sc-top-banner-btn aam-banner-btn" id="aamBannerChat">Agent Chat</button>' +
       '<button type="button" class="sc-top-banner-btn aam-working-stop">Stop</button>';
@@ -7844,7 +7844,7 @@
     else if(bridgeStatus === 'connected'){ title = 'All Agent MCP · connected'; sub = names.length ? activeAgents().map(agentTag).join(', ') + (names.length > 1 ? ' are here' : ' is here') : 'Waiting for an agent to connect'; }
     else if(bridgeStatus === 'connecting' || bridgeStatus === 'retry'){ state = 'wait-conn'; title = 'All Agent MCP · connecting…'; sub = 'Reaching the relay'; }
     else if(bridgeStatus === 'badurl'){ state = 'off'; title = 'All Agent MCP · not set up'; sub = 'Add your relay Worker URL in Agent Configurations'; }
-    else { state = 'off'; title = 'All Agent MCP · disconnected'; sub = 'Agents cannot reach this editor — tap Connect'; }
+    else { state = 'off'; title = 'All Agent MCP · disconnected'; sub = 'Connect in Agent Configurations'; }
     el.dataset.state = state;
     el.style.setProperty('--ag', '#fff');
     el.querySelector('.aam-working-title').textContent = title;
