@@ -6778,7 +6778,7 @@
       const box = document.createElement('div');
       box.className = 'aam-cmdblock aam-clickgate';
       box.innerHTML = '<div class="aam-clickgate-notice"><span class="material-symbols-outlined">ads_click</span>' + (curAgent ? curAgent.name : 'An agent') + ' wants to keep operating the UI — approve another ' + CLICK_BATCH + ' actions?</div>' +
-        '<div class="aam-approve-row"><button type="button" class="aam-approve-btn aam-approve-clicks">Approve ' + CLICK_BATCH + ' actions</button><button type="button" class="aam-approve-btn aam-deny-all">Deny</button></div>';
+        '<div class="aam-approve-row"><button type="button" class="aam-approve-btn mbtn danger-btn aam-approve-clicks">Approve ' + CLICK_BATCH + ' actions</button><button type="button" class="aam-approve-btn mbtn sec aam-deny-all">Deny</button></div>';
       openChatForPrompt(); msgsEl.appendChild(box); msgsEl.scrollTop = msgsEl.scrollHeight;
       const done = v => { afterPrompt(); pendingStop = null; const r = box.querySelector('.aam-approve-row'); if(r) r.remove(); if(!v) box.classList.add('aam-cmdblock-denied'); resolve(v); };
       pendingStop = () => done(false);
@@ -6996,16 +6996,15 @@
 
   // Modal framework
   const modals = {};
-  function themeAttr(el){ if(cfg.theme === 'light' || cfg.theme === 'dark') el.dataset.theme = cfg.theme; else delete el.dataset.theme; }
+  function themeAttr(el){ delete el.dataset.theme; }
   function applyTheme(){ document.querySelectorAll('.aam-overlay, .aam-float, .aam-joinstack, .aam-guide-modal').forEach(themeAttr); }
   function makeModal(key, title, ic, wide){
     const ov = document.createElement('div');
-    ov.className = 'aam-overlay aam-root';
+    ov.className = 'modal aam-overlay aam-root';
     ov.setAttribute('data-aam-ui', '1'); ov.dataset.sugarcaneAddon = 'all-agent-mcp';
-    ov.innerHTML = '<div class="aam-modal' + (wide ? ' aam-wide' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(title) + '">' +
-      '<div class="aam-grab" aria-hidden="true"></div>' +
-      '<div class="aam-mhead"><span class="aam-mic">' + icon(ic) + '</span><div class="aam-mtitle"><b>' + esc(title) + '</b><span class="aam-msub"></span></div>' +
-      '<button type="button" class="aam-x" aria-label="Close">' + icon('close') + '</button></div>' +
+    ov.innerHTML = '<div class="mbox aam-modal' + (wide ? ' aam-wide' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(title) + '">' +
+            '<div class="aam-mhead"><span class="aam-mic">' + icon(ic) + '</span><div class="aam-mtitle"><b class="mtitle">' + esc(title) + '</b><span class="aam-msub"></span></div>' +
+      '<button type="button" class="mclose aam-x" aria-label="Close">' + '<span class="material-symbols-outlined">close</span>' + '</button></div>' +
       '<div class="aam-mbody"></div></div>';
     document.body.appendChild(ov); themeAttr(ov);
     const m = {key, el: ov, body: ov.querySelector('.aam-mbody'), sub: ov.querySelector('.aam-msub'), open: false, render: null, _down: false, _t: null};
@@ -7019,7 +7018,8 @@
     if(!cfg.enabled) return;
     const m = modals[key]; if(!m) return;
     Object.keys(modals).forEach(k => { if(k !== key && modals[k].open) closeModal(k, true); });
-    clearTimeout(m._t); m.el.classList.remove('closing'); m.el.classList.add('show'); m.open = true;
+    clearTimeout(m._t); m.el.classList.remove('modal-closing'); m.el.classList.add('open'); m.open = true;
+    requestAnimationFrame(() => requestAnimationFrame(() => { if(m.open) m.el.classList.add('modal-visible'); }));
     themeAttr(m.el);
     if(m.render) m.render();
     if(m.onOpen) m.onOpen();
@@ -7029,9 +7029,9 @@
     m.open = false;
     if(m.onClose) m.onClose();
     clearTimeout(m._t);
-    if(instant){ m.el.classList.remove('show', 'closing'); return; }
-    m.el.classList.add('closing');
-    m._t = setTimeout(() => m.el.classList.remove('show', 'closing'), 170);
+    if(instant){ m.el.classList.remove('open', 'modal-visible', 'modal-closing'); return; }
+    m.el.classList.add('modal-closing'); m.el.classList.remove('modal-visible');
+    m._t = setTimeout(() => m.el.classList.remove('open', 'modal-closing'), 300);
   }
   function closeAllModals(){ Object.keys(modals).forEach(k => closeModal(k, true)); }
   function refreshModal(key){
@@ -7048,10 +7048,10 @@
   function aamConfirm(title, msg, okLabel, danger){
     return new Promise(res => {
       const ov = document.createElement('div');
-      ov.className = 'aam-overlay aam-confirm aam-root show';
+      ov.className = 'modal open modal-visible aam-overlay aam-confirm aam-root';
       ov.setAttribute('data-aam-ui', '1'); ov.dataset.sugarcaneAddon = 'all-agent-mcp';
-      ov.innerHTML = '<div class="aam-modal aam-small" role="alertdialog" aria-label="' + esc(title) + '"><div class="aam-cbody"><b>' + esc(title) + '</b><p>' + esc(msg) + '</p></div>' +
-        '<div class="aam-cact"><button type="button" class="aam-btn" data-r="0">Cancel</button><button type="button" class="aam-btn ' + (danger ? 'aam-btn-danger' : 'aam-btn-primary') + '" data-r="1">' + esc(okLabel || 'OK') + '</button></div></div>';
+      ov.innerHTML = '<div class="mbox aam-modal aam-small" role="alertdialog" aria-label="' + esc(title) + '"><div class="aam-cbody"><b>' + esc(title) + '</b><p>' + esc(msg) + '</p></div>' +
+        '<div class="aam-cact"><button type="button" class="aam-btn mbtn sec" data-r="0">Cancel</button><button type="button" class="aam-btn mbtn sec ' + (danger ? 'aam-btn-danger' : 'aam-btn-primary') + '" data-r="1">' + esc(okLabel || 'OK') + '</button></div></div>';
       document.body.appendChild(ov); themeAttr(ov);
       const onKey = e => { if(e.key === 'Escape'){ e.stopPropagation(); done(false); } };
       const done = v => { ov.remove(); document.removeEventListener('keydown', onKey, true); res(v); };
@@ -7060,7 +7060,7 @@
       setTimeout(() => { const b = ov.querySelector('[data-r="0"]'); if(b) b.focus(); }, 0);
     });
   }
-  const swHtml = (attr, on, dis) => '<label class="aam-sw"><input type="checkbox" ' + attr + (on ? ' checked' : '') + (dis ? ' disabled' : '') + '><span></span></label>';
+  const swHtml = (attr, on, dis) => '<label class="toggle-switch"><input type="checkbox" ' + attr + (on ? ' checked' : '') + (dis ? ' disabled' : '') + '><span class="toggle-slider"></span></label>';
   const attrEsc = s => esc(s).replace(/"/g, '&quot;');
 
   function approveAgent(a){
@@ -7139,10 +7139,10 @@
     const m = makeModal('chat', 'Agent Chat', 'chat', true);
     m.body.classList.add('aam-chatbody');
     m.body.innerHTML =
-      '<div class="aam-tabs2" role="tablist">' +
-        '<button type="button" class="on" data-t="chat" role="tab">Chat</button>' +
-        '<button type="button" data-t="board" role="tab">Agent Board<i class="aam-badge" id="aamBoardBadge" style="display:none"></i></button>' +
-        '<button type="button" data-t="manage" role="tab">Manage</button>' +
+      '<div class="scf-seg aam-tabs2" role="tablist">' +
+        '<button type="button" class="scf-seg-btn on" data-t="chat" role="tab">Chat</button>' +
+        '<button type="button" class="scf-seg-btn" data-t="board" role="tab">Agent Board<i class="aam-badge" id="aamBoardBadge" style="display:none"></i></button>' +
+        '<button type="button" class="scf-seg-btn" data-t="manage" role="tab">Manage</button>' +
       '</div>' +
       '<div class="aam-pane on" data-p="chat"><div class="aam-panebar"><span>Messages with your agents</span><button type="button" class="aam-ibtn" data-unclip="chat" title="Unclip into a floating window">' + icon('popout') + '</button></div><div class="aam-host" data-host="chat"></div></div>' +
       '<div class="aam-pane" data-p="board"><div class="aam-panebar"><span>Agents talk to each other here</span><button type="button" class="aam-ibtn" data-unclip="board" title="Unclip into a floating window">' + icon('popout') + '</button></div><div class="aam-host" data-host="board"></div></div>' +
@@ -7180,7 +7180,7 @@
       const host = m.body.querySelector('[data-host="' + kind + '"]'), view = kind === 'chat' ? chatView : boardView;
       const fl = !!(floats[kind] && floats[kind].open);
       if(fl){
-        if(!host.querySelector('.aam-floating-note')) host.innerHTML = '<div class="aam-floating-note">' + icon('popout') + '<p>' + (kind === 'chat' ? 'Agent Chat' : 'Agent Board') + ' is floating over the editor.</p><button type="button" class="aam-btn aam-btn-primary" data-dock="' + kind + '">Dock back</button></div>';
+        if(!host.querySelector('.aam-floating-note')) host.innerHTML = '<div class="aam-floating-note">' + icon('popout') + '<p>' + (kind === 'chat' ? 'Agent Chat' : 'Agent Board') + ' is floating over the editor.</p><button type="button" class="aam-btn mbtn primary aam-btn-primary" data-dock="' + kind + '">Dock back</button></div>';
       } else if(view.parentNode !== host){ host.innerHTML = ''; host.appendChild(view); }
     });
   }
@@ -7225,7 +7225,7 @@
   function floatWin(kind){
     if(floats[kind]) return floats[kind];
     const el = document.createElement('div');
-    el.className = 'aam-float aam-root aam-float-' + kind;
+    el.className = 'sc-surface aam-float aam-root aam-float-' + kind;
     el.setAttribute('data-aam-ui', '1'); el.dataset.sugarcaneAddon = 'all-agent-mcp';
     el.innerHTML = '<div class="aam-fhead"><span class="aam-mic">' + icon(kind === 'chat' ? 'chat' : 'board') + '</span><b>' + (kind === 'chat' ? 'Agent Chat' : 'Agent Board') + '</b><span class="aam-fgrow"></span>' +
       '<button type="button" class="aam-ibtn" data-fdock title="Dock back into the window">' + icon('dock') + '</button></div><div class="aam-fbody"></div>';
@@ -7276,14 +7276,14 @@
     const box = m.body.querySelector('[data-p="manage"]'); if(!box) return;
     const list = activeAgents().sort((a, b) => (b.named - a.named) || a.name.localeCompare(b.name));
     box.innerHTML =
-      '<div class="aam-sec"><h4>Mute agents in chat</h4><p class="aam-hint">A muted agent cannot post to Agent Chat. It still gets your messages and can use the board. Only you can mute or unmute.</p>' +
+      '<div class="aam-sec"><h4 class="sb-title">Mute agents in chat</h4><p class="aam-hint">A muted agent cannot post to Agent Chat. It still gets your messages and can use the board. Only you can mute or unmute.</p>' +
       (list.length ? '<div class="aam-rows">' + list.map(a =>
         '<div class="aam-row" style="--ag:' + a.color + '">' + avatarHtml(a) + '<div class="aam-rmain"><b>' + esc(a.named ? a.name : 'Unidentified agent') + '</b><span class="aam-rsub">ID #' + esc(a.code || '?') + '</span></div>' +
         '<div class="aam-ract"><span class="aam-mlabel">' + (isMuted(a) ? 'Muted' : 'Can chat') + '</span>' + swHtml('data-mute="' + attrEsc(a.id) + '"', isMuted(a)) + '</div></div>').join('') + '</div>'
         : '<div class="aam-empty">No agents are connected.</div>') + '</div>' +
-      '<div class="aam-sec"><h4>Wipe</h4><div class="aam-wipe">' +
-        '<button type="button" class="aam-btn aam-btn-danger-o" data-w="chat">' + icon('trash') + 'Wipe this document\'s chat</button>' +
-        '<button type="button" class="aam-btn aam-btn-danger-o" data-w="board">' + icon('trash') + 'Wipe Agent Board</button></div>' +
+      '<div class="aam-sec"><h4 class="sb-title">Wipe</h4><div class="aam-wipe">' +
+        '<button type="button" class="aam-btn mbtn sec aam-btn-danger-o" data-w="chat">' + icon('trash') + 'Wipe this document\'s chat</button>' +
+        '<button type="button" class="aam-btn mbtn sec aam-btn-danger-o" data-w="board">' + icon('trash') + 'Wipe Agent Board</button></div>' +
       '<p class="aam-hint">Agents have no way to wipe the board. Only you can, so they can speak honestly there.</p></div>';
   }
   async function wipeAction(what){
@@ -7421,7 +7421,7 @@
     const pills = (isMuted(a) ? '<i class="aam-pill warn">Muted</i>' : '') + (hasOv(a) ? '<i class="aam-pill">Custom permissions</i>' : '');
     const id = attrEsc(a.id);
     const acts = mode === 'pending'
-      ? '<button type="button" class="aam-btn aam-btn-sm" data-act="deny" data-id="' + id + '">Deny</button><button type="button" class="aam-btn aam-btn-primary aam-btn-sm" data-act="approve" data-id="' + id + '">Approve</button>'
+      ? '<button type="button" class="aam-btn mbtn sec aam-btn-sm" data-act="deny" data-id="' + id + '">Deny</button><button type="button" class="aam-btn mbtn primary aam-btn-primary aam-btn-sm" data-act="approve" data-id="' + id + '">Approve</button>'
       : '<button type="button" class="aam-ibtn" data-act="msg" data-id="' + id + '" title="Message this agent">' + icon('chat') + '</button>' +
         '<button type="button" class="aam-ibtn" data-act="perm" data-id="' + id + '" title="Permissions">' + icon('shield') + '</button>' +
         '<button type="button" class="aam-ibtn aam-ibtn-danger" data-act="kick" data-id="' + id + '" title="Remove this agent">' + icon('userx') + '</button>';
@@ -7437,11 +7437,11 @@
     const anon = act.filter(a => !a.named).sort((a, b) => String(a.code).localeCompare(String(b.code)));
     m.sub.textContent = act.length + (act.length === 1 ? ' agent' : ' agents') + (pend.length ? ' · ' + pend.length + ' waiting' : '');
     let h = '';
-    if(bridgeStatus !== 'connected') h += '<div class="aam-note aam-note-warn">' + icon('plug') + '<span>Not connected to the relay, so agents cannot reach the editor.</span><button type="button" class="aam-btn aam-btn-sm" data-act="cfg">Open Configurations</button></div>';
-    if(pend.length) h += '<div class="aam-sec"><h4>Waiting to join <i class="aam-count">' + pend.length + '</i></h4><div class="aam-rows">' + pend.map(a => rowHtml(a, 'pending')).join('') + '</div></div>';
-    h += '<div class="aam-sec"><h4>Identified agents <i class="aam-count">' + named.length + '</i></h4>' +
+    if(bridgeStatus !== 'connected') h += '<div class="aam-note aam-note-warn">' + icon('plug') + '<span>Not connected to the relay, so agents cannot reach the editor.</span><button type="button" class="aam-btn mbtn sec aam-btn-sm" data-act="cfg">Open Configurations</button></div>';
+    if(pend.length) h += '<div class="aam-sec"><h4 class="sb-title">Waiting to join <i class="aam-count">' + pend.length + '</i></h4><div class="aam-rows">' + pend.map(a => rowHtml(a, 'pending')).join('') + '</div></div>';
+    h += '<div class="aam-sec"><h4 class="sb-title">Identified agents <i class="aam-count">' + named.length + '</i></h4>' +
       (named.length ? '<div class="aam-rows">' + named.map(a => rowHtml(a, 'named')).join('') + '</div>' : '<div class="aam-empty">' + (anon.length || pend.length ? 'No agent has introduced itself yet.' : 'No agents are connected. Add the connector URL to an agent and ask it to use the editor.') + '</div>') + '</div>';
-    if(anon.length) h += '<div class="aam-sec"><h4>Unidentified agents <i class="aam-count">' + anon.length + '</i><button type="button" class="aam-link" data-act="kickanon">Remove all</button></h4><div class="aam-rows">' + anon.map(a => rowHtml(a, 'unnamed')).join('') + '</div></div>';
+    if(anon.length) h += '<div class="aam-sec"><h4 class="sb-title">Unidentified agents <i class="aam-count">' + anon.length + '</i><button type="button" class="aam-link" data-act="kickanon">Remove all</button></h4><div class="aam-rows">' + anon.map(a => rowHtml(a, 'unnamed')).join('') + '</div></div>';
     m.body.innerHTML = h;
   }
   async function onListClick(e){
@@ -7472,11 +7472,11 @@
     }
     const pend = pendingAgents();
     if(!pend.length || !cfg.enabled){ joinEl.style.display = 'none'; joinEl._h = ''; joinEl.innerHTML = ''; return; }
-    const h = pend.slice(0, 3).map(a => '<div class="aam-join" style="--ag:' + a.color + '">' + avatarHtml(a) +
+    const h = pend.slice(0, 3).map(a => '<div class="sc-surface aam-join" style="--ag:' + a.color + '">' + avatarHtml(a) +
       '<div class="aam-jtx"><b>' + esc(a.named ? a.name : 'An agent') + ' wants to join</b><span>ID #' + esc(a.code || '?') + (a.named ? '' : ' · has not introduced itself') + '</span></div>' +
-      '<button type="button" class="aam-btn aam-btn-sm" data-act="deny" data-id="' + attrEsc(a.id) + '">Deny</button>' +
-      '<button type="button" class="aam-btn aam-btn-primary aam-btn-sm" data-act="approve" data-id="' + attrEsc(a.id) + '">Approve</button></div>').join('') +
-      (pend.length > 3 ? '<button type="button" class="aam-btn aam-btn-sm aam-joinmore" data-act="openlist">+ ' + (pend.length - 3) + ' more waiting</button>' : '');
+      '<button type="button" class="aam-btn mbtn sec aam-btn-sm" data-act="deny" data-id="' + attrEsc(a.id) + '">Deny</button>' +
+      '<button type="button" class="aam-btn mbtn primary aam-btn-primary aam-btn-sm" data-act="approve" data-id="' + attrEsc(a.id) + '">Approve</button></div>').join('') +
+      (pend.length > 3 ? '<button type="button" class="aam-btn mbtn sec aam-btn-sm aam-joinmore" data-act="openlist">+ ' + (pend.length - 3) + ' more waiting</button>' : '');
     joinEl.style.display = 'flex';
     if(joinEl._h !== h){ joinEl._h = h; joinEl.innerHTML = h; }
   }
@@ -7488,11 +7488,11 @@
     m.body.classList.add('aam-histbody');
     m.body.innerHTML =
       '<div class="aam-hbar"><label class="aam-search">' + icon('search') + '<input type="text" id="aamHQ" placeholder="Search commands and results" autocomplete="off"></label>' +
-      '<div class="aam-seg2" id="aamHKind"><button type="button" data-k="all" class="on">All</button><button type="button" data-k="action">Actions</button><button type="button" data-k="event">Events</button></div></div>' +
+      '<div class="scf-seg aam-seg2" id="aamHKind"><button type="button" data-k="all" class="scf-seg-btn on">All</button><button type="button" class="scf-seg-btn" data-k="action">Actions</button><button type="button" class="scf-seg-btn" data-k="event">Events</button></div></div>' +
       '<div class="aam-chips" id="aamHChips"></div><div class="aam-hlist" id="aamHList"></div>' +
       '<div class="aam-hfoot"><span id="aamHCount"></span><span class="aam-fgrow"></span>' +
-      '<button type="button" class="aam-btn aam-btn-sm" data-h="copy">' + icon('copy') + 'Copy</button>' +
-      '<button type="button" class="aam-btn aam-btn-sm aam-btn-danger-o" data-h="clear">' + icon('trash') + 'Clear</button></div>';
+      '<button type="button" class="aam-btn mbtn sec aam-btn-sm" data-h="copy">' + icon('copy') + 'Copy</button>' +
+      '<button type="button" class="aam-btn mbtn sec aam-btn-sm aam-btn-danger-o" data-h="clear">' + icon('trash') + 'Clear</button></div>';
     m.body.querySelector('#aamHQ').addEventListener('input', e => { hFilter.q = e.target.value.trim().toLowerCase(); hFilter.limit = 150; renderHist(); });
     m.body.addEventListener('click', async e => {
       const k = e.target.closest('#aamHKind [data-k]'); if(k){ hFilter.kind = k.dataset.k; hFilter.limit = 150; renderHist(); return; }
@@ -7547,7 +7547,7 @@
       if(e.kind === 'event') return '<div class="aam-h aam-h-event"><time>' + when + '</time><span><b>' + who + '</b> ' + esc(e.label) + '</span></div>';
       return '<div class="aam-h aam-h-act st-' + esc(e.st) + '"><div class="aam-h-top"><i class="aam-h-dot"></i><b class="aam-h-ag" style="--ag:' + colorFor(e.name || 'Agent') + '">' + who + '</b><time>' + when + '</time></div>' +
         '<code class="aam-h-label">' + esc(e.label) + '</code>' + (e.res ? '<div class="aam-h-res">' + esc(e.res) + '</div>' : '') + '</div>';
-    }).join('') + (rows.length > shown.length ? '<button type="button" class="aam-btn aam-btn-sm aam-more" data-more="1">Show ' + Math.min(150, rows.length - shown.length) + ' more</button>' : '');
+    }).join('') + (rows.length > shown.length ? '<button type="button" class="aam-btn mbtn sec aam-btn-sm aam-more" data-more="1">Show ' + Math.min(150, rows.length - shown.length) + ' more</button>' : '');
     m.body.querySelector('#aamHCount').textContent = rows.length + (rows.length === 1 ? ' result' : ' results');
   }
 
@@ -7637,32 +7637,32 @@
       o = o || {};
       return '<div class="aam-prow' + (permOver(key) ? ' over' : '') + (o.risky ? ' risky' : '') + '"><div class="aam-ptxt"><b>' + label + '</b><span>' + sub + '</span></div><div class="aam-pctl">' + rst(key) + swHtml('data-pk="' + key + '"', !!permCur(key)) + '</div></div>';
     };
-    const seg = (key, opts, cur) => '<div class="aam-seg2" data-seg="' + key + '">' + opts.map(o => '<button type="button" data-v="' + o[0] + '" class="' + (cur === o[0] ? 'on' : '') + '">' + o[1] + '</button>').join('') + '</div>';
+    const seg = (key, opts, cur) => '<div class="scf-seg aam-seg2" data-seg="' + key + '">' + opts.map(o => '<button type="button" data-v="' + o[0] + '" class="scf-seg-btn ' + (cur === o[0] ? 'on' : '') + '">' + o[1] + '</button>').join('') + '</div>';
     const scope = permCur('scopePages'), isCustom = ['all', 'current'].indexOf(scope) < 0;
     let h = '<div class="aam-pchips">' +
       '<button type="button" class="aam-pchip' + (!a ? ' on' : '') + '" data-pt="defaults"><span class="aam-av aam-av-def">' + icon('shield') + '</span><span><b>Defaults</b><em>All agents</em></span></button>' +
       act.map(x => '<button type="button" class="aam-pchip' + (a && a.id === x.id ? ' on' : '') + '" data-pt="' + attrEsc(x.id) + '" style="--ag:' + x.color + '">' + avatarHtml(x) + '<span><b>' + esc(x.named ? x.name : 'Unidentified') + '</b><em>#' + esc(x.code || '?') + '</em></span></button>').join('') + '</div>';
     h += '<div class="aam-phead">' + (a ? avatarHtml(a, true) : '<span class="aam-av aam-av-lg aam-av-def">' + icon('shield') + '</span>') +
       '<div class="aam-ptitle"><b>' + (a ? esc(agentTag(a)) : 'Defaults for all agents') + '</b><span>' + (a ? (hasOv(a) ? 'Some settings are customised for this agent. Everything else follows the defaults.' : 'Follows the defaults. Change anything below to customise just this agent.') : 'Every agent starts with these. Customise a single agent from the list above.') + '</span></div>' +
-      (a ? '<div class="aam-pact">' + (hasOv(a) ? '<button type="button" class="aam-btn aam-btn-sm" data-resetall="1">' + icon('refresh') + 'Reset</button>' : '') + '<button type="button" class="aam-btn aam-btn-sm aam-btn-danger-o" data-kickperm="1">' + icon('userx') + 'Remove</button></div>' : '') + '</div>';
-    h += '<div class="aam-sec"><h4>Editor commands</h4>' +
+      (a ? '<div class="aam-pact">' + (hasOv(a) ? '<button type="button" class="aam-btn mbtn sec aam-btn-sm" data-resetall="1">' + icon('refresh') + 'Reset</button>' : '') + '<button type="button" class="aam-btn mbtn sec aam-btn-sm aam-btn-danger-o" data-kickperm="1">' + icon('userx') + 'Remove</button></div>' : '') + '</div>';
+    h += '<div class="aam-sec"><h4 class="sb-title">Editor commands</h4>' +
       '<div class="aam-prow' + (permOver('commandAccess') ? ' over' : '') + '"><div class="aam-ptxt"><b>Slash commands</b><span>Full runs anything, Read-only allows lookups and stats only, Off blocks all commands.</span></div><div class="aam-pctl">' + rst('commandAccess') + '</div></div>' +
       seg('commandAccess', [['full', 'Full'], ['readonly', 'Read-only'], ['off', 'Off']], permCur('commandAccess')) +
       '<div class="aam-prow' + (permOver('scopePages') ? ' over' : '') + '"><div class="aam-ptxt"><b>Pages commands can touch</b><span>Which pages this scope applies to.</span></div><div class="aam-pctl">' + rst('scopePages') + '</div></div>' +
       seg('scopePages', [['all', 'All'], ['current', 'Current'], ['custom', 'Custom']], isCustom ? 'custom' : scope) +
-      (isCustom ? '<input type="text" class="aam-cfg-input" data-scopeinput="1" value="' + attrEsc(scope) + '" placeholder="e.g. 1,3,4">' : '') +
+      (isCustom ? '<input type="text" class="sb-input aam-cfg-input" data-scopeinput="1" value="' + attrEsc(scope) + '" placeholder="e.g. 1,3,4">' : '') +
       '<div class="aam-prow' + (permOver('elements') ? ' over' : '') + '"><div class="aam-ptxt"><b>Elements it can see and edit</b><span>Commands touching an unticked element fail.</span></div><div class="aam-pctl">' + rst('elements') + '</div></div>' +
       '<div class="aam-elgrid">' + Object.keys(EL_LABELS).map(k => '<label class="aam-el-item"><input type="checkbox" data-el="' + k + '"' + (elCur(k) ? ' checked' : '') + '><span>' + EL_LABELS[k] + '</span></label>').join('') + '</div></div>';
-    h += '<div class="aam-sec"><h4>Acting on the screen</h4>' +
+    h += '<div class="aam-sec"><h4 class="sb-title">Acting on the screen</h4>' +
       row('allowClicks', 'UI control', 'Click, right-click, hold, drag, type and press keys. Every ' + CLICK_BATCH + ' actions need your confirmation.', {risky: true}) +
       row('allowScreenShare', 'Screen share', 'A live list of everything on screen and screenshots. Lifts the ' + CLICK_BATCH + '-action limit.', {risky: true}) +
       row('autoApproveClicks', 'Approve UI batches automatically', 'Skips the confirmation for each new batch of ' + CLICK_BATCH + ' actions.') +
       row('clickCooldown', 'Pace actions', 'Pauses ' + COOLDOWN_MS + ' ms between UI actions so you can follow along.') + '</div>';
-    h += '<div class="aam-sec"><h4>Approval and presence</h4>' +
+    h += '<div class="aam-sec"><h4 class="sb-title">Approval and presence</h4>' +
       row('autoExecute', 'Auto-execute', 'Runs actions without asking first. Read-only steps never ask.') +
       row('agentCursors', 'Show cursor', 'A labelled cursor while the agent clicks or types, like a collaborator.') +
       row('agentEyes', 'Eyes for agent', 'Lets the agent open an eye that shows emotions. Off hides its eye and every eye command answers that it is off.') + '</div>';
-    if(a) h += '<div class="aam-sec"><h4>Communication</h4>' +
+    if(a) h += '<div class="aam-sec"><h4 class="sb-title">Communication</h4>' +
       row('chat', 'Post in Agent Chat', 'Turn off to mute this agent in chat.') +
       row('boardPost', 'Post to the Agent Board', 'Whether it can write to the shared board.') +
       row('boardRead', 'Read the Agent Board', 'Whether it can read what the other agents wrote.') + '</div>';
@@ -7720,34 +7720,32 @@
   }
   function renderConfig(){
     const m = modals.config; if(!m) return;
-    m.sub.textContent = 'Relay, who may join, appearance';
+    m.sub.textContent = 'Relay, who may join, presence';
     const tog = (key, label, sub) => '<div class="aam-prow"><div class="aam-ptxt"><b>' + label + '</b><span>' + sub + '</span></div><div class="aam-pctl">' + swHtml('data-cfg="' + key + '"', !!cfg[key]) + '</div></div>';
     m.body.innerHTML =
-      '<div class="aam-sec"><h4>Connection</h4><p class="aam-hint">Lets Claude, ChatGPT, Gemini or any MCP agent drive this tab through your relay Worker.</p>' +
-        '<label class="aam-lab">Relay Worker URL</label><input type="text" class="aam-cfg-input" id="aamBridgeUrlInput" placeholder="https://all-agent-mcp.you.workers.dev" autocomplete="off" value="' + attrEsc(cfg.bridgeUrl || '') + '">' +
+      '<div class="aam-sec"><h4 class="sb-title">Connection</h4><p class="aam-hint">Lets Claude, ChatGPT, Gemini or any MCP agent drive this tab through your relay Worker.</p>' +
+        '<label class="aam-lab">Relay Worker URL</label><input type="text" class="sb-input aam-cfg-input" id="aamBridgeUrlInput" placeholder="https://all-agent-mcp.you.workers.dev" autocomplete="off" value="' + attrEsc(cfg.bridgeUrl || '') + '">' +
         '<label class="aam-lab">Connector URL (a secret: paste it into your agents)</label>' +
-        '<div class="aam-input-row"><input type="password" class="aam-cfg-input" id="aamBridgeConnInput" readonly autocomplete="off">' +
+        '<div class="aam-input-row"><input type="password" class="sb-input aam-cfg-input" id="aamBridgeConnInput" readonly autocomplete="off">' +
         '<button type="button" class="aam-ibtn aam-ibtn-box" data-c="copy" title="Copy connector URL">' + icon('copy') + '</button>' +
         '<button type="button" class="aam-ibtn aam-ibtn-box" data-c="regen" title="New secret (disconnects the old connector URL)">' + icon('refresh') + '</button></div>' +
         '<div class="aam-bridge-status" id="aamBridgeStatus"></div>' +
-        '<div class="aam-conn-row"><button type="button" class="aam-btn aam-btn-primary" id="aamConnectBtn" data-c="connect">' + icon('link') + 'Connect</button><button type="button" class="aam-btn aam-btn-danger-o" id="aamDisconnectBtn" data-c="disconnect">' + icon('unlink') + 'Disconnect</button></div>' +
+        '<div class="aam-conn-row"><button type="button" class="aam-btn mbtn primary aam-btn-primary" id="aamConnectBtn" data-c="connect">' + icon('link') + 'Connect</button><button type="button" class="aam-btn mbtn sec aam-btn-danger-o" id="aamDisconnectBtn" data-c="disconnect">' + icon('unlink') + 'Disconnect</button></div>' +
         tog('autoConnect', 'Auto-connect', 'Connect by itself whenever the editor opens.') +
         tog('autoReconnect', 'Auto-reconnect', 'Keep retrying if the connection drops.') +
         tog('reconnectOnFocus', 'Reconnect on wake', 'Retry right away when the tab wakes up or the network comes back.') + '</div>' +
-      '<div class="aam-sec"><h4>Who can join</h4>' +
-        '<div class="aam-seg2 aam-seg-block" id="aamJoinSeg"><button type="button" data-v="open" class="' + (cfg.joinMode === 'open' ? 'on' : '') + '">Open</button><button type="button" data-v="ask" class="' + (cfg.joinMode === 'ask' ? 'on' : '') + '">Ask me</button><button type="button" data-v="locked" class="' + (cfg.joinMode === 'locked' ? 'on' : '') + '">Locked</button></div>' +
+      '<div class="aam-sec"><h4 class="sb-title">Who can join</h4>' +
+        '<div class="scf-seg aam-seg2 aam-seg-block" id="aamJoinSeg"><button type="button" data-v="open" class="scf-seg-btn ' + (cfg.joinMode === 'open' ? 'on' : '') + '">Open</button><button type="button" data-v="ask" class="scf-seg-btn ' + (cfg.joinMode === 'ask' ? 'on' : '') + '">Ask me</button><button type="button" data-v="locked" class="scf-seg-btn ' + (cfg.joinMode === 'locked' ? 'on' : '') + '">Locked</button></div>' +
         '<p class="aam-hint">' + JOIN_HINTS[cfg.joinMode] + '</p>' +
-        '<div class="aam-wipe"><button type="button" class="aam-btn" data-c="unban">' + icon('userplus') + 'Let removed agents back in</button></div></div>' +
-      '<div class="aam-sec"><h4>Appearance</h4>' +
-        '<div class="aam-prow"><div class="aam-ptxt"><b>Window theme</b><span>For the agent windows. Auto follows the editor\'s light or dark mode.</span></div></div>' +
-        '<div class="aam-seg2 aam-seg-block" id="aamThemeSeg"><button type="button" data-v="auto" class="' + (cfg.theme === 'auto' ? 'on' : '') + '">Auto</button><button type="button" data-v="light" class="' + (cfg.theme === 'light' ? 'on' : '') + '">' + icon('sun') + 'Light</button><button type="button" data-v="dark" class="' + (cfg.theme === 'dark' ? 'on' : '') + '">' + icon('moon') + 'Dark</button></div>' +
+        '<div class="aam-wipe"><button type="button" class="aam-btn mbtn sec" data-c="unban">' + icon('userplus') + 'Let removed agents back in</button></div></div>' +
+      '<div class="aam-sec"><h4 class="sb-title">Presence</h4>' +
         tog('agentCursors', 'Agent cursors', 'Show a labelled cursor for each agent while it clicks or types. Per-agent overrides are in Agent Permissions.') + '</div>' +
-      '<div class="aam-sec"><h4>Help</h4><button type="button" class="aam-btn aam-btn-block" data-c="guide">' + icon('book') + 'Open the full setup guide</button></div>' +
-      '<div class="aam-sec aam-danger"><h4>Reset</h4><div class="aam-wipe">' +
-        '<button type="button" class="aam-btn aam-btn-danger-o" data-c="wipeboard">' + icon('trash') + 'Wipe Agent Board</button>' +
-        '<button type="button" class="aam-btn aam-btn-danger-o" data-c="clearhist">' + icon('trash') + 'Clear history</button>' +
-        '<button type="button" class="aam-btn aam-btn-danger-o" data-c="forgetperms">' + icon('refresh') + 'Forget per-agent permissions</button>' +
-        '<button type="button" class="aam-btn aam-btn-danger-o" data-c="kickall">' + icon('userx') + 'Remove all agents</button></div></div>';
+      '<div class="aam-sec"><h4 class="sb-title">Help</h4><button type="button" class="aam-btn mbtn sec aam-btn-block" data-c="guide">' + icon('book') + 'Open the full setup guide</button></div>' +
+      '<div class="aam-sec aam-danger"><h4 class="sb-title">Reset</h4><div class="aam-wipe">' +
+        '<button type="button" class="aam-btn mbtn sec aam-btn-danger-o" data-c="wipeboard">' + icon('trash') + 'Wipe Agent Board</button>' +
+        '<button type="button" class="aam-btn mbtn sec aam-btn-danger-o" data-c="clearhist">' + icon('trash') + 'Clear history</button>' +
+        '<button type="button" class="aam-btn mbtn sec aam-btn-danger-o" data-c="forgetperms">' + icon('refresh') + 'Forget per-agent permissions</button>' +
+        '<button type="button" class="aam-btn mbtn sec aam-btn-danger-o" data-c="kickall">' + icon('userx') + 'Remove all agents</button></div></div>';
     syncConfigConn(); setBridgeStatus(bridgeStatus); syncBridgeUI();
   }
 
@@ -7757,21 +7755,26 @@
     const section = document.createElement('div');
     section.className = 'sb-section aam-root'; section.id = 'aamSbSection';
     section.setAttribute('data-aam-ui', '1'); section.dataset.sugarcaneAddon = 'all-agent-mcp';
-    const item = (k, ic, t, sub, badge) => '<button type="button" class="aam-mi" data-m="' + k + '"><span class="aam-mi-ic">' + icon(ic) + '</span><span class="aam-mi-t"><b>' + t + '</b><em>' + sub + '</em></span>' +
+    const item = (k, ic, t, sub, badge) => '<button type="button" class="mbtn sec aam-mi" data-m="' + k + '"><span class="aam-mi-ic">' + icon(ic) + '</span><span class="aam-mi-t"><b>' + t + '</b><em>' + sub + '</em></span>' +
       (badge ? '<i class="aam-badge" id="' + badge + '" style="display:none"></i>' : '') + '<span class="aam-mi-go">' + icon('chevR') + '</span></button>';
     section.innerHTML =
+      '<div class="aw-header" id="aamSbHead" style="margin-bottom:6px"><span class="aw-header-label" style="font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.6px">Agents</span><span class="material-symbols-outlined aw-chevron open">expand_more</span></div>' +
       '<div class="aam-card" id="aamCard">' +
-        '<div class="aam-card-top"><span class="aam-card-ic">' + icon('hub') + '</span><div class="aam-card-t"><b>Agents</b><span id="aamSbState"></span></div>' +
+        '<div class="sb-toggle-row"><span class="sb-toggle-label" id="aamSbState"></span>' +
           swHtml('id="aamMasterToggle" title="Master switch: off stops everything"', cfg.enabled) + '</div>' +
         '<div class="aam-menu" id="aamMenu">' +
           item('list', 'users', 'Agent List', 'Who is connected', 'aamBadgeList') +
           item('chat', 'chat', 'Agent Chat', 'Messages and the Agent Board', 'aamBadgeChat') +
           item('history', 'history', 'Agent History', 'Everything agents did') +
           item('perms', 'shield', 'Agent Permissions', 'What each agent may do') +
-          item('config', 'sliders', 'Agent Configurations', 'Relay, joining, look') +
+          item('config', 'sliders', 'Agent Configurations', 'Relay and joining') +
         '</div></div>';
     const collapseBtn = sidebar.querySelector('.collapse-btn');
     if(collapseBtn) sidebar.insertBefore(section, collapseBtn); else sidebar.appendChild(section);
+    section.querySelector('#aamSbHead').addEventListener('click', () => {
+      const open = section.querySelector('.aw-chevron').classList.toggle('open');
+      section.querySelector('#aamCard').style.display = open ? '' : 'none';
+    });
     section.querySelector('#aamMenu').addEventListener('click', e => {
       const b = e.target.closest('[data-m]'); if(!b) return;
       const k = b.dataset.m;
@@ -7811,12 +7814,12 @@
   function ensureWorkEl(){
     if(workEl && document.body.contains(workEl)) return workEl;
     workEl = document.createElement('div');
-    workEl.id = 'aamBanner'; workEl.className = 'aam-banner';
+    workEl.id = 'aamBanner'; workEl.className = 'sc-top-banner aam-banner';
     workEl.setAttribute('data-aam-ui', '1'); workEl.dataset.sugarcaneAddon = 'all-agent-mcp';
     workEl.innerHTML = '<span class="material-symbols-outlined aam-banner-ic">hub</span><span class="aam-working-spin"></span>' +
       '<div class="aam-working-text"><b class="aam-working-title"></b><span class="aam-working-sub"></span></div>' +
-      '<button type="button" class="aam-banner-btn" id="aamBannerChat">Agent Chat</button>' +
-      '<button type="button" class="aam-working-stop">Stop</button>';
+      '<button type="button" class="sc-top-banner-btn aam-banner-btn" id="aamBannerChat">Agent Chat</button>' +
+      '<button type="button" class="sc-top-banner-btn aam-working-stop">Stop</button>';
     // sits in the app layout like the editor's other banners (below #collabBanner); it has no close button
     const anchor = document.getElementById('collabBanner');
     if(anchor && anchor.parentNode) anchor.parentNode.insertBefore(workEl, anchor.nextSibling);
@@ -7879,21 +7882,21 @@
     return '' +
       '<p>Any MCP-capable AI agent (Claude, ChatGPT, Gemini, Copilot…) can click, type and run commands in this editor for you. You set it up <b>once</b> (about 15 minutes). Tap any <span class="aam-copy-eg">grey box</span> to copy it.</p>' +
       '<p><b>You need:</b> a free Cloudflare account, a free GitHub account, and an AI agent that supports custom MCP connectors. On a phone, use Chrome and switch on <i>Desktop site</i> when a page looks cramped.</p>' +
-      '<h4>Part 1 &middot; Put the relay online (once)</h4>' +
+      '<h4 class="sb-title">Part 1 &middot; Put the relay online (once)</h4>' +
       '<ol>' +
         '<li>Go to <b>github.com/mahi902/Oryn</b> and tap <b>Fork</b>, then <b>Create fork</b>.</li>' +
         '<li>Go to <b>dash.cloudflare.com</b> &rarr; <b>Workers &amp; Pages</b> &rarr; <b>Create application</b> &rarr; <b>Import a repository</b>, choose <b>GitHub</b> and pick your forked <b>Oryn</b>.</li>' +
         '<li>Fill the boxes by hand, lowercase, no spaces:<br>Project name: ' + chip('all-agent-mcp') + '<br>Root directory: ' + chip('relays/all-agent-relay') + '<br>Deploy command: ' + chip('npx wrangler deploy') + '<br>Build command: leave empty</li>' +
         '<li>Tap <b>Save and Deploy</b>, then copy the address ending in <code>workers.dev</code>. That is your <b>Worker URL</b>.</li>' +
       '</ol>' +
-      '<h4>Part 2 &middot; Link the relay to this editor (once)</h4>' +
+      '<h4 class="sb-title">Part 2 &middot; Link the relay to this editor (once)</h4>' +
       '<ol>' +
         '<li>Close this guide and open <b>Agent Configurations</b>.</li>' +
         '<li>Paste your Worker URL into <b>Relay Worker URL</b>, turn <b>Bridge mode</b> on and wait for <i>Connected</i>.</li>' +
         '<li>Tap the <b>copy</b> button next to <b>Connector URL</b>.</li>' +
       '</ol>' +
       '<p class="aam-g-warn"><b>The Connector URL is a password.</b> Anyone who has it can control this tab. You only copy it once: keep the same URL in your agents and do not regenerate it. To cut agents off, use <b>Kick</b>, the <b>Master switch</b> or the relay terminal instead (see Part 5). Make a new one with the circular-arrows button only if it is truly exposed.</p>' +
-      '<h4>Part 3 &middot; Add the connector to each agent</h4>' +
+      '<h4 class="sb-title">Part 3 &middot; Add the connector to each agent</h4>' +
       '<ol>' +
         '<li><b>Claude:</b> claude.ai &rarr; Settings &rarr; Connectors &rarr; Add custom connector.</li>' +
         '<li><b>ChatGPT:</b> Settings &rarr; Connectors &rarr; Advanced &rarr; Developer mode, then add a connector with the URL.</li>' +
@@ -7901,7 +7904,7 @@
         '<li>You can add the <b>same URL to several agents</b> at once. Each one shows up by name.</li>' +
         '<li>Back here, turn on <b>Allow UI Control</b>, or agents cannot click or type.</li>' +
       '</ol>' +
-      '<h4>Part 4 &middot; Use it</h4>' +
+      '<h4 class="sb-title">Part 4 &middot; Use it</h4>' +
       '<ol>' +
         '<li>Keep this tab <b>open and on screen</b>.</li>' +
         '<li>Ask your agent: ' + chip('Use the Sugarcane connector and make the title bold.') + ' It first tells the editor its name, and you will see &ldquo;<i>Name</i> connected&rdquo;.</li>' +
@@ -7913,7 +7916,7 @@
         '<li>Agents also have <code>batch</code>, <code>find_ui</code>, <code>read_page</code>, <code>read_selection</code>, <code>list_pages</code>, <code>select_text</code>, <code>open_dialog</code> / <code>fill_form</code>, <code>checkpoint</code> / <code>revert</code> and <code>import_document</code> (empty documents only).</li>' +
         '<li>Agents can export the document as a file (<code>export_file</code>), pick colours in Color Labs (<code>color</code>), scroll, pan and drag, send images and files (<code>insert_image</code>, <code>upload_file</code>), use right-click menus (<code>rightclick</code>) and run the Document Quality check (<code>quality</code>).</li>' +
       '</ol>' +
-      '<h4>Part 5 &middot; Control access from the relay terminal</h4>' +
+      '<h4 class="sb-title">Part 5 &middot; Control access from the relay terminal</h4>' +
       '<ol>' +
         '<li>Open your <b>Worker URL</b> in a browser. It is a black terminal. Run ' + chip('connect') + ' and paste your Connector URL after it, then ' + chip('help') + '.</li>' +
         '<li>' + chip('status') + ', ' + chip('agents') + ' and ' + chip('history 30') + ' show what is connected and everything the agents and you have done.</li>' +
@@ -7922,7 +7925,7 @@
         '<li>Test without a real agent: ' + chip('test on') + ' then ' + chip('demo') + ', or ' + chip('join Tester') + ' and ' + chip('say hello') + '. Finish with ' + chip('leave') + ' and ' + chip('test off') + '.</li>' +
         '<li>After updating the add-on, redeploy the relay (push your fork) so the terminal and commands are current.</li>' +
       '</ol>' +
-      '<h4>If something goes wrong</h4>' +
+      '<h4 class="sb-title">If something goes wrong</h4>' +
       '<ul>' +
         '<li><b>&ldquo;Retrying&hellip;&rdquo;</b>: the Relay Worker URL has a typo or the relay is not deployed.</li>' +
         '<li><b>Agent says the tab is not connected</b>: turn Bridge mode on and keep the tab awake.</li>' +
@@ -7939,8 +7942,8 @@
       guideEl = document.createElement('div');
       guideEl.className = 'aam-guide-modal aam-root';
       guideEl.setAttribute('data-aam-ui', '1'); guideEl.dataset.sugarcaneAddon = 'all-agent-mcp';
-      guideEl.innerHTML = '<div class="aam-guide-card" role="dialog" aria-label="All Agent MCP guide">' +
-        '<div class="aam-guide-top"><b>All Agent MCP &middot; setup guide</b><button type="button" class="aam-guide-x" aria-label="Close">&times;</button></div>' +
+      guideEl.innerHTML = '<div class="sc-surface aam-guide-card" role="dialog" aria-label="All Agent MCP guide">' +
+        '<div class="aam-guide-top"><b>All Agent MCP &middot; setup guide</b><button type="button" class="mclose aam-guide-x" aria-label="Close">&times;</button></div>' +
         '<div class="aam-guide-scroll aam-guide-body">' + guideContent() + '</div></div>';
       document.body.appendChild(guideEl); themeAttr(guideEl);
       guideEl.querySelector('.aam-guide-x').addEventListener('click', closeGuide);
@@ -8037,7 +8040,7 @@
       box.classList.add('aam-cmdblock-pending');
       const row = document.createElement('div');
       row.className = 'aam-approve-row';
-      row.innerHTML = '<button type="button" class="aam-approve-btn aam-approve-all">Approve all</button><button type="button" class="aam-approve-btn aam-deny-all">Deny all</button>';
+      row.innerHTML = '<button type="button" class="aam-approve-btn mbtn primary aam-approve-all">Approve all</button><button type="button" class="aam-approve-btn mbtn sec aam-deny-all">Deny all</button>';
       box.appendChild(row);
       const done = v => { pendingStop = null; box.classList.remove('aam-cmdblock-pending'); row.remove(); if(!v) box.classList.add('aam-cmdblock-denied'); resolve(v); };
       pendingStop = () => done(false);
