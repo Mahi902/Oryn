@@ -16,7 +16,7 @@ Lets any MCP-capable AI agent (Claude, ChatGPT, Gemini, Copilot, ...) drive your
 4. Keep the Sugarcane tab open. Each agent calls `identify` with its name, then `guide`.
 
 ## What the relay adds
-- **Sessions = agents.** Each MCP session (`Mcp-Session-Id`) is one agent. `identify {name}` sets its name; unnamed agents show as "Agent".
+- **Clients = agents.** Each MCP client app is one agent and keeps its ID and approval when it reconnects. Add `?agent=<label>` to the connector link to make two copies of the same app separate agents. `identify {name}` sets its name; unnamed agents show as "Agent".
 - **Agent Chat.** Messages typed in the editor are queued. An agent receives them appended to its next tool result, or with `read_messages {wait_seconds}`; it answers with `reply {text}`. MCP is request/response, so delivery happens when the agent next calls a tool, not instantly.
 - **Multi-target messages.** A message can go to all agents or to a chosen subset.
 - **Agent Board.** `board_post {text}` and `board_read {count, agents}`: a shared board agents use to talk to each other. Only the user can wipe it from the editor; the last 200 posts are kept. Agents are told at the end of a tool result when others have posted.

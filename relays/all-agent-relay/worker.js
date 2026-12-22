@@ -3,7 +3,7 @@
 //                                                       +--> Durable Object (one per secret)
 //   Sugarcane tab --(WebSocket)-------> /ws/<secret> ---+
 // The secret in the URL is the only credential. Many agents can share one URL:
-// each MCP session (Mcp-Session-Id) is one agent, named via the `identify` tool.
+// each MCP client is one agent (kept across reconnects), named via the `identify` tool.
 
 const SECRET = /^[A-Za-z0-9_-]{24,64}$/;
 const CALL_TIMEOUT_MS = 110000;
@@ -321,7 +321,8 @@ export class Bridge {
       if (request.method === 'GET') return new Response('This endpoint speaks MCP over POST.', { status: 405, headers: { allow: 'POST' } });
       const sid = request.headers.get('mcp-session-id') || '';
       if (request.method === 'DELETE') {
-        if (sid && this.sessions[sid]) { const s = this.sessions[sid]; delete this.sessions[sid]; await this.save(); if (s.announced) { this.toTab({ t: 'agent', id: sid, state: 'left', name: s.name, code: s.code }); if (s.status === 'active') this.postBoard('system', 'system', this.label(s) + ' left', true); } }
+        // a client that closes its session after each call must keep its identity and approval
+        if (sid && this.sessions[sid] && !this.sessions[sid].key) { const s = this.sessions[sid]; delete this.sessions[sid]; await this.save(); if (s.announced) { this.toTab({ t: 'agent', id: sid, state: 'left', name: s.name, code: s.code }); if (s.status === 'active') this.postBoard('system', 'system', this.label(s) + ' left', true); } }
         return new Response(null, { status: 204 });
       }
       if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
@@ -329,7 +330,8 @@ export class Bridge {
       try { body = await request.json(); } catch (e) { return json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }, 400); }
       const isInit = o => o && o.method === 'initialize';
       let newSid = null;
-      if (Array.isArray(body) ? body.some(isInit) : isInit(body)) newSid = await this.newSession();
+      const init = Array.isArray(body) ? body.find(isInit) : isInit(body) ? body : null;
+      if (init) newSid = await this.newSession(this.clientKey(init, request));
       const useSid = newSid || sid || 'default';
       const headers = newSid ? { 'mcp-session-id': newSid } : {};
       if (Array.isArray(body)) {
@@ -347,10 +349,27 @@ export class Bridge {
     return { name: 'Agent', named: false, seen: Date.now(), nudged: false, boardSeen: this.boardSeq, code: this.newCode(), status, announced: false, calls: 0, toastSeen: this.toastSeq, perms: { ...DEFAULT_PERMS } };
   }
   // initialize alone does NOT show an agent in the editor: only a real tool call does (fixes the fake-agent bug).
-  async newSession() {
+  // Many MCP clients start a new session for every command, so the same client gets its old session back.
+  // Add ?agent=<label> to the connector link to keep two copies of one app apart.
+  clientKey(init, request) {
+    const app = String((init.params && init.params.clientInfo && init.params.clientInfo.name) || '');
+    const ua = (request.headers.get('user-agent') || '').replace(/\/[\w.+-]+/g, '');
+    const label = new URL(request.url).searchParams.get('agent') || '';
+    return app || ua || label ? JSON.stringify([app, ua, label]).slice(0, 300) : '';
+  }
+  async newSession(key) {
     this.prune();
+    const old = key && Object.keys(this.sessions).find(k => this.sessions[k].key === key);
+    if (old) {
+      const s = this.sessions[old];
+      s.seen = Date.now();
+      if (s.status === 'blocked' || (s.status === 'pending' && this.join === 'open')) s.status = this.mkSession().status;
+      await this.save();
+      return old;
+    }
     const sid = crypto.randomUUID();
     this.sessions[sid] = this.mkSession();
+    if (key) this.sessions[sid].key = key;
     await this.save();
     return sid;
   }
