@@ -7003,14 +7003,14 @@
     ov.className = 'modal aam-overlay aam-root';
     ov.setAttribute('data-aam-ui', '1'); ov.dataset.sugarcaneAddon = 'all-agent-mcp';
     ov.innerHTML = '<div class="mbox aam-modal' + (wide ? ' aam-wide' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(title) + '">' +
-            '<div class="aam-mhead"><span class="aam-mic">' + icon(ic) + '</span><div class="aam-mtitle"><b class="mtitle">' + esc(title) + '</b><span class="aam-msub"></span></div>' +
-      '<button type="button" class="mclose aam-x" aria-label="Close">' + '<span class="material-symbols-outlined">close</span>' + '</button></div>' +
+            '<div class="aam-mhead"><div class="aam-mtitle"><b class="mtitle">' + esc(title) + '</b><span class="aam-msub"></span></div>' +
+      '<button type="button" class="mclose aam-close" aria-label="Close">' + '<span class="material-symbols-outlined">close</span>' + '</button></div>' +
       '<div class="aam-mbody"></div></div>';
     document.body.appendChild(ov); themeAttr(ov);
     const m = {key, el: ov, body: ov.querySelector('.aam-mbody'), sub: ov.querySelector('.aam-msub'), open: false, render: null, _down: false, _t: null};
     ov.addEventListener('pointerdown', e => { m._down = (e.target === ov); });
     ov.addEventListener('click', e => { if(e.target === ov && m._down) closeModal(key); });
-    ov.querySelector('.aam-x').addEventListener('click', () => closeModal(key));
+    ov.querySelector('.aam-close').addEventListener('click', () => closeModal(key));
     modals[key] = m;
     return m;
   }
@@ -7758,8 +7758,8 @@
     const item = (k, ic, t, sub, badge) => '<button type="button" class="mbtn sec aam-mi" data-m="' + k + '"><span class="aam-mi-ic">' + icon(ic) + '</span><span class="aam-mi-t"><b>' + t + '</b><em>' + sub + '</em></span>' +
       (badge ? '<i class="aam-badge" id="' + badge + '" style="display:none"></i>' : '') + '<span class="aam-mi-go">' + icon('chevR') + '</span></button>';
     section.innerHTML =
-      '<div class="aw-header" id="aamSbHead" style="margin-bottom:6px"><span class="aw-header-label" style="font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.6px">Agents</span><span class="material-symbols-outlined aw-chevron open">expand_more</span></div>' +
-      '<div class="aam-card" id="aamCard">' +
+      '<div class="aw-header" id="aamSbHead" style="margin-bottom:6px"><span class="aw-header-label" style="font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.6px">Agents</span><span class="material-symbols-outlined aw-chevron open" id="aamSbChevron">expand_more</span></div>' +
+      '<div class="aw-dropdown open" id="aamSbDropdown"><div class="aw-inner" id="aamCard">' +
         '<div class="sb-toggle-row"><span class="sb-toggle-label" id="aamSbState"></span>' +
           swHtml('id="aamMasterToggle" title="Master switch: off stops everything"', cfg.enabled) + '</div>' +
         '<div class="aam-menu" id="aamMenu">' +
@@ -7768,12 +7768,15 @@
           item('history', 'history', 'Agent History', 'Everything agents did') +
           item('perms', 'shield', 'Agent Permissions', 'What each agent may do') +
           item('config', 'sliders', 'Agent Configurations', 'Relay and joining') +
-        '</div></div>';
+        '</div></div></div>';
     const collapseBtn = sidebar.querySelector('.collapse-btn');
     if(collapseBtn) sidebar.insertBefore(section, collapseBtn); else sidebar.appendChild(section);
-    section.querySelector('#aamSbHead').addEventListener('click', () => {
-      const open = section.querySelector('.aw-chevron').classList.toggle('open');
-      section.querySelector('#aamCard').style.display = open ? '' : 'none';
+    // same open/close classes as the editor's own dropdowns
+    section.querySelector('#aamSbHead').addEventListener('click', e => {
+      e.stopPropagation();
+      const dd = section.querySelector('#aamSbDropdown'), open = !dd.classList.contains('open');
+      dd.classList.toggle('open', open);
+      section.querySelector('.aw-chevron').classList.toggle('open', open);
     });
     section.querySelector('#aamMenu').addEventListener('click', e => {
       const b = e.target.closest('[data-m]'); if(!b) return;
