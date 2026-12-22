@@ -7758,8 +7758,8 @@
     const item = (k, ic, t, sub, badge) => '<button type="button" class="mbtn sec aam-mi" data-m="' + k + '"><span class="aam-mi-ic">' + icon(ic) + '</span><span class="aam-mi-t"><b>' + t + '</b><em>' + sub + '</em></span>' +
       (badge ? '<i class="aam-badge" id="' + badge + '" style="display:none"></i>' : '') + '<span class="aam-mi-go">' + icon('chevR') + '</span></button>';
     section.innerHTML =
-      '<div class="aw-header" id="aamSbHead" style="margin-bottom:6px"><span class="aw-header-label" style="font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.6px">Agents</span><span class="material-symbols-outlined aw-chevron open" id="aamSbChevron">expand_more</span></div>' +
-      '<div class="aw-dropdown open" id="aamSbDropdown"><div class="aw-inner" id="aamCard">' +
+      '<div class="aw-header" id="aamSbHead"><span class="aw-header-label aw-label-blue">Agents</span><div class="aw-header-right"><span class="material-symbols-outlined aw-chevron" id="aamSbChevron">expand_more</span></div></div>' +
+      '<div class="aw-dropdown" id="aamSbDropdown"><div class="aw-inner" id="aamCard">' +
         '<div class="sb-toggle-row"><span class="sb-toggle-label" id="aamSbState"></span>' +
           swHtml('id="aamMasterToggle" title="Master switch: off stops everything"', cfg.enabled) + '</div>' +
         '<div class="aam-menu" id="aamMenu">' +
