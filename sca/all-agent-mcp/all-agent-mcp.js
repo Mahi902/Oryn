@@ -7816,7 +7816,7 @@
     workEl = document.createElement('div');
     workEl.id = 'aamBanner'; workEl.className = 'sc-top-banner aam-banner';
     workEl.setAttribute('data-aam-ui', '1'); workEl.dataset.sugarcaneAddon = 'all-agent-mcp';
-    workEl.innerHTML = '<span class="material-symbols-outlined aam-banner-ic">hub</span><span class="aam-working-spin"></span>' +
+    workEl.innerHTML = '<span class="aam-banner-ic">' + icon('hub') + '</span><span class="aam-working-spin"></span>' +
       '<div class="aam-working-text"><b class="aam-working-title"></b><span class="aam-working-sub"></span></div>' +
       '<button type="button" class="sc-top-banner-btn aam-banner-btn" id="aamBannerChat">Agent Chat</button>' +
       '<button type="button" class="sc-top-banner-btn aam-working-stop">Stop</button>';
