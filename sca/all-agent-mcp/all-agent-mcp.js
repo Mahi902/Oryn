@@ -66,6 +66,7 @@
     reconnectOnFocus: true,   // retry right away when the tab wakes up or the network returns
     agentCursors: true,       // show a labelled cursor for each agent while it acts
     agentEyes: true,          // let agents have an eye in the editor (eye commands work)
+    speaking: false,          // let agents say short messages out loud with /speak
     bridgeEnabled: false,     // Bridge mode: let MCP agents drive this tab through a relay Worker
     bridgeUrl: '',            // base URL of your relay Worker
     bridgeToken: ''           // random pairing secret; it is the password inside the connector URL
@@ -2776,6 +2777,56 @@
     return 'Usage: readaloud <status|enable|disable|start|selection|pause|stop>.';
   });
 
+  // ── v2.0.67: /speak — one agent at a time says a short message aloud ──
+  const SPEAK_MAX = 200;
+  let aamSpeech = null; // {id, name, u, at, watch} while a /speak message is playing
+  const speakOn = a => !!((a && a.ov && a.ov.speaking !== undefined) ? a.ov.speaking : cfg.speaking);
+  function aamSpeechEnd(u){ if(aamSpeech && aamSpeech.u === u){ clearTimeout(aamSpeech.watch); aamSpeech = null; } }
+  function aamSpeechStop(){
+    if(!aamSpeech) return;
+    clearTimeout(aamSpeech.watch); aamSpeech = null;
+    try { window.speechSynthesis.cancel(); } catch(e){}
+  }
+  // cut a message off if the agent saying it has just lost the permission
+  function aamSpeechRecheck(){ if(aamSpeech && aamSpeech.id && !speakOn(agents.get(aamSpeech.id))) aamSpeechStop(); }
+
+  reg('speak', 'rest', 'action', 'speak <message> — say a short message (up to ' + SPEAK_MAX + ' characters) out loud on the person\'s device. Needs the Speaking permission (Agent Permissions) and Transcription turned on (Assistive Writing). Only one voice at a time: if another agent or read aloud is speaking, nothing is queued and the reply says so, so try again later.', (txt) => {
+    const agent = manualMode ? null : curAgent;
+    if(!manualMode && !speakOn(agent)) return 'Permission denied: Speaking is turned off for you. Ask the user to turn on "Speaking" at the bottom of Agent Permissions.';
+    const msg = stripWrappingQuotes(String(txt || '').trim()).replace(/\s+/g, ' ').trim();
+    if(!msg) return 'Usage: speak <message>.';
+    const ss = window.speechSynthesis;
+    if(!window.SCTranscribe || !ss || !window.SpeechSynthesisUtterance) return 'Not spoken: speech is not supported on this device or editor version.';
+    if(aamBoxChk('awTranscription') !== true) return 'Not spoken: Transcription is off. Ask the user to turn it on in the sidebar under Assistive Writing.';
+    if(msg.length > SPEAK_MAX) return 'Not spoken: the message is too long (' + msg.length + ' characters, the limit is ' + SPEAK_MAX + '). Shorten it and try again.';
+    // a finished or dropped message does not always fire its end event
+    if(aamSpeech && !ss.speaking && !ss.pending) aamSpeechEnd(aamSpeech.u);
+    if(aamSpeech) return (agent && aamSpeech.id === agent.id)
+      ? 'Not spoken: your previous message is still being read out. Try again when it has finished.'
+      : 'Not spoken: ' + aamSpeech.name + ' is speaking right now. Try again in a few seconds.';
+    if(ss.speaking || ss.pending) return 'Not spoken: the editor is already reading something aloud. Try again later.';
+    if(window.SCDictate && window.SCDictate.isActive()) return 'Not spoken: Dictation is listening and would type your words into the document. Try again later.';
+    const u = new SpeechSynthesisUtterance(msg);
+    const lang = /[\u0980-\u09FF]/.test(msg) ? 'bn-BD' : (document.documentElement.lang || navigator.language || 'en-US');
+    const base = lang.split('-')[0].toLowerCase();
+    const voice = ss.getVoices().filter(v => v.lang.replace('_', '-').split('-')[0].toLowerCase() === base)[0];
+    u.lang = lang; if(voice) u.voice = voice;
+    u.onstart = () => { if(aamSpeech && aamSpeech.u === u) clearTimeout(aamSpeech.watch); };
+    u.onend = () => aamSpeechEnd(u);
+    u.onerror = (e) => {
+      aamSpeechEnd(u);
+      if(e.error !== 'canceled' && e.error !== 'interrupted') hostToast('Speaking failed: ' + e.error + ' (' + lang + ')', 'error');
+    };
+    aamSpeech = {id: agent ? agent.id : '', name: agent ? agent.name + (agent.code ? ' #' + agent.code : '') : 'the user\'s /speak message', u, at: Date.now()};
+    aamSpeech.watch = setTimeout(() => {
+      if(!aamSpeech || aamSpeech.u !== u) return;
+      aamSpeechStop();
+      hostToast('No speech started. Check that this device has a voice for ' + lang + '.', 'error');
+    }, 5000);
+    ss.resume(); ss.speak(u);
+    return 'Speaking: "' + msg + '"';
+  });
+
   // ── v2.0.40: Font chooser — document font, online fonts, custom fonts ─
   const aamFontItems = () => [...document.querySelectorAll('#fcPanelFonts .fc-font-item')];
   const aamFontNames = () => aamFontItems().map(el => el.dataset.font).filter(Boolean);
@@ -4449,7 +4500,7 @@
     renderAgentUI();
     return a;
   }
-  function dropAgent(id){ eyeDrop(id); const a = agents.get(id); if(a && a.cur) a.cur.remove(); agents.delete(id); renderAgentUI(); }
+  function dropAgent(id){ eyeDrop(id); if(aamSpeech && aamSpeech.id === id) aamSpeechStop(); const a = agents.get(id); if(a && a.cur) a.cur.remove(); agents.delete(id); renderAgentUI(); }
   const curOn = a => (a && a.ov && a.ov.agentCursors !== undefined) ? !!a.ov.agentCursors : !!cfg.agentCursors;
 
   const logRing = []; let origToast = null; const hostMarks = new Map();
@@ -7587,6 +7638,7 @@
     if(key === 'allowClicks' || key === 'allowScreenShare') clickBudget = 0;
     if(key === 'agentCursors' && !val && !a) agents.forEach(x => x.cur && x.cur.classList.remove('show'));
     if(key === 'agentEyes') eyeSync();
+    if(key === 'speaking') aamSpeechRecheck();
     renderPerms(); renderList(); refreshModal('config');
   }
   function setEl(name, val){
@@ -7598,12 +7650,12 @@
   function resetPerm(key){
     const a = permAgent(); if(!a || !a.ov) return;
     if(COMM_KEYS.indexOf(key) >= 0){ delete a.ov[key]; sendRelayPerms(a); } else delete a.ov[key];
-    saveOv(); renderPerms(); refreshModal('list');
+    saveOv(); aamSpeechRecheck(); renderPerms(); refreshModal('list');
   }
   function resetAgentPerms(a){
     if(!a) return;
     a.ov = a.ov || {}; Object.keys(a.ov).forEach(k => delete a.ov[k]); agentOv[a.id] = a.ov;
-    saveOv(); sendRelayPerms(a); renderPerms(); refreshModal('list');
+    saveOv(); sendRelayPerms(a); aamSpeechRecheck(); renderPerms(); refreshModal('list');
   }
   function buildPermsModal(){
     const m = makeModal('perms', 'Agent Permissions', 'shield', true);
@@ -7666,6 +7718,8 @@
       row('chat', 'Post in Agent Chat', 'Turn off to mute this agent in chat.') +
       row('boardPost', 'Post to the Agent Board', 'Whether it can write to the shared board.') +
       row('boardRead', 'Read the Agent Board', 'Whether it can read what the other agents wrote.') + '</div>';
+    h += '<div class="aam-sec"><h4 class="sb-title">Voice</h4>' +
+      row('speaking', 'Speaking', 'Lets the agent read short messages aloud with /speak. Needs Transcription turned on in Assistive Writing.') + '</div>';
     m.body.innerHTML = h;
   }
 
@@ -7702,7 +7756,7 @@
       else if(c === 'forgetperms'){
         if(await aamConfirm('Forget all per-agent permissions?', 'Every agent goes back to the defaults. Muted agents are unmuted.', 'Forget', true)){
           agents.forEach(a => { a.ov = a.ov || {}; Object.keys(a.ov).forEach(k => delete a.ov[k]); sendRelayPerms(a); });
-          agentOv = {}; saveOv(); renderAgentUI(); hostToast('Per-agent permissions reset', 'success');
+          agentOv = {}; saveOv(); aamSpeechRecheck(); renderAgentUI(); hostToast('Per-agent permissions reset', 'success');
         }
       }
     });
@@ -7970,6 +8024,8 @@
     stopBtn.style.display = b ? 'flex' : 'none';
   }
   function requestStop(){
+    aamSpeechStop();
+    aamSpeechStop();
     stopRequested = true;
     if(pendingStop){ const f = pendingStop; pendingStop = null; f(); }
   }
