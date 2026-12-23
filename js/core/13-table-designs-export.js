@@ -559,7 +559,10 @@ const DX = (() => {
         if (isSkippable(el)) continue;
         const cs = getComputedStyle(el);
         if (cs.display === 'none' || cs.visibility === 'hidden' && tag !== 'img') continue;
-        if (cs.position === 'absolute' && tag !== 'img' && !el.querySelector('img,svg')) continue;
+        if (cs.position === 'absolute' && tag !== 'img' && !el.querySelector('img,svg')) {
+          if (el.textContent.trim() || el.querySelector('input,select,textarea')) { flush(); out += await floatXml(part, el, ctx); }
+          continue;
+        }
         /* hyperlink wrapper */
         if (tag === 'a' && el.getAttribute('href') && !isBlockDisp(cs.display)) {
           const href = el.getAttribute('href'); const startLen = (cur && cur.runs.length) || 0;
@@ -604,7 +607,8 @@ const DX = (() => {
         if (tag === 'table') { flush(); out += await tableXml(part, el, ctx); continue; }
         if (tag === 'ul' || tag === 'ol') { flush(); out += await listXml(part, el, ctx, inh); continue; }
         const headLvl = /^h([1-6])$/.test(tag) ? +tag[1] : 0;
-        const blockish = isBlockDisp(cs.display) || /^(p|div|section|article|header|footer|aside|nav|main|blockquote|pre|figure|figcaption|li|dd|dt|dl|address|fieldset|form|details|summary|center)$/.test(tag) || headLvl;
+        const inChoice = el.parentElement && el.parentElement.classList && el.parentElement.classList.contains('fw-choice-item');
+        const blockish = !inChoice && (isBlockDisp(cs.display) || /^(p|div|section|article|header|footer|aside|nav|main|blockquote|pre|figure|figcaption|li|dd|dt|dl|address|fieldset|form|details|summary|center)$/.test(tag) || headLvl);
         if (blockish) {
           flush();
           const bd = bdrXml(cs);
@@ -696,6 +700,7 @@ const DX = (() => {
       out += `<w:p>${pPr(cs, Object.assign({ shade: null }, o, np.numId ? {} : {}))}${runsXml}</w:p>`;
     };
     for (const ch of kids) {
+      if (ch.nodeType === 1 && /^(p|div)$/i.test(ch.tagName) && first && group.every(n => !n.textContent.trim()) && !ch.querySelector('table,ul,ol,p,div,pre,blockquote')) { group = [...ch.childNodes]; await emitGroup(); continue; }
       if (ch.nodeType === 1 && /^(ul|ol)$/i.test(ch.tagName)) { await emitGroup(); continue; }
       if (ch.nodeType === 1 && (/^(table|p|div|h[1-6]|pre|blockquote)$/i.test(ch.tagName))) { await emitGroup(); const inner = await blocks(part, wrapProxy(ch), { listStack: ctx.listStack, pOpts: { left: (np.ilvl + 1) * 720 + 360 } }); out += inner; continue; }
       group.push(ch);
@@ -711,6 +716,20 @@ const DX = (() => {
     const xml = await blocks(part, proxy, { listStack: [], pOpts: {}, inh: inh, runsOnly: true });
     /* blocks() wraps in <w:p>; strip wrapper(s) and keep only runs */
     return xml.replace(/<w:p>(?:<w:pPr>.*?<\/w:pPr>)?/g, '').replace(/<\/w:p>/g, '');
+  }
+
+  /* ---- positioned boxes: a floating one-cell table keeps place, border, fill and text ---- */
+  async function floatXml(part, el, ctx) {
+    const cs = getComputedStyle(el), page = el.closest('.page'); if (!page) return '';
+    const r = el.getBoundingClientRect(), pr = page.getBoundingClientRect(), k = (page.offsetWidth / pr.width) || 1;
+    const w = px2tw(el.offsetWidth), x = Math.max(0, px2tw((r.left - pr.left) * k)), y = Math.max(0, px2tw((r.top - pr.top) * k));
+    const sides = ['Top', 'Left', 'Bottom', 'Right'];
+    const borders = sides.map(n => { const bw = parseFloat(cs['border' + n + 'Width']) || 0, st = cs['border' + n + 'Style'], t = n.toLowerCase(); if (!bw || st === 'none') return `<w:${t} w:val="nil"/>`; const v = st === 'dashed' || st === 'dotted' || st === 'double' ? st : 'single'; return `<w:${t} w:val="${v}" w:sz="${Math.max(2, Math.min(96, Math.round(bw * (v === 'double' ? 2 : 6))))}" w:space="0" w:color="${hex(cs['border' + n + 'Color']) || '000000'}"/>`; }).join('');
+    const fill = hex(cs.backgroundColor);
+    const mar = sides.map(n => `<w:${n.toLowerCase()} w:w="${px2tw(cs['padding' + n])}" w:type="dxa"/>`).join('');
+    let inner = await blocks(part, el, { listStack: [], pOpts: { before: 0, after: 0 } });
+    if (!/<\/w:p>\s*$/.test(inner)) inner += '<w:p/>';
+    return `<w:tbl><w:tblPr><w:tblpPr w:vertAnchor="page" w:horzAnchor="page" w:tblpX="${x}" w:tblpY="${y}"/><w:tblW w:w="${w}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellMar>${mar}</w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="${w}"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/><w:tcBorders>${borders}</w:tcBorders>${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : ''}</w:tcPr>${inner}</w:tc></w:tr></w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>`;
   }
 
   /* ---- tables ---- */
@@ -732,12 +751,10 @@ const DX = (() => {
       for (const cell of row.cells) {
         const c0 = colIdx(cell.offsetLeft), c1 = Math.max(c0 + 1, colIdx(cell.offsetLeft + cell.offsetWidth));
         const span = c1 - c0; const rs = cell.rowSpan || 1; const ccs = getComputedStyle(cell);
-        /* pad skipped columns occupied by earlier rowspans */
-        const need = []; for (let k = 0; k < cols; k++) if (occupied[ri][k] === 'merge' && k >= ci && k < c0) need.push(k);
-        for (let k = ci; k < c0; k++) { if (occupied[ri][k] === 'merge') xml += `<w:tc><w:tcPr><w:tcW w:w="${gridW[k]}" w:type="dxa"/><w:vMerge/></w:tcPr><w:p/></w:tc>`; }
+        for (let k = ci; k < c0; k++) if (occupied[ri][k]) xml += occupied[ri][k];
         let tcPr = `<w:tcW w:w="${gridW.slice(c0, c1).reduce((a, b) => a + b, 0)}" w:type="dxa"/>`;
         if (span > 1) tcPr += `<w:gridSpan w:val="${span}"/>`;
-        if (rs > 1) { tcPr += '<w:vMerge w:val="restart"/>'; for (let k = 1; k < rs && ri + k < rowsEls.length; k++) for (let q = c0; q < c1; q++) occupied[ri + k][q] = 'merge'; }
+        if (rs > 1) tcPr += '<w:vMerge w:val="restart"/>';
         const tb = ['Top', 'Left', 'Bottom', 'Right'].map(n => { const w = parseFloat(ccs['border' + n + 'Width']) || 0, st = ccs['border' + n + 'Style']; const k = n.toLowerCase().replace('left', 'left').replace('right', 'right'); if (!w || st === 'none') return `<w:${k.replace('left', 'left')} w:val="nil"/>`; const v = st === 'dashed' || st === 'dotted' || st === 'double' ? st : 'single'; return `<w:${k} w:val="${v}" w:sz="${Math.max(2, Math.min(96, Math.round(w * (v === 'double' ? 2 : 6))))}" w:space="0" w:color="${hex(ccs['border' + n + 'Color']) || 'CCCCCC'}"/>`; }).join('');
         tcPr += `<w:tcBorders>${tb}</w:tcBorders>`;
         // Word has no gradient cell fill: use the first colour of the gradient
@@ -746,12 +763,16 @@ const DX = (() => {
         // the padding chosen for this cell (schema order: after shd, before vAlign)
         tcPr += `<w:tcMar>${['Top', 'Left', 'Bottom', 'Right'].map(n => `<w:${n.toLowerCase()} w:w="${px2tw(ccs['padding' + n])}" w:type="dxa"/>`).join('')}</w:tcMar>`;
         const va = ccs.verticalAlign; tcPr += `<w:vAlign w:val="${va === 'middle' ? 'center' : va === 'bottom' ? 'bottom' : 'top'}"/>`;
+        if (rs > 1) {
+          const cont = tcPr.replace('<w:vMerge w:val="restart"/>', '<w:vMerge/>');
+          for (let k = 1; k < rs && ri + k < rowsEls.length; k++) occupied[ri + k][c0] = `<w:tc><w:tcPr>${cont}</w:tcPr><w:p/></w:tc>`;
+        }
         let inner = await blocks(part, cell, { listStack: [], pOpts: { before: 0, after: 0 } });
         if (!/<w:p[ >]/.test(inner) || !/<\/w:p>\s*$/.test(inner)) inner += '<w:p/>';
         xml += `<w:tc><w:tcPr>${tcPr}</w:tcPr>${inner}</w:tc>`;
         ci = c1;
       }
-      for (let k = ci; k < cols; k++) if (occupied[ri][k] === 'merge') xml += `<w:tc><w:tcPr><w:tcW w:w="${gridW[k]}" w:type="dxa"/><w:vMerge/></w:tcPr><w:p/></w:tc>`;
+      for (let k = ci; k < cols; k++) if (occupied[ri][k]) xml += occupied[ri][k];
       xml += '</w:tr>';
     }
     return xml + '</w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="60"/></w:pPr></w:p>';
