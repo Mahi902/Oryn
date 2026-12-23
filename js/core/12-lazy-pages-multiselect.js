@@ -293,7 +293,7 @@ function _lazyBuildPages(data) {
     if (typeof h === 'string') LAZY.totalBytes += h.length;
   }
   // apply document-wide margin / spacing once (addNewPage used to do this per page)
-  try { updateMargins(document.getElementById('pageMargin').value); updateLineSpacing(document.getElementById('lineSpacing').value); } catch (e) {}
+  try { updateIndividualMargins(); updateLineSpacing(document.getElementById('lineSpacing').value); } catch (e) {}
 
   const eager = useLazy ? Math.min(n, 6) : n;
   const prevMG = (typeof MG !== 'undefined') ? MG.busy : false;

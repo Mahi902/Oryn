@@ -189,7 +189,7 @@ function addNewPage() {
   { const _all = pgAllPages(); pgInherit(page, _all[_all.length - 2] || _all[0]); }
   certMintForPage(page);
   bindPages(); updatePageIndicator(); updateWatermark(); updateBackground();
-  updateMargins(document.getElementById('pageMargin').value);
+  updateIndividualMargins();
   updateLineSpacing(document.getElementById('lineSpacing').value);
   renderPageNumbers();
   applyPageMarginDesigns();
@@ -234,7 +234,7 @@ function _refreshPageState() {
   updatePageIndicator();
   updateWatermark();
   updateBackground();
-  updateMargins(document.getElementById('pageMargin').value);
+  updateIndividualMargins();
   updateLineSpacing(document.getElementById('lineSpacing').value);
   updateWordCount();
   renderPageNumbers();
