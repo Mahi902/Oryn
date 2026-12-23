@@ -261,13 +261,21 @@ function _loadDataCore(data) {
     document.querySelectorAll('#editorArea .page-content img').forEach(wireImg);
     document.querySelectorAll('#editorArea .page-content .fw-field').forEach(wireFormField);
     document.querySelectorAll('#editorArea .page-content .sc-banner').forEach(wireBanner);
-    document.querySelectorAll('#editorArea .page-content table').forEach(t => {
-      t.style.borderCollapse = 'collapse';
-      t.querySelectorAll('td,th').forEach(c => { c.style.border = '1px solid #ccc'; c.style.padding = '6px 8px'; });
-    });
+    document.querySelectorAll('#editorArea .page-content table').forEach(scStyleBareTable);
   }, 100);
   checkContent();
   scheduleAutoSave();
+}
+
+/* Imported or old tables may have no styling: fill in only what is missing,
+   so borders, padding and spacing chosen in the table tools survive reopening. */
+function scStyleBareTable(t) {
+  if (!t.style.borderCollapse) t.style.borderCollapse = 'collapse';
+  t.querySelectorAll('td,th').forEach(c => {
+    const s = c.style;
+    if (!(s.borderTopStyle || s.borderRightStyle || s.borderBottomStyle || s.borderLeftStyle)) s.border = '1px solid #ccc';
+    if (!(s.paddingTop || s.paddingRight || s.paddingBottom || s.paddingLeft)) s.padding = '6px 8px';
+  });
 }
 
 function resetPages() {

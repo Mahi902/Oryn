@@ -125,10 +125,7 @@ function _lazyWirePc(pc) {
     });
     pc.querySelectorAll('.fw-field').forEach(wireFormField);
     pc.querySelectorAll('.sc-banner').forEach(wireBanner);
-    pc.querySelectorAll('table').forEach(t => {
-      t.style.borderCollapse = 'collapse';
-      t.querySelectorAll('td,th').forEach(c => { c.style.border = '1px solid #ccc'; c.style.padding = '6px 8px'; });
-    });
+    pc.querySelectorAll('table').forEach(scStyleBareTable);
     if (S.font && S.font !== 'Default') pc.style.fontFamily = S.font;
   } catch (e) {}
 }
