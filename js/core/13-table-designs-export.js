@@ -738,9 +738,13 @@ const DX = (() => {
         let tcPr = `<w:tcW w:w="${gridW.slice(c0, c1).reduce((a, b) => a + b, 0)}" w:type="dxa"/>`;
         if (span > 1) tcPr += `<w:gridSpan w:val="${span}"/>`;
         if (rs > 1) { tcPr += '<w:vMerge w:val="restart"/>'; for (let k = 1; k < rs && ri + k < rowsEls.length; k++) for (let q = c0; q < c1; q++) occupied[ri + k][q] = 'merge'; }
-        const tb = ['Top', 'Left', 'Bottom', 'Right'].map(n => { const w = parseFloat(ccs['border' + n + 'Width']) || 0, st = ccs['border' + n + 'Style']; const k = n.toLowerCase().replace('left', 'left').replace('right', 'right'); if (!w || st === 'none') return `<w:${k.replace('left', 'left')} w:val="nil"/>`; return `<w:${k} w:val="single" w:sz="${Math.max(2, Math.round(w * 6))}" w:space="0" w:color="${hex(ccs['border' + n + 'Color']) || 'CCCCCC'}"/>`; }).join('');
+        const tb = ['Top', 'Left', 'Bottom', 'Right'].map(n => { const w = parseFloat(ccs['border' + n + 'Width']) || 0, st = ccs['border' + n + 'Style']; const k = n.toLowerCase().replace('left', 'left').replace('right', 'right'); if (!w || st === 'none') return `<w:${k.replace('left', 'left')} w:val="nil"/>`; const v = st === 'dashed' || st === 'dotted' || st === 'double' ? st : 'single'; return `<w:${k} w:val="${v}" w:sz="${Math.max(2, Math.min(96, Math.round(w * (v === 'double' ? 2 : 6))))}" w:space="0" w:color="${hex(ccs['border' + n + 'Color']) || 'CCCCCC'}"/>`; }).join('');
         tcPr += `<w:tcBorders>${tb}</w:tcBorders>`;
-        const bg = hex(ccs.backgroundColor) || hex(rcs.backgroundColor); if (bg) tcPr += `<w:shd w:val="clear" w:color="auto" w:fill="${bg}"/>`;
+        // Word has no gradient cell fill: use the first colour of the gradient
+        const grad = /gradient\(/.test(ccs.backgroundImage) && ccs.backgroundImage.match(/rgba?\([^)]+\)/);
+        const bg = hex(ccs.backgroundColor) || (grad && hex(grad[0])) || hex(rcs.backgroundColor); if (bg) tcPr += `<w:shd w:val="clear" w:color="auto" w:fill="${bg}"/>`;
+        // the padding chosen for this cell (schema order: after shd, before vAlign)
+        tcPr += `<w:tcMar>${['Top', 'Left', 'Bottom', 'Right'].map(n => `<w:${n.toLowerCase()} w:w="${px2tw(ccs['padding' + n])}" w:type="dxa"/>`).join('')}</w:tcMar>`;
         const va = ccs.verticalAlign; tcPr += `<w:vAlign w:val="${va === 'middle' ? 'center' : va === 'bottom' ? 'bottom' : 'top'}"/>`;
         let inner = await blocks(part, cell, { listStack: [], pOpts: { before: 0, after: 0 } });
         if (!/<w:p[ >]/.test(inner) || !/<\/w:p>\s*$/.test(inner)) inner += '<w:p/>';
