@@ -200,9 +200,10 @@ function _loadDataCore(data) {
 
     // ── Assistive writing (guarded — only apply if AW state object exists) ──
     if (typeof AW !== 'undefined') {
-      if (s.awSpellCheck !== undefined) { chk('awSpellCheck', s.awSpellCheck); if (s.awSpellCheck && typeof toggleSpellCheck === 'function') try { toggleSpellCheck(true); } catch(e) {} }
-      if (s.awWordPred !== undefined) { chk('awWordPred', s.awWordPred); if (s.awWordPred && typeof toggleWordPrediction === 'function') try { toggleWordPrediction(true); } catch(e) {} }
+      if (s.awSpellCheck !== undefined) { chk('awSpellCheck', s.awSpellCheck); if (typeof toggleSpellCheck === 'function') try { toggleSpellCheck(!!s.awSpellCheck); } catch(e) {} }
+      if (s.awWordPred !== undefined) { chk('awWordPred', s.awWordPred); if (typeof toggleWordPrediction === 'function') try { toggleWordPrediction(!!s.awWordPred); } catch(e) {} }
       if (s.awSentPred && typeof spRestore === 'function') try { spRestore(); } catch(e) {}
+      if (s.awSentPred === false && typeof toggleSentencePrediction === 'function') { chk('awSentPred', false); toggleSentencePrediction(false); }
       if (s.awAutoAssist !== undefined) { chk('awAutoAssist', s.awAutoAssist); if (typeof toggleAutoAssist === 'function') try { toggleAutoAssist(!!s.awAutoAssist); } catch(e) {} }
       if (s.awGrammarCheck !== undefined) { chk('awGrammarCheck', s.awGrammarCheck); if (typeof toggleGrammarCheck === 'function') try { toggleGrammarCheck(!!s.awGrammarCheck); } catch(e) {} }
       if (s.awOffensive !== undefined) { chk('awOffensive', s.awOffensive); if (typeof toggleOffensiveCheck === 'function') try { toggleOffensiveCheck(!!s.awOffensive); } catch(e) {} }
