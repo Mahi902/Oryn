@@ -16,6 +16,7 @@ const IDLE_TTL_MS = 12 * 3600 * 1000;     // approved agent with no activity
 const DEFAULT_PERMS = { chat: true, boardPost: true, boardRead: true };
 const MAX_BOARD = 200;
 const MAX_TOASTS = 300;
+const BUILD = '2.0.5';                    // relay release, shown by `version` and /health
 const RELAY_VERSION = 2;                  // the add-on checks this before sending files
 const FILE_TTL_MS = 60 * 60 * 1000;      // exported files stay downloadable for an hour
 const MAX_FILES = 10;
@@ -54,7 +55,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/' || url.pathname === '/health') {
-      if (url.pathname === '/health') return new Response('All Agent MCP relay is running.\n', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+      if (url.pathname === '/health') return new Response('All Agent MCP relay is running. build ' + BUILD + '\n', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
       return new Response(TERMINAL_HTML, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
     }
     const fm = url.pathname.match(/^\/f\/([^/]+)\/(f[a-z0-9]{4,24})(?:\/[^/]*)?$/);
@@ -95,12 +96,16 @@ async function run(line){
   put(ps.textContent+' '+line);var a=line.trim().split(/\\s+/),c=(a[0]||'').toLowerCase();
   if(!c)return;
   if(c==='clear'&&!a[1]){log.innerHTML='';return}
+  if(c==='version'){put('relay build ${BUILD}  (protocol v${RELAY_VERSION})');return}
+  if(c==='ids'||(c==='id'&&a[1]==='all')){if(!saved.length){put('none saved. use: connect <connector link>');return}
+    saved.forEach(function(s3){put((s3===secret?'* ':'  ')+s3);put('    connector link  '+location.origin+'/mcp/'+s3);put('    editor link     '+location.origin.replace(/^http/,'ws')+'/ws/'+s3)});
+    put('keep these private: anyone who has them can use these relays');return}
   if(c==='connect'){var s=(a[1]||'').split('?')[0].split('#')[0].split('/').filter(Boolean).pop()||'';if(!/^[A-Za-z0-9_-]{24,64}$/.test(s)){put('usage: connect <connector link>  (paste the full link from the editor)');return}
     secret=s;localStorage.setItem('aam_secret',s);if(saved.indexOf(s)<0){saved.push(s);localStorage.setItem('aam_relays',JSON.stringify(saved))}setConn();put('selected '+short(s));return}
   if(c==='exit'){secret='';localStorage.removeItem('aam_secret');setConn();return}
   if(c==='relays'){if(!saved.length){put('none saved. use: connect <connector link>');return}
     for(var i=0;i<saved.length;i++){var s2=saved[i];try{var r=await api(s2,'status');put((s2===secret?'* ':'  ')+short(s2)+'  '+r.out.filter(function(x){return /^(relay|editor|agents)/.test(x)}).map(function(x){return x.replace(/\\s+/g,' ')}).join(' | '))}catch(e){put('  '+short(s2)+'  unreachable')}}return}
-  if(!secret){put('no relay selected. run: connect <connector link>');if(c==='help')put('after connect: id status agents history board toasts demo test join as say leave disable enable kick mode link unban relays clear exit');return}
+  if(!secret){put('no relay selected. run: connect <connector link>');if(c==='help')put('any time: version ids. after connect: id status agents history board toasts demo test join as say leave disable enable kick mode link unban relays clear exit');return}
   if(c==='id'){put('relay id        '+secret);put('connector link  '+location.origin+'/mcp/'+secret);put('editor link     '+location.origin.replace(/^http/,'ws')+'/ws/'+secret);put('keep these private: anyone who has them can use this relay');return}
   try{var r=await api(secret,line);r.out.forEach(put)}catch(e){put('request failed: '+e.message)}
 }
@@ -128,6 +133,7 @@ export class Bridge {
     this.pending = new Map();
     this.seq = 0;
     this.sessions = {};   // sid -> {name, named, code, status, announced, calls, perms, seen, nudged, boardSeen}
+    this.alias = {};      // other session id -> the agent it belongs to
     this.banned = [];     // sids the user removed; they can never come back
     this.join = 'ask';    // 'open' | 'ask' | 'locked' (set by the editor tab)
     this.inbox = [];      // {mid, to, text, at, seen: [sid]}
@@ -140,6 +146,7 @@ export class Bridge {
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     state.blockConcurrencyWhile(async () => {
       this.sessions = (await state.storage.get('sessions')) || {};
+      this.alias = (await state.storage.get('alias')) || {};
       this.inbox = (await state.storage.get('inbox')) || [];
       this.board = (await state.storage.get('board')) || [];
       this.boardSeq = this.board.length ? this.board[this.board.length - 1].n : 0;
@@ -176,7 +183,7 @@ export class Bridge {
     switch ((cmd || '').toLowerCase()) {
       case '': break;
       case 'help':
-        P('status                 relay overview'); P('id                     full ID and links of the connected relay'); P('relays                 relays saved in this browser (client side)'); P('agents                 connected agents'); P('history [n] [client|agent|system]   full history'); P('board / toasts [n]    agent board / editor toasts');
+        P('version                relay build you are running'); P('ids                    full ID and links of every saved relay'); P('status                 relay overview'); P('id                     full ID and links of the connected relay'); P('relays                 relays saved in this browser (client side)'); P('agents                 connected agents'); P('history [n] [client|agent|system]   full history'); P('board / toasts [n]    agent board / editor toasts');
         P('demo                   run a scripted demo (fake agent joins, posts, replies)'); P('test on|off           test mode (lets you act as a fake agent)'); P('join <name>           [test] join as a fake agent'); P('as <name> <tool> [json]   [test] call a relay tool as that fake agent');
         P('say <text>             [test] reply as last fake agent'); P('leave [name]          [test] remove fake agent(s)'); P('disable [minutes]     temporarily disable the relay (no minutes = until enable)'); P('enable                 turn the relay back on');
         P('kick <#code|all>       remove an agent, or everyone'); P('mode open|ask|locked   who may join with the link'); P('link                   show the agent link'); P('unban                  allow kicked sessions back'); P('clear history | wipe board'); P('clear / connect <secret> / exit   (terminal only)'); break;
@@ -245,7 +252,7 @@ export class Bridge {
     return { out };
   }
   tab() { return this.state.getWebSockets()[0] || null; }
-  save() { return Promise.all([this.state.storage.put('sessions', this.sessions), this.state.storage.put('inbox', this.inbox), this.state.storage.put('board', this.board), this.state.storage.put('banned', this.banned)]); }
+  save() { return Promise.all([this.state.storage.put('sessions', this.sessions), this.state.storage.put('inbox', this.inbox), this.state.storage.put('board', this.board), this.state.storage.put('banned', this.banned), this.state.storage.put('alias', this.alias)]); }
   postBoard(sid, name, text, sys, code) {
     const entry = { n: ++this.boardSeq, sid, name, text, at: Date.now() };
     if (code) entry.code = code;
@@ -331,8 +338,8 @@ export class Bridge {
       const isInit = o => o && o.method === 'initialize';
       let newSid = null;
       const init = Array.isArray(body) ? body.find(isInit) : isInit(body) ? body : null;
-      if (init) newSid = await this.newSession(this.clientKey(init, request));
-      const useSid = newSid || sid || 'default';
+      if (init) newSid = await this.newSession(this.clientKey(init, request), this.who(request));
+      const useSid = newSid || this.resolveSid(sid, this.who(request)) || 'default';
       const headers = newSid ? { 'mcp-session-id': newSid } : {};
       if (Array.isArray(body)) {
         const out = (await Promise.all(body.map(r => this.rpc(r, useSid)))).filter(Boolean);
@@ -357,12 +364,37 @@ export class Bridge {
     const label = new URL(request.url).searchParams.get('agent') || '';
     return app || ua || label ? JSON.stringify([app, ua, label]).slice(0, 300) : '';
   }
-  async newSession(key) {
+  // The same client across requests: its user-agent (without versions) plus the ?agent= label.
+  who(request) {
+    const ua = (request.headers.get('user-agent') || '').replace(/\/[\w.+-]+/g, '');
+    const label = new URL(request.url).searchParams.get('agent') || '';
+    return ua || label ? JSON.stringify([ua, label]).slice(0, 300) : '';
+  }
+  latest(who, skip) {
+    return who && Object.keys(this.sessions).filter(k => k !== skip && this.sessions[k].who === who && !this.sessions[k].fake)
+      .sort((a, b) => this.sessions[b].seen - this.sessions[a].seen)[0];
+  }
+  // A session id we never issued (or forgot) belongs to the agent this client already is.
+  resolveSid(sid, who) {
+    if (this.alias[sid]) return this.alias[sid];
+    if (this.sessions[sid] || this.banned.includes(sid)) return sid;
+    const found = this.latest(who);
+    if (!found) { const id = sid || 'default'; if (who) { this.session(id); if (this.sessions[id]) this.sessions[id].who = who; } return id; }
+    if (sid) this.addAlias(sid, found);
+    return found;
+  }
+  addAlias(from, to) {
+    this.alias[from] = to;
+    const keys = Object.keys(this.alias);
+    if (keys.length > 200) delete this.alias[keys[0]];
+  }
+  async newSession(key, who) {
     this.prune();
     const old = key && Object.keys(this.sessions).find(k => this.sessions[k].key === key);
     if (old) {
       const s = this.sessions[old];
       s.seen = Date.now();
+      s.who = who;
       if (s.status === 'blocked' || (s.status === 'pending' && this.join === 'open')) s.status = this.mkSession().status;
       await this.save();
       return old;
@@ -370,6 +402,7 @@ export class Bridge {
     const sid = crypto.randomUUID();
     this.sessions[sid] = this.mkSession();
     if (key) this.sessions[sid].key = key;
+    this.sessions[sid].who = who;
     await this.save();
     return sid;
   }
@@ -397,7 +430,7 @@ export class Bridge {
         return ok({
           protocolVersion: MCP_VERSIONS.includes(want) ? want : MCP_VERSIONS[0],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: 'all-agent-mcp', version: '2.0.3' },
+          serverInfo: { name: 'all-agent-mcp', version: BUILD },
           instructions: INSTRUCTIONS
         });
       }
@@ -479,12 +512,22 @@ export class Bridge {
     if (this.disabled && (this.disabled === -1 || Date.now() < this.disabled) && !s.fake) return err('The relay is temporarily disabled by the user. Stop working and tell the user.');
     s.calls = (s.calls || 0) + 1;
     if (name !== 'status') this.log('agent', this.label(s), name + (args && Object.keys(args).length ? ' ' + JSON.stringify(args).slice(0, 160) : ''));
-    if (!s.announced) { s.announced = true; await this.save(); this.announce(sid, s); }
+    // identify announces itself below, so a returning agent is never shown as a new one first
+    if (!s.announced && name !== 'identify') { s.announced = true; await this.save(); this.announce(sid, s); }
 
     if (name === 'identify') {
       const nm = cleanName(args.name);
       if (!nm) return err('Give your agent name, for example "Claude" or "ChatGPT".');
-      s.name = nm; s.named = true;
+      // same client, same name as an agent we already have: it is that agent, not a new one
+      const twin = !s.named && s.who && Object.keys(this.sessions).find(k => k !== sid && this.sessions[k].who === s.who && this.sessions[k].named && this.sessions[k].name === nm);
+      if (twin) {
+        delete this.sessions[sid];
+        this.addAlias(sid, twin);
+        if (s.announced) this.toTab({ t: 'agent', id: sid, state: 'left', quiet: true });
+        await this.save();
+        return this.callTool(twin, name, args);
+      }
+      s.name = nm; s.named = true; s.announced = true;
       await this.save();
       if (s.status === 'pending') {
         this.announce(sid, s, 'pending');

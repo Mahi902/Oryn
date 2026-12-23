@@ -1,4 +1,4 @@
-**Not technical? Read [GUIDE.md](GUIDE.md). It has plain step-by-step instructions** (written for the original Claude relay; the taps are the same, only the names differ: project `all-agent-mcp`, root directory `all-agent-relay`).
+**Not technical? Read [GUIDE.md](GUIDE.md). It has plain step-by-step instructions** (written for the original Claude relay; the taps are the same, only the names differ: project `all-agent-mcp`, root directory `relays/all-agent-relay`).
 
 # All Agent MCP relay
 

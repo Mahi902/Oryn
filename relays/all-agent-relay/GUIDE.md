@@ -24,7 +24,7 @@ You need:
 4. Choose **GitHub** and allow Cloudflare to see your forked **Oryn** repo. Pick it.
 5. Fill in the boxes. Type them by hand, in lowercase, with no spaces:
    - Project name: `all-agent-mcp`
-   - Root directory: `all-agent-relay`
+   - Root directory: `relays/all-agent-relay`
    - Deploy command: `npx wrangler deploy` (or leave the default)
    - Build command: leave empty
 6. Tap **Save and Deploy**. Wait one to two minutes.
@@ -67,7 +67,7 @@ Screen names may look slightly different, since Cloudflare updates its pages.
 | Claude says the tab isn't connected | Turn Bridge mode on, and keep the tab open and awake. |
 | Claude says a permission is off | Turn on the switch it names in Agent Configuration. |
 | Cloudflare rejects the project name | Type `all-agent-mcp` by hand. Use only lowercase letters, numbers and dashes. |
-| The build fails on Cloudflare | Open the failed build and read the last red lines. Make sure Root directory is `all-agent-relay`. |
+| The build fails on Cloudflare | Open the failed build and read the last red lines. Make sure Root directory is `relays/all-agent-relay`. |
 | You think the link leaked | Tap the circular-arrows button in Sugarcane, then paste the new link into claude.ai. |
 
 ## Safety notes
