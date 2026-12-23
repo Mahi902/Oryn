@@ -869,6 +869,8 @@ async function exportDOCX() {
 async function compressImgToDataUrl(src, quality) {
   return new Promise((resolve, reject) => {
     if (!src || src.startsWith('data:image/svg')) { resolve(src); return; }
+    // a canvas keeps only one frame, so re-encoding would freeze animated images
+    if (src.startsWith('data:image/gif') || src.startsWith('data:image/webp')) { resolve(src); return; }
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
