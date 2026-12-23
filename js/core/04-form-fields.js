@@ -138,6 +138,7 @@ function _fwExecuteAction(field) {
       if (ctrl.type==='checkbox') ctrl.checked=!!c.defaultValue;
       else if (ctrl.tagName==='SELECT') { [...ctrl.options].forEach(o=>o.selected=(o.value===String(c.defaultValue||''))); }
       else ctrl.value=c.defaultValue||'';
+      f.querySelectorAll('.fw-live-ctrl').forEach(_fwMirrorValue);
     });
     scheduleAutoSave();
   } else if (action === 'print') {
@@ -154,6 +155,23 @@ function _fwExecuteAction(field) {
     scheduleAutoSave();
   }
 }
+
+/* What a person types or picks only changes DOM properties, which innerHTML (and so every
+   save and export) ignores. Mirror it into attributes. Passwords are never written out. */
+function _fwMirrorValue(el) {
+  if (el.type === 'password' || el.type === 'file') return;
+  if (el.type === 'checkbox' || el.type === 'radio') {
+    el.closest('.fw-field').querySelectorAll('input[type="' + el.type + '"]').forEach(i => i.toggleAttribute('checked', i.checked));
+  } else if (el.tagName === 'SELECT') [...el.options].forEach(o => o.toggleAttribute('selected', o.selected));
+  else if (el.tagName === 'TEXTAREA') el.textContent = el.value;
+  else if (el.tagName === 'INPUT') el.setAttribute('value', el.value);
+}
+['input', 'change'].forEach(type => document.addEventListener(type, e => {
+  const el = e.target;
+  if (!el.closest || !el.closest('#editorArea .fw-field')) return;
+  _fwMirrorValue(el);
+  if (typeof scheduleAutoSave === 'function') scheduleAutoSave();
+}));
 
 /* Keep every form-field answer area synchronized with its saved width/height.
    Some editor operations re-wrap/reflow .fw-ctrl elements after insertion. */
