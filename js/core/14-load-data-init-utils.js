@@ -240,24 +240,23 @@ function _loadDataCore(data) {
   setTimeout(() => { verifyAndAutoLoadDocumentFonts(); }, 120);
   // Trigger a save so all restored settings are persisted (e.g. after version restore)
   setTimeout(() => scheduleAutoSave(), 200);
-  // Restore per-image locks from saved src list
+  // Restore locks. The class saved in the page HTML is the reliable record: the src list
+  // stops matching when export recompresses an image, and it never covered form fields.
   const _lockedSrcs = new Set((data.settings && data.settings.lockedImageSrcs) || []);
   // Also support legacy global lock flag
   const _globalLock = !!(data.meta && data.meta.lockImages);
-  if (_lockedSrcs.size > 0 || _globalLock) {
-    setTimeout(() => {
-      S.lockedImgs.clear();
-      document.querySelectorAll('#editorArea .page-content img').forEach(img => {
-        if (_globalLock || _lockedSrcs.has(img.src)) {
-          S.lockedImgs.add(img);
-          img.classList.add('img-locked');
-          img.title = 'Image locked — hold to unlock';
-        }
-      });
-    }, 250);
-  } else {
-    S.lockedImgs.clear();
-  }
+  S.lockedImgs.clear();
+  S.lockedFields.clear();
+  setTimeout(() => {
+    document.querySelectorAll('#editorArea .page-content img').forEach(img => {
+      if (_globalLock || _lockedSrcs.has(img.src) || img.classList.contains('img-locked')) {
+        S.lockedImgs.add(img);
+        img.classList.add('img-locked');
+        img.title = 'Image locked — hold to unlock';
+      }
+    });
+    scRestoreLocks(document.getElementById('editorArea'));
+  }, 250);
   setTimeout(() => {
     document.querySelectorAll('#editorArea .page-content img').forEach(wireImg);
     document.querySelectorAll('#editorArea .page-content .fw-field').forEach(wireFormField);
@@ -277,6 +276,11 @@ function scStyleBareTable(t) {
     if (!(s.borderTopStyle || s.borderRightStyle || s.borderBottomStyle || s.borderLeftStyle)) s.border = '1px solid #ccc';
     if (!(s.paddingTop || s.paddingRight || s.paddingBottom || s.paddingLeft)) s.padding = '6px 8px';
   });
+}
+
+function scRestoreLocks(root) {
+  root.querySelectorAll('.fw-field.fw-locked').forEach(f => S.lockedFields.add(f));
+  root.querySelectorAll('img.img-locked, .sc-banner[data-banner-locked="true"]').forEach(el => S.lockedImgs.add(el));
 }
 
 function resetPages() {

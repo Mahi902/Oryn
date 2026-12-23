@@ -126,6 +126,7 @@ function _lazyWirePc(pc) {
     pc.querySelectorAll('.fw-field').forEach(wireFormField);
     pc.querySelectorAll('.sc-banner').forEach(wireBanner);
     pc.querySelectorAll('table').forEach(scStyleBareTable);
+    scRestoreLocks(pc);
     if (S.font && S.font !== 'Default') pc.style.fontFamily = S.font;
   } catch (e) {}
 }
