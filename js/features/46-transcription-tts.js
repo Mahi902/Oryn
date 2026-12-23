@@ -2,8 +2,9 @@
 /* Transcription — text → speech; the reverse of Dictation. Enabled from Assistive Writing → Transcription.
    While reading: floating panel on wide screens, banner under the toolbar on small screens (Snippets styles, like Dictation). */
 (function(){
-  var LS='sc_transcription_v1',on=false,speaking=false,paused=false,ss=window.speechSynthesis,panel,bar,total=0,idx=0,live='',queue=[],watch=0,who='',done=null;
-  function finish(){var f=done;done=null;who='';if(f)f();}
+  var LS='sc_transcription_v1',on=false,speaking=false,paused=false,ss=window.speechSynthesis,panel,bar,total=0,idx=0,live='',queue=[],watch=0,who='',done=null,report=null;
+  function tell(err){var f=report;report=null;if(f)f(err);}
+  function finish(){tell('canceled');var f=done;done=null;who='';if(f)f();}
   function $(id){return document.getElementById(id);}
   try{on=JSON.parse(localStorage.getItem(LS)||'{}').enabled===true;}catch(_){}
   function toast(m,t){if(typeof showToast==='function')showToast(m,t||'info');}
@@ -109,31 +110,34 @@
   }
   /* A short message from someone else (an add-on agent), shown in the same panel / banner.
      Returns false instead of interrupting anything that is already being read. */
-  function say(text,name,onDone){
+  function say(text,name,onDone,onStatus){
     if(!on||!ss||!window.SpeechSynthesisUtterance||ss.speaking||ss.pending)return false;
     var q=chunks((name+' said, '+text).trim());
     if(!q.length)return false;
-    finish();who=name;done=onDone||null;play(q);return true;
+    finish();who=name;done=onDone||null;report=onStatus||null;play(q);return true;
   }
-  function play(q){
+  function play(q,plain){
     clearTimeout(watch);if(ss.speaking||ss.pending)ss.cancel();ss.resume();
     total=q.length;idx=0;paused=false;live=q[0];
     var lang=/[\u0980-\u09FF]/.test(q.join(' '))?'bn-BD':(document.documentElement.lang||navigator.language||'en-US');
     var base=lang.split('-')[0].toLowerCase();
-    var voice=ss.getVoices().filter(function(v){return v.lang.replace('_','-').split('-')[0].toLowerCase()===base;})[0];
+    var vs=ss.getVoices().filter(function(v){return v.lang.replace('_','-').split('-')[0].toLowerCase()===base;});
+    var voice=vs.filter(function(v){return v.default;})[0]||vs.filter(function(v){return v.localService;})[0]||vs[0];
     /* queue keeps a reference to each utterance so its events are not lost to garbage collection */
     queue=q.map(function(c,i){
-      var u=new SpeechSynthesisUtterance(c);u.lang=lang;if(voice)u.voice=voice;
-      u.onstart=function(){clearTimeout(watch);idx=i;live=c.trim();render();};
+      var u=new SpeechSynthesisUtterance(c);if(!plain){u.lang=lang;if(voice)u.voice=voice;}
+      u.onstart=function(){clearTimeout(watch);tell('');idx=i;live=c.trim();render();};
       u.onerror=function(e){
         if(e.error==='canceled'||e.error==='interrupted')return;
-        stop(true);toast('Read aloud failed: '+e.error+' ('+lang+')','error');
+        /* a voice that is listed but broken: try once more with the device default (not for Bangla) */
+        if(!plain&&i===0&&base!=='bn'&&/^(synthesis-failed|voice-unavailable|language-unavailable|network)$/.test(e.error)){queue=[];ss.cancel();play(q,true);return;}
+        tell(e.error);stop(true);toast('Read aloud failed: '+e.error+' ('+lang+')','error');
       };
       if(i===q.length-1)u.onend=function(){setTimeout(sync,50);};
       return u;
     });
     queue.forEach(function(u){ss.speak(u);});
-    watch=setTimeout(function(){if(who)stop(true);toast('No speech started. Check that this device has a voice for '+lang+'.','error');},5000);
+    watch=setTimeout(function(){if(who){tell('no-start');stop(true);}toast('No speech started. Check that this device has a voice for '+lang+'.','error');},5000);
     speaking=true;sync();showUi(true);
   }
   function toggle(sel){
@@ -146,6 +150,6 @@
   if(typeof _t==='function')window.toggleAssistiveWriting=function(){var r=_t.apply(this,arguments);sync();return r;};
   window.addEventListener('pagehide',function(){try{ss.cancel();}catch(_){}});
   document.addEventListener('visibilitychange',function(){if(document.hidden)stop(true);});
-  window.SCTranscribe={toggle:toggle,start:start,say:say,stop:stop,pause:togglePause,setEnabled:setEnabled,isActive:function(){return speaking;}};
+  window.SCTranscribe={toggle:toggle,start:start,say:say,sayReports:true,stop:stop,pause:togglePause,setEnabled:setEnabled,isActive:function(){return speaking;}};
   sync();
 })();

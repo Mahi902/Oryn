@@ -2808,10 +2808,23 @@
     const name = agent ? agent.name : 'You';
     const mine = {id: agent ? agent.id : '', name: agent ? agent.name + (agent.code ? ' #' + agent.code : '') : 'the user\'s /speak message'};
     aamSpeech = mine;
-    if(!window.SCTranscribe.say(msg, name, () => { if(aamSpeech === mine) aamSpeech = null; })){
+    const ok = 'Speaking: "' + name + ' said, ' + msg + '"';
+    const api = window.SCTranscribe;
+    let settle = null;
+    // wait for the browser to really start, so a failure reaches the agent instead of a false "Speaking"
+    const result = api.sayReports ? new Promise(res => { settle = res; }) : ok;
+    const onStatus = err => {
+      if(!settle) return;
+      if(!err) return settle(ok);
+      if(aamSpeech === mine) aamSpeech = null;
+      settle(err === 'canceled' || err === 'interrupted' ? 'Not spoken: it was cancelled before it started.'
+        : err === 'not-allowed' ? 'Error: not spoken. The browser blocks sound until the person taps or clicks the editor once. Ask them to do that, then try again.'
+        : 'Error: not spoken. The browser could not speak it (' + err + '). The device may have no voice for this language. Do not retry in a loop; tell the user.');
+    };
+    if(!api.say(msg, name, () => { if(aamSpeech === mine) aamSpeech = null; }, onStatus)){
       aamSpeech = null; return 'Not spoken: the editor could not start reading. Try again later.';
     }
-    return 'Speaking: "' + name + ' said, ' + msg + '"';
+    return result;
   });
 
   // ── v2.0.40: Font chooser — document font, online fonts, custom fonts ─
@@ -5936,7 +5949,7 @@
         let line;
         try {
           if(name === 'run_command'){
-            const t = runRegistryCommand((s.args || {}).name, (s.args || {}).args, false);
+            const t = await runRegistryCommand((s.args || {}).name, (s.args || {}).args, false);
             if(/^(Error|Unknown command|Permission denied)/.test(t)) throw new Error(t);
             line = '/' + (s.args || {}).name + ' → ' + clip(t, 300);
           } else {
@@ -6780,6 +6793,8 @@
 
   // ── Registry command runner (run_command tool + manual commands) ─────
   let manualMode = false; // while true, the user's own scope/element switches don't block their own commands
+  // these answered with "undefined" (or claimed success) when called with nothing
+  const NEEDS_ARGS = new Set(('bannerlock bannerremove formfieldlock formfieldremove highlightcolor hrmove hrremove imagelock imagemove imageremove latexremove linespacing linkremove marginset tableaddcol tableaddrow tableborder tablecell tablecellset tabledata tablestyle textboxlock textboxremove textcolor').split(' '));
   function runRegistryCommand(name, rawArgs, manual){
     name = String(name || '').replace(/^\//, '').trim().toLowerCase();
     const c = CMDS[name];
@@ -6795,7 +6810,8 @@
     if(c.argMode === 'words') args = rawArgs.trim().length ? rawArgs.trim().split(/\s+/) : [];
     else if(c.argMode === 'rest') args = [rawArgs.replace(/^\s+/, '')];
     const prev = manualMode; manualMode = !!manual;
-    try { return String(c.run.apply(null, args)); }
+    if(!args.length && NEEDS_ARGS.has(name)) return 'Error: /' + name + ' needs an argument. Usage: ' + c.help;
+    try { const r = c.run.apply(null, args); return r && typeof r.then === 'function' ? r.then(String) : String(r); }
     catch(e){ return 'Error running /' + name + ': ' + e.message; }
     finally { manualMode = prev; }
   }
@@ -8122,7 +8138,7 @@
         out = {text: 'Cancelled — the user pressed Stop.', error: true};
       } else if(tu.name === 'run_command'){
         const i2 = tu.input || {};
-        const text = runRegistryCommand(i2.name, i2.args, false);
+        const text = await runRegistryCommand(i2.name, i2.args, false);
         out = {text, error: /^(Error|Unknown command|Permission denied)/.test(text)};
       } else {
         out = await execAction(tu.name, tu.input || {}, false);
