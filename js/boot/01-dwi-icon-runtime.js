@@ -6,3 +6,5 @@ try{window.DWI&&DWI.register('esign')}catch(e){}
 try{if(window.DWI)["add_column_right", "add_column_left", "add_row_below", "add_row_above", "arrow_upward", "arrow_downward", "arrow_forward", "aspect_ratio", "badge", "calculate", "compress", "data_object", "drag_indicator", "fullscreen", "grid_on", "height", "help", "hourglass_top", "import_export", "inventory_2", "keep_off", "layers", "layers_clear", "left_panel_close", "match_case", "move_to_inbox", "qr_code", "restart_alt", "restore_from_trash", "rule", "settings", "shapes", "show_chart", "sticky_note_2", "straighten", "summarize", "superscript", "swap_horiz", "swap_vert", "timer", "touch_app", "forum", "calendar_today", "flag", "fingerprint", "analytics", "database", "auto_stories", "dashboard_customize", "font_download", "abc"].forEach(function(n){DWI.register(n)})}catch(e){}
 window.DWI&&DWI.register('videocam')
 window.DWI&&DWI.register('audiotrack')
+
+window.DWI&&['mic','volume_up'].forEach(function(n){DWI.register(n)});

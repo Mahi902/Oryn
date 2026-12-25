@@ -306,6 +306,7 @@ const OFFLINE_ASSETS = [
   'css/dwi/06-dwi-extra.css',
   'css/dwi/07-dwi-videocam.css',
   'css/dwi/08-dwi-audiotrack.css',
+  'css/dwi/09-dwi-rest.css',
   'css/base/09-main.css',
   'css/features/10-collab-ui.css',
   'css/features/11-format-icons.css',
