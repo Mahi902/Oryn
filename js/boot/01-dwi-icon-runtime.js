@@ -22,3 +22,4 @@ window.DWI&&['movie','near_me'].forEach(function(n){DWI.register(n)});
 window.DWI&&['photo_size_select_large','picture_in_picture'].forEach(function(n){DWI.register(n)});
 window.DWI&&['send','smart_toy'].forEach(function(n){DWI.register(n)});
 window.DWI&&['speed','sync'].forEach(function(n){DWI.register(n)});
+window.DWI&&['verified_user','front_hand'].forEach(function(n){DWI.register(n)});
