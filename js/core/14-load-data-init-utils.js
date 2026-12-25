@@ -830,7 +830,7 @@ function ensureLibLoaded(prefix) {
   if (_libLoadPromises[prefix]) return _libLoadPromises[prefix];
   const p = (async () => {
     // 1) saved copy from a previous session — instant, no network, no API quota
-    const cached = await iconDbGet('names:' + prefix);
+    const cached = prefix === 'oryn' ? null : await iconDbGet('names:' + prefix);   // oryn must load its bundle
     if (cached && Array.isArray(cached.names) && cached.names.length) {
       applyLibData(prefix, cached);
       if (activeIconTab === prefix) showLibraryGrid(prefix);
@@ -910,10 +910,12 @@ async function fetchIconNamesFromGitHub(prefix) {
     return {names: data.filter(e => e.type === 'dir').map(e => e.name).sort(), branch: 'master'};
   }
   if (prefix === 'oryn') {
-    // the library ships its own name list, so no GitHub API quota is used
-    const res = await fetch('https://raw.githubusercontent.com/Mahi902/Oryn/main/icons/icons.json');
-    if (!res.ok) throw githubHttpError(res);
-    return {names: (await res.json()).sort(), branch: 'main'};
+    // one same-origin file holds every icon: no GitHub requests, no rate limit, works offline
+    const res = await fetch('js/data/oryn-icons.json');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const all = await res.json(), url = iconRawUrlBuilder('oryn', 'main');
+    Object.keys(all).forEach(n => { iconSvgCache[url(n)] = all[n]; });
+    return {names: Object.keys(all).sort(), branch: 'main'};
   }
   const cfg = ICON_LIBS[prefix];
   let branch = cfg.branch;

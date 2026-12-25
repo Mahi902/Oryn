@@ -6,7 +6,7 @@
 //    NEVER_CACHE  → Network-only (live data endpoints)
 // ============================================================
 
-const SHELL_CACHE = 'dwp-shell-v5913';
+const SHELL_CACHE = 'dwp-shell-v5914';
 const LIB_CACHE   = 'dwp-libs-v5800';
 // On-device sentence-prediction runtime (vendor/ai/*, ~30 MB). Kept in its own cache that is NOT
 // versioned with the shell, so a shell version bump never forces users to re-download it.
@@ -369,7 +369,8 @@ const OFFLINE_ASSETS = [
   'js/core/11-scd-compress-encrypt.js',
   'js/core/12-lazy-pages-multiselect.js',
   'js/core/13-table-designs-export.js',
-  'js/core/14-load-data-init-utils.js',
+  'js/core/14-load-data-init-utils.js?v=314',
+  'js/data/oryn-icons.json',
   'js/features/02-context-menu-paste.js',
   'js/features/03-grammar-harper.js',
   'js/features/04-latex.js',
