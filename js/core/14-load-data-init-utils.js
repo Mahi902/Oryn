@@ -754,7 +754,8 @@ const ICON_LIBS = {
   ph:              { label:'Phosphor',   repo:'phosphor-icons/core',   branch:'main',   dir:'assets/regular/',           suffix:'.svg' },
   lucide:          { label:'Lucide',     repo:'lucide-icons/lucide',   branch:'main',   dir:'icons/',                    suffix:'.svg' },
   heroicons:       { label:'Heroicons',  repo:'tailwindlabs/heroicons',branch:'master', dir:'src/24/outline/',           suffix:'.svg' },
-  'radix-icons':   { label:'Radix',      repo:'radix-ui/icons',        branch:'master', dir:'packages/radix-icons/icons/', suffix:'.svg' }
+  'radix-icons':   { label:'Radix',      repo:'radix-ui/icons',        branch:'master', dir:'packages/radix-icons/icons/', suffix:'.svg' },
+  oryn:            { label:'Oryn',       repo:'Mahi902/Oryn',          branch:'main',   dir:'icons/svg/',                suffix:'.svg' }
   // 'material-symbols' is handled separately below (google/material-design-icons
   // is far too large for a recursive tree listing, so it uses the Contents API
   // on just the symbols/web folder instead).
@@ -907,6 +908,12 @@ async function fetchIconNamesFromGitHub(prefix) {
     if (!res.ok) throw githubHttpError(res);
     const data = await res.json();
     return {names: data.filter(e => e.type === 'dir').map(e => e.name).sort(), branch: 'master'};
+  }
+  if (prefix === 'oryn') {
+    // the library ships its own name list, so no GitHub API quota is used
+    const res = await fetch('https://raw.githubusercontent.com/Mahi902/Oryn/main/icons/icons.json');
+    if (!res.ok) throw githubHttpError(res);
+    return {names: (await res.json()).sort(), branch: 'main'};
   }
   const cfg = ICON_LIBS[prefix];
   let branch = cfg.branch;
@@ -1149,7 +1156,7 @@ function renderRecentsGrid() {
 }
 
 /* ── Search tab: one query across Recents + any subset of providers ── */
-const SEARCH_PROVIDER_IDS = ['bi','tabler','ph','lucide','heroicons','material-symbols','radix-icons'];
+const SEARCH_PROVIDER_IDS = ['bi','tabler','ph','lucide','heroicons','material-symbols','radix-icons','oryn'];
 let iconSearchSource = 'all';         // 'recents' | 'exclude' | 'all'
 let iconSearchProviders = new Set(SEARCH_PROVIDER_IDS);
 let iconSearchResults = [];
