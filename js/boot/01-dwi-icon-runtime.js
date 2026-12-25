@@ -19,3 +19,4 @@ window.DWI&&['keyboard','keyboard_arrow_down'].forEach(function(n){DWI.register(
 window.DWI&&['keyboard_arrow_up','looks_3'].forEach(function(n){DWI.register(n)});
 window.DWI&&['menu_open','mouse'].forEach(function(n){DWI.register(n)});
 window.DWI&&['movie','near_me'].forEach(function(n){DWI.register(n)});
+window.DWI&&['photo_size_select_large','picture_in_picture'].forEach(function(n){DWI.register(n)});
