@@ -17,3 +17,4 @@ window.DWI&&['desktop_windows','emoji_emotions'].forEach(function(n){DWI.registe
 window.DWI&&['fiber_manual_record','key'].forEach(function(n){DWI.register(n)});
 window.DWI&&['keyboard','keyboard_arrow_down'].forEach(function(n){DWI.register(n)});
 window.DWI&&['keyboard_arrow_up','looks_3'].forEach(function(n){DWI.register(n)});
+window.DWI&&['menu_open','mouse'].forEach(function(n){DWI.register(n)});
