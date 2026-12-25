@@ -8,3 +8,4 @@ window.DWI&&DWI.register('videocam')
 window.DWI&&DWI.register('audiotrack')
 
 window.DWI&&['mic','volume_up'].forEach(function(n){DWI.register(n)});
+window.DWI&&['repeat','square_foot'].forEach(function(n){DWI.register(n)});
