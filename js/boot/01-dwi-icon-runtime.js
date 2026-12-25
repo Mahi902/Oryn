@@ -13,3 +13,4 @@ window.DWI&&['toggle_on','fullscreen_exit'].forEach(function(n){DWI.register(n)}
 window.DWI&&['public','visibility_off'].forEach(function(n){DWI.register(n)});
 window.DWI&&['ads_click','bolt'].forEach(function(n){DWI.register(n)});
 window.DWI&&['circle','crop_square'].forEach(function(n){DWI.register(n)});
+window.DWI&&['desktop_windows','emoji_emotions'].forEach(function(n){DWI.register(n)});
