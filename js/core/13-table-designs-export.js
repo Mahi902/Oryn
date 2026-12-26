@@ -286,7 +286,7 @@ async function exportPDF() {
         clone.querySelectorAll('a[href]').forEach(a => {
           if (a.dataset.tocPage) { // table of contents: jump within the PDF
             const r = a.getBoundingClientRect();
-            try { pdf.link((r.left - CR2.left) * sx2, (r.top - CR2.top) * sy2, r.width * sx2, r.height * sy2, { pageNumber: +a.dataset.tocPage }); } catch (e) {}
+            try { const n = scTocPdfPage(a, pages); if (n) pdf.link((r.left - CR2.left) * sx2, (r.top - CR2.top) * sy2, r.width * sx2, r.height * sy2, { pageNumber: n }); } catch (e) {}
             return;
           }
           const raw = a.getAttribute('href') || '';

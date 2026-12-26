@@ -900,7 +900,7 @@ async function exportPDFNative() {
       pageEl.querySelectorAll('a[href]').forEach(a => {
         if (a.dataset.tocPage) { // table of contents: jump within the PDF
           const r = a.getBoundingClientRect();
-          try { pdf.link((r.left - CR.left) * sx, (r.top - CR.top) * sy, r.width * sx, r.height * sy, { pageNumber: +a.dataset.tocPage }); } catch (e) {}
+          try { const n = scTocPdfPage(a, pageEls); if (n) pdf.link((r.left - CR.left) * sx, (r.top - CR.top) * sy, r.width * sx, r.height * sy, { pageNumber: n }); } catch (e) {}
           return;
         }
         const raw = a.getAttribute('href') || '';
@@ -1396,7 +1396,7 @@ async function exportPDFStructured() {
       pageEl.querySelectorAll('a[href]').forEach(a => {
         if (a.dataset.tocPage) { // table of contents: jump within the PDF
           const r = a.getBoundingClientRect();
-          try { pdf.link((r.left - CR.left) * sx, (r.top - CR.top) * sy, r.width * sx, r.height * sy, { pageNumber: +a.dataset.tocPage }); } catch (e) {}
+          try { const n = scTocPdfPage(a, pageEls); if (n) pdf.link((r.left - CR.left) * sx, (r.top - CR.top) * sy, r.width * sx, r.height * sy, { pageNumber: n }); } catch (e) {}
           return;
         }
         const raw = a.getAttribute('href') || '';

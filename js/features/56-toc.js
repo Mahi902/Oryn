@@ -8,16 +8,31 @@
   function pages() { return [].slice.call(document.querySelectorAll('#editorArea .page-content')); }
   function uid() { return 'h' + Math.random().toString(36).slice(2, 9); }
 
+  /* number as printed on the page: follows the page-numbering start / page filter */
+  function label(n, total) {
+    try {
+      if (PN.enabled) {
+        var on = parsePnPages(document.getElementById('pnPages').value, total);
+        var i = on.indexOf(n);
+        if (i >= 0) return (parseInt(document.getElementById('pnStart').value) || 1) + i;
+      }
+    } catch (e) {}
+    return n;
+  }
+
+  /* pages still waiting to be rendered would look like they have no headings */
+  function unloaded() { return pages().some(function (pc) { return pc._lz != null; }); }
+
   function collect() {
-    var out = [], seen = {};
-    pages().forEach(function (pc, i) {
+    var out = [], seen = {}, all = pages();
+    all.forEach(function (pc, i) {
       pc.querySelectorAll(HEADS).forEach(function (h) {
         var text = h.textContent.replace(/\s+/g, ' ').trim();
         if (!text) return;
         /* copied or split headings can share an id */
         if (!h.dataset.tocId || seen[h.dataset.tocId]) h.dataset.tocId = uid();
         seen[h.dataset.tocId] = 1;
-        out.push({ id: h.dataset.tocId, level: +h.tagName[1], text: text, page: i + 1 });
+        out.push({ id: h.dataset.tocId, level: +h.tagName[1], text: text, page: label(i + 1, all.length) });
       });
     });
     return out;
@@ -49,6 +64,7 @@
     var p = el('p', 'margin:0 0 6px;font-size:18pt;font-weight:700', 'Contents');
     p.className = 'sc-toc';
     p.dataset.tocTitle = '1';
+    p.contentEditable = 'inherit';  // the title can be renamed
     return p;
   }
 
@@ -71,22 +87,71 @@
 
   function reflow(pc) { if (typeof autoPaginate === 'function') autoPaginate(pc); }
 
+  /* update rows in place, so undo keeps pointing at the same nodes */
+  function patch(old, list) {
+    var fresh = build(list), last = old[old.length - 1], host = last.parentNode, after = last.nextSibling;
+    fresh.forEach(function (row, i) {
+      var cur = old[i];
+      if (!cur) { host.insertBefore(row, after); return; }
+      var a = cur.firstChild, b = row.firstChild;
+      if (!a || !a.dataset || !a.dataset.tocTarget) { cur.replaceWith(row); return; }
+      if (cur.style.paddingLeft !== row.style.paddingLeft) cur.style.paddingLeft = row.style.paddingLeft;
+      ['href', 'data-toc-target', 'data-toc-page', 'data-toc-level'].forEach(function (k) {
+        if (a.getAttribute(k) !== b.getAttribute(k)) a.setAttribute(k, b.getAttribute(k));
+      });
+      [0, 2].forEach(function (j) {
+        if (a.children[j] && a.children[j].textContent !== b.children[j].textContent) a.children[j].textContent = b.children[j].textContent;
+      });
+    });
+    old.slice(fresh.length).forEach(function (r) { r.remove(); });
+    reflow(host);
+  }
+
   function sync() {
     /* a few passes: a longer list can push headings to later pages */
     for (var pass = 0; pass < 3; pass++) {
       var old = [].slice.call(document.querySelectorAll(ROWS + ':not([data-toc-title])'));
-      if (!old.length) return;
+      if (!old.length || unloaded()) return;
       var list = collect();
       if (!list.length || signature(list) === currentSignature()) return;
-      var first = old[0], host = first.parentNode;
-      build(list).forEach(function (r) { host.insertBefore(r, first); });
-      old.forEach(function (r) { r.remove(); });
-      reflow(host);
+      patch(old, list);
     }
   }
 
+  /* background refresh: join the user's last undo step instead of adding one */
+  function autoSync() {
+    var banner = document.getElementById('collabBanner');
+    if (banner && banner.classList.contains('visible')) return;  // peers would fight over the rows
+    var h = window.SCHistory, st = h && h._state;
+    if (!st) return sync();
+    if (!st.undo.length || st.redo.length) return h.mute(sync);
+    var was = st.gesture;
+    st.gesture = true;
+    sync();
+    setTimeout(function () { st.gesture = was; }, 0);
+  }
+
+  function hydrate() { if (typeof lazyHydrateAll === 'function') lazyHydrateAll(false); }
+
+  /* PDF page (1-based, within the exported pages) holding an entry's heading; 0 if not exported */
+  window.scTocPdfPage = function (a, list) {
+    var h = document.querySelector('#editorArea [data-toc-id="' + a.dataset.tocTarget + '"]');
+    return h ? [].indexOf.call(list, h.closest('.page')) + 1 : 0;
+  };
+
+  /* refresh numbers right before any export */
+  ['doExport', 'doExportWithOpts'].forEach(function (name) {
+    var f = window[name];
+    if (typeof f !== 'function') return;
+    window[name] = function () {
+      if (document.querySelector(ROWS) || unloaded()) { hydrate(); autoSync(); }
+      return f.apply(this, arguments);
+    };
+  });
+
   window.insertTOC = function () {
     var say = function (m, t) { if (typeof showToast === 'function') showToast(m, t); };
+    hydrate();
     if (document.querySelector(ROWS)) { sync(); say('Table of contents updated', 'success'); return; }
     var list = collect();
     if (!list.length) { say('Add a heading (H1–H6) first', 'error'); return; }
@@ -129,7 +194,7 @@
     if (!area) return;
     new MutationObserver(function () {
       clearTimeout(timer);
-      timer = setTimeout(sync, 700);
+      timer = setTimeout(autoSync, 700);
     }).observe(area, { childList: true, characterData: true, subtree: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch);
