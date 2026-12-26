@@ -898,6 +898,11 @@ async function exportPDFNative() {
 
       // ── Layer 3: Link annotations ─────────────────────────────────────
       pageEl.querySelectorAll('a[href]').forEach(a => {
+        if (a.dataset.tocPage) { // table of contents: jump within the PDF
+          const r = a.getBoundingClientRect();
+          try { pdf.link((r.left - CR.left) * sx, (r.top - CR.top) * sy, r.width * sx, r.height * sy, { pageNumber: +a.dataset.tocPage }); } catch (e) {}
+          return;
+        }
         const raw = a.getAttribute('href') || '';
         if (!raw || raw.startsWith('javascript') || raw === '#' || raw.startsWith('#')) return;
         const dest = _pdfLinkHref(raw, a.dataset.noRedir === 'true');
@@ -1389,6 +1394,11 @@ async function exportPDFStructured() {
       if (typeof wmPdfOverlay === 'function') wmPdfOverlay(pdf, pageEl, A4_W_MM, A4_H_MM);
       // Link annotations
       pageEl.querySelectorAll('a[href]').forEach(a => {
+        if (a.dataset.tocPage) { // table of contents: jump within the PDF
+          const r = a.getBoundingClientRect();
+          try { pdf.link((r.left - CR.left) * sx, (r.top - CR.top) * sy, r.width * sx, r.height * sy, { pageNumber: +a.dataset.tocPage }); } catch (e) {}
+          return;
+        }
         const raw = a.getAttribute('href') || '';
         if (!raw || raw.startsWith('javascript') || raw === '#' || raw.startsWith('#')) return;
         const dest = _pdfLinkHref(raw, a.dataset.noRedir === 'true');
