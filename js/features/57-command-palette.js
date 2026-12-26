@@ -1,7 +1,7 @@
 /* Command palette (Ctrl+K / Ctrl+Shift+P / top-bar button).
    Commands are read from the live UI on every open, so new tools and add-ons show up by themselves. */
 (function () {
-  var root, input, listEl, shown = [], all = [], active = 0, savedRange = null, lastObj = null;
+  var root = document.getElementById('cmdPalMdl'), input = document.getElementById('cmdPalInput'), listEl = document.getElementById('cmdPalList'), ready, shown = [], all = [], active = 0, savedRange = null, lastObj = null;
   var $ = function (id) { return document.getElementById(id); };
   var clean = function (s) { return String(s || '').replace(/\s+/g, ' ').trim(); };
   var toast = function (m, t) { if (typeof showToast === 'function') showToast(m, t || 'info'); };
@@ -82,7 +82,7 @@
 
   /* turn one control into commands */
   function fromControl(e, group, opener, popup, add) {
-    if (e.closest('#cmdPal') || e.id === 'cmdPalBtn' || e.id === 'themeBtn' || e.disabled || e.style.display === 'none') return;
+    if (e.closest('#cmdPalMdl') || e.id === 'cmdPalBtn' || e.id === 'themeBtn' || e.disabled || e.style.display === 'none') return;
     var label = labelOf(e);
     if (!label || SKIP.test(label)) return;
     var type = (e.type || '').toLowerCase();
@@ -284,7 +284,8 @@
     rows[active].scrollIntoView({ block: 'nearest' });
   }
 
-  function close() { if (root) root.hidden = true; }
+  function isOpen() { return root.classList.contains('open') && !root.classList.contains('modal-closing'); }
+  function close() { closeMdl('cmdPalMdl'); }
   function restore() {
     if (!savedRange || !savedRange.startContainer.isConnected) return;
     var n = savedRange.startContainer, ed = (n.nodeType === 1 ? n : n.parentElement).closest('.page-content,[contenteditable="true"]');
@@ -297,26 +298,19 @@
     try { c.run(); } catch (e) { console.error(e); toast('That command is not available right now', 'error'); }
   }
 
+  /* shell, theme, animation and mobile sheet behaviour all come from the editor's own .modal/.mbox */
   function build() {
     var css = el('style');
     css.textContent =
-      '#cmdPal{position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.45);display:flex;justify-content:center;align-items:flex-start;padding:max(10px,8vh) 10px 10px}' +
-      '#cmdPal[hidden]{display:none}' +
-      '.cmdp-box{--bg:#fff;--fg:#1f2937;--mut:#6b7280;--on:#e8f2fd;--line:#e5e7eb;width:min(560px,100%);max-height:min(620px,100%);display:flex;flex-direction:column;background:var(--bg);color:var(--fg);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.3);overflow:hidden}' +
-      'body.dark .cmdp-box,html.dark .cmdp-box,[data-theme="dark"] .cmdp-box{--bg:#1c1f24;--fg:#e8eaed;--mut:#9aa0a6;--on:#2b3440;--line:#30343b}' +
-      '.cmdp-box input{border:0;border-bottom:1px solid var(--line);outline:0;background:transparent;color:var(--fg);font:16px inherit;padding:15px 16px}' +
-      '.cmdp-list{overflow:auto;padding:6px;overscroll-behavior:contain}' +
-      '.cmdp-head{font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;padding:10px 10px 4px}' +
-      '.cmdp-row{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;color:var(--fg);font:14px inherit;text-align:left;padding:9px 10px;border-radius:10px;cursor:pointer;content-visibility:auto;contain-intrinsic-size:40px}' +
-      '.cmdp-row.on{background:var(--on)}.cmdp-row .material-symbols-outlined{font-size:19px;color:var(--mut);flex:none}' +
-      '.cmdp-label{flex:1;min-width:0}.cmdp-hint{font-size:11px;color:var(--mut);white-space:nowrap}' +
+      '#cmdPalMdl .mbox{width:min(520px,90%);height:min(620px,85vh);display:flex;flex-direction:column;overflow:hidden}' +
+      '#cmdPalInput{width:100%;box-sizing:border-box;flex:none;margin-bottom:8px;font-size:16px}' +
+      '.cmdp-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}' +
+      '.cmdp-head{font-size:11px;font-weight:700;color:var(--ui-muted);text-transform:uppercase;letter-spacing:.05em;padding:10px 10px 4px}' +
+      '.cmdp-row{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;color:var(--ui-text);font:inherit;font-size:14px;text-align:left;padding:9px 10px;border-radius:10px;cursor:pointer;content-visibility:auto;contain-intrinsic-size:40px}' +
+      '.cmdp-row.on{background:var(--ui-chip)}.cmdp-row .material-symbols-outlined{font-size:19px;color:var(--ui-muted);flex:none}' +
+      '.cmdp-label{flex:1;min-width:0}.cmdp-hint{font-size:11px;color:var(--ui-muted);white-space:nowrap}' +
       '.cmdp-flash{outline:3px solid #2196f3!important;outline-offset:2px;border-radius:8px}';
     document.head.appendChild(css);
-    root = el('div'); root.id = 'cmdPal'; root.hidden = true; root.setAttribute('data-undo-ignore', '');
-    var box = el('div', 'cmdp-box'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Command palette');
-    input = el('input'); input.placeholder = 'Search every tool and setting…'; input.autocomplete = 'off'; input.spellcheck = false;
-    listEl = el('div', 'cmdp-list'); listEl.setAttribute('role', 'listbox');
-    box.appendChild(input); box.appendChild(listEl); root.appendChild(box); document.body.appendChild(root);
     input.addEventListener('input', render);
     input.addEventListener('keydown', function (e) {
       if (e.isComposing) return;
@@ -325,27 +319,25 @@
       else if (e.key === 'Enter') { e.preventDefault(); run(shown[active]); }
       else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); restore(); }
     });
-    /* keep clicks away from the editor's own outside-click handlers */
-    ['pointerdown', 'mousedown', 'touchstart', 'click', 'contextmenu'].forEach(function (t) {
-      root.addEventListener(t, function (e) {
-        e.stopPropagation();
-        if (t !== 'click') return;
-        var row = e.target.closest('.cmdp-row');
-        if (row) run(shown[+row.dataset.i]); else if (e.target === root) close();
-      });
+    listEl.addEventListener('click', function (e) {
+      e.stopPropagation();  // or the editor's outside-click handler closes what the command just opened
+      var row = e.target.closest('.cmdp-row');
+      if (row) run(shown[+row.dataset.i]);
     });
+    root.addEventListener('click', function (e) { if (e.target === root) close(); });
   }
 
   function open() {
-    if (!root) build();
+    if (!ready) { build(); ready = true; }
     var s = window.getSelection();
     var n = s.rangeCount && s.anchorNode, e = n && (n.nodeType === 1 ? n : n.parentElement);
     if (e && e.closest('#editorArea')) savedRange = s.getRangeAt(0).cloneRange();
     all = collect();
     input.value = '';
-    root.hidden = false;
+    openMdl('cmdPalMdl');
     render();
-    input.focus();
+    input.focus({ preventScroll: true });
+    setTimeout(function () { input.focus({ preventScroll: true }); }, 60);
   }
   window.SCPalette = { open: open, close: close, commands: collect };
 
@@ -353,7 +345,7 @@
     var k = (e.key || '').toLowerCase();
     if (!(e.ctrlKey || e.metaKey) || e.altKey || !((k === 'k' && !e.shiftKey) || (k === 'p' && e.shiftKey))) return;
     e.preventDefault(); e.stopPropagation();
-    if (root && !root.hidden) close(); else open();
+    if (isOpen()) close(); else open();
   }, true);
 
   document.addEventListener('pointerdown', function (e) {
