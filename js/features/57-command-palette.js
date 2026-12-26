@@ -49,7 +49,9 @@
   }
   function iconOf(e, fallback) {
     var i = e.querySelector && e.querySelector('.material-symbols-outlined');
-    return (i && (i.getAttribute('data-icon') || clean(i.textContent))) || fallback;
+    var n = i && clean(i.textContent);
+    /* only names with a custom SVG; some cards use these spans for text badges such as PDF */
+    return n && window.DWI && DWI.has(n) ? n : fallback;
   }
   function groupOf(e, base) {
     var s = e.closest('.sb-section,[class*="addon"]');
@@ -109,7 +111,7 @@
       });
       else add(group, label, 'tune', go(function () { reveal(e); }));
     } else if (type === 'checkbox') {
-      add(group, label, e.checked ? 'check_circle' : 'cancel', go(function () {
+      add(group, label, e.checked ? 'toggle_on' : 'toggle_off', go(function () {
         e.click(); toast(label + (e.checked ? ' on' : ' off'), 'success');
       }), e.checked ? 'On' : 'Off');
     } else if (field && type !== 'button' && type !== 'radio') {
@@ -147,7 +149,7 @@
 
     if (edit) {
       [['Bold', 'format_bold', 'bold'], ['Italic', 'format_italic', 'italic'], ['Underline', 'format_underlined', 'underline'],
-       ['Strikethrough', 'strikethrough_s', 'strikeThrough'], ['Subscript', 'text_fields', 'subscript'], ['Superscript', 'superscript', 'superscript'],
+       ['Strikethrough', 'strikethrough_s', 'strikeThrough'], ['Subscript', 'subscript', 'subscript'], ['Superscript', 'superscript', 'superscript'],
        ['Align left', 'format_align_left', 'justifyLeft'], ['Align center', 'format_align_center', 'justifyCenter'],
        ['Align right', 'format_align_right', 'justifyRight'], ['Justify', 'format_align_justify', 'justifyFull'],
        ['Bulleted list', 'format_list_bulleted', 'insertUnorderedList'], ['Numbered list', 'format_list_numbered', 'insertOrderedList'],
@@ -165,7 +167,7 @@
         navigator.clipboard.readText().then(function (t) { document.execCommand('insertText', false, t); })
           .catch(function () { toast('Paste blocked. Use Ctrl+V'); });
       });
-      add('Insert', 'Today’s date', 'schedule', function () {
+      add('Insert', 'Today’s date', 'calendar_today', function () {
         document.execCommand('insertText', false, new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }));
       });
       call('Insert', 'Table of Contents', 'format_list_numbered', 'insertTOC()');
@@ -177,8 +179,8 @@
     call('Document', 'Recents', 'history', 'openRecentsScreen()');
     call('Document', 'Print', 'print', 'printDoc()');
     add('View', 'Toggle dark mode', 'dark_mode', function () { $('themeBtn').click(); });
-    add('View', 'Show / hide sidebar', 'chevron_left', function () { toggleSidebar(); });
-    add('View', 'Fullscreen', 'open_with', function () {
+    add('View', 'Show / hide sidebar', 'left_panel_close', function () { toggleSidebar(); });
+    add('View', 'Fullscreen', 'fullscreen', function () {
       if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen();
     });
 

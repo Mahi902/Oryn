@@ -25,3 +25,4 @@ window.DWI&&['speed','sync'].forEach(function(n){DWI.register(n)});
 window.DWI&&['verified_user','front_hand'].forEach(function(n){DWI.register(n)});
 window.DWI&&['back_hand','pan_tool'].forEach(function(n){DWI.register(n)});
 window.DWI&&DWI.register('stop_circle');
+window.DWI&&['subscript','toggle_off'].forEach(function(n){DWI.register(n)});
