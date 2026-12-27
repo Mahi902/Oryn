@@ -1,0 +1,173 @@
+/* SCModals: how modals look, for verified users. Default leaves the editor untouched, Blur frosts the
+   modal, Glass is clear glass that bends what is behind its rim. The choice lives in SCTheme's prefs. */
+window.SCModals = (function () {
+  var LIST = [
+    { id: 'default', name: 'Default', sub: 'Solid modals' },
+    { id: 'blur', name: 'Blur', sub: 'Frosted background' },
+    { id: 'glass', name: 'Glass', sub: 'Clear liquid glass' }
+  ];
+  var BOXES = '.modal .mbox,#scThemePanel .stp-box,#scTogglesPanel .stg-box,#scModalsPanel .stg-box';
+  var NS = 'http://www.w3.org/2000/svg';
+  /* only Chromium runs an SVG filter inside backdrop-filter; others get the glass without the bending */
+  var CAN_BEND = /Chrome|Chromium/.test(navigator.userAgent);
+  var panel = null, q = '', ro = null, mo = null, svg = null, made = {}, uid = 0;
+
+  var reduced = window.matchMedia ? window.matchMedia('(prefers-reduced-transparency: reduce)') : { matches: false };
+  function verified() { return !!(window.SCTheme && SCTheme.verified()); }
+  function chosen() { var v = window.SCTheme && SCTheme.modalStyle(); return v === 'blur' || v === 'glass' ? v : 'default'; }
+  function active() { return verified() && !reduced.matches ? chosen() : 'default'; }
+  function byId(id) { return LIST.filter(function (s) { return s.id === id; })[0]; }
+  function label() { return byId(chosen()).name; }
+
+  function style() {
+    if (document.getElementById('scModalsCss')) return;
+    var B = 'body[data-sc-modal] ', G = 'body[data-sc-modal="glass"] ', F = 'body[data-sc-modal="blur"] ';
+    var box = ':is(' + BOXES + ',#_sc)', veil = ':is(.modal,#scThemePanel,#scTogglesPanel,#scModalsPanel,#_sc)';
+    var rim = 'inset 0 1px 0 rgba(255,255,255,.75),inset 1px 0 0 rgba(255,255,255,.35),inset -1px 0 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(255,255,255,.4),inset 0 0 18px rgba(255,255,255,.14),0 18px 50px rgba(0,0,0,.35)';
+    var shine = 'radial-gradient(240px circle at var(--gx,20%) var(--gy,0%),rgba(255,255,255,.22),transparent 70%),linear-gradient(135deg,rgba(255,255,255,.2),transparent 28%,transparent 74%,rgba(255,255,255,.1))';
+    var s = document.createElement('style'); s.id = 'scModalsCss';
+    s.textContent =
+      /* a blurred overlay would hide the page from the modal's own backdrop-filter, so only dim */
+      B + veil + '{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}' +
+      F + veil + '{background:rgba(8,12,22,.28)!important}' +
+      F + box + '{background:rgba(255,255,255,.66)!important;-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4)}' +
+      'body.dark[data-sc-modal="blur"] ' + box + '{background:rgba(24,26,32,.64)!important}' +
+      G + veil + '{background:rgba(8,12,22,.14)!important}' +
+      'body.dark[data-sc-modal="glass"] ' + veil + '{background:rgba(0,0,0,.3)!important}' +
+      G + box + '{background:' + shine + ',rgba(255,255,255,.42)!important;border:1px solid rgba(255,255,255,.45)!important;box-shadow:' + rim + '!important;' +
+        '-webkit-backdrop-filter:blur(7px) saturate(1.8);backdrop-filter:var(--sc-refract,) blur(3px) saturate(1.8) brightness(1.04)}' +
+      'body.dark[data-sc-modal="glass"] ' + box + '{background:' + shine + ',rgba(16,18,24,.64)!important;border-color:rgba(255,255,255,.22)!important;--ui-muted:#d3d8e2}' +
+      /* inner surfaces let the material through */
+      B + box + '{--ui-card:rgba(255,255,255,.45);--ui-chip:rgba(120,130,150,.18);--ui-card-g:rgba(255,255,255,.3);--ui-divider:rgba(60,70,90,.18)}' +
+      'body.dark[data-sc-modal] ' + box + '{--ui-card:rgba(255,255,255,.08);--ui-chip:rgba(255,255,255,.11);--ui-card-g:rgba(255,255,255,.06);--ui-divider:rgba(255,255,255,.14)}' +
+      B + ':is(.split-modal-header,.split-modal-footer,.split-left,.split-right,#_sc){background:transparent!important}' +
+      /* picker panel previews */
+      '.smd-stage{position:relative;height:92px;overflow:hidden;background:repeating-linear-gradient(115deg,#ff5f6d 0 14px,#ffc371 14px 28px,#47c6a8 28px 42px,#3b82f6 42px 56px);display:flex;align-items:center;justify-content:center}' +
+      '.smd-pane{width:70%;height:56px;border-radius:18px;box-sizing:border-box}' +
+      '.smd-default{background:var(--ui-shell);border:1px solid var(--ui-line)}' +
+      '.smd-blur{background:rgba(255,255,255,.45);-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}' +
+      '.smd-glass{background:linear-gradient(135deg,rgba(255,255,255,.3),transparent 40%,rgba(255,255,255,.14));border:1px solid rgba(255,255,255,.55);box-shadow:' + rim + ';-webkit-backdrop-filter:blur(2px) saturate(1.6);backdrop-filter:var(--sc-refract,) blur(.5px) saturate(1.6)}';
+    document.head.appendChild(s);
+  }
+
+  /* displacement map for a rounded rectangle: flat in the middle, bending harder towards the rim */
+  function mapFor(w, h, rt, rb) {
+    var k = .5, cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
+    var c = document.createElement('canvas'); c.width = cw; c.height = ch;
+    var x = c.getContext('2d'), img = x.createImageData(cw, ch), d = img.data;
+    var bezel = Math.min(34, w / 4, h / 4);
+    for (var j = 0; j < ch; j++) for (var i = 0; i < cw; i++) {
+      var px = (i + .5) / k - w / 2, py = (j + .5) / k - h / 2;
+      var r = Math.min(py < 0 ? rt : rb, w / 2, h / 2);
+      var qx = Math.abs(px) - (w / 2 - r), qy = Math.abs(py) - (h / 2 - r), nx = 0, ny = 0, inside;
+      if (qx > 0 && qy > 0) { var len = Math.hypot(qx, qy); nx = qx / len; ny = qy / len; inside = r - len; }
+      else if (qx > qy) { nx = 1; inside = r - qx; }
+      else { ny = 1; inside = r - qy; }
+      var t = 1 - Math.min(1, Math.max(0, inside) / bezel), m = t * t, o = (j * cw + i) * 4;
+      d[o] = 128 - (px < 0 ? -nx : nx) * m * 127;
+      d[o + 1] = 128 - (py < 0 ? -ny : ny) * m * 127;
+      d[o + 2] = 128; d[o + 3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+    return { url: c.toDataURL(), bezel: bezel };
+  }
+  function filterFor(w, h, rt, rb) {
+    var key = [w, h, rt, rb].join('_');
+    if (made[key]) return made[key];
+    if (!svg) {
+      svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.setAttribute('aria-hidden', 'true');
+      svg.setAttribute('data-undo-ignore', ''); svg.style.cssText = 'position:absolute;pointer-events:none';
+      document.body.appendChild(svg);
+    }
+    var map = mapFor(w, h, rt, rb), f = document.createElementNS(NS, 'filter'), id = 'scGlass' + (++uid);
+    var set = function (e, a) { Object.keys(a).forEach(function (n) { e.setAttribute(n, a[n]); }); return e; };
+    set(f, { id: id, x: 0, y: 0, width: w, height: h, filterUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' });
+    f.appendChild(set(document.createElementNS(NS, 'feImage'), { href: map.url, x: 0, y: 0, width: w, height: h, preserveAspectRatio: 'none', result: 'map' }));
+    f.appendChild(set(document.createElementNS(NS, 'feDisplacementMap'), { in: 'SourceGraphic', in2: 'map', scale: Math.round(map.bezel * 2.2), xChannelSelector: 'R', yChannelSelector: 'G' }));
+    svg.appendChild(f);
+    return (made[key] = 'url(#' + id + ')');
+  }
+  function fit(e) {
+    var w = e.offsetWidth, h = e.offsetHeight;
+    var wanted = e.classList.contains('smd-glass') || (document.body.getAttribute('data-sc-modal') === 'glass' && !e.classList.contains('smd-pane'));
+    if (!CAN_BEND || !wanted || w < 8 || h < 8) { e.style.removeProperty('--sc-refract'); return; }
+    var cs = getComputedStyle(e);
+    e.style.setProperty('--sc-refract', filterFor(w, h, parseInt(cs.borderTopLeftRadius, 10) || 0, parseInt(cs.borderBottomLeftRadius, 10) || 0));
+  }
+  /* ResizeObserver also fires when a hidden modal opens, so each box is fitted at its real size */
+  function observe(root) {
+    if (!ro) ro = new ResizeObserver(function (list) { list.forEach(function (x) { fit(x.target); }); });
+    (root || document).querySelectorAll(BOXES + ',.smd-glass').forEach(function (e) { ro.observe(e); });
+  }
+  function refit() { observe(); document.querySelectorAll(BOXES + ',.smd-glass').forEach(fit); }
+  function sync() {
+    if (!document.body) return;
+    var v = active();
+    if (v === 'default') document.body.removeAttribute('data-sc-modal');
+    else { style(); document.body.setAttribute('data-sc-modal', v); }
+    if (v !== 'glass') { if (mo) { mo.disconnect(); mo = null; } document.querySelectorAll(BOXES).forEach(fit); return; }
+    refit();
+    if (!mo) {
+      /* modals and panels that are created later */
+      mo = new MutationObserver(function (ms) {
+        if (ms.some(function (m) { return [].some.call(m.addedNodes, function (n) { return n.nodeType === 1 && (n.matches('.modal,.mbox') || n.querySelector('.mbox,.stp-box,.stg-box')); }); })) observe();
+      });
+      mo.observe(document.body, { childList: true, subtree: true });
+    }
+  }
+  /* the reflection follows the pointer or finger */
+  function glint(e) {
+    if (!document.body.hasAttribute('data-sc-modal') || !e.target.closest) return;
+    var box = e.target.closest(BOXES);
+    if (!box) return;
+    var r = box.getBoundingClientRect();
+    box.style.setProperty('--gx', Math.round(e.clientX - r.left) + 'px');
+    box.style.setProperty('--gy', Math.round(e.clientY - r.top) + 'px');
+  }
+  document.addEventListener('pointermove', glint, { passive: true });
+  document.addEventListener('pointerdown', glint, { passive: true });
+  if (reduced.addEventListener) reduced.addEventListener('change', sync);
+
+  function card(s) {
+    var on = s.id === chosen();
+    return '<button type="button" class="stg-card' + (on ? ' on' : '') + '" data-id="' + s.id + '" aria-pressed="' + on + '"><span class="stg-tick"><span class="material-symbols-outlined">check</span></span><span class="smd-stage"><span class="smd-pane smd-' + s.id + '"></span></span><span class="stg-meta"><b>' + s.name + '</b><small>' + s.sub + '</small></span></button>';
+  }
+  function render() {
+    var box = panel.querySelector('.stg-scroll');
+    var found = LIST.filter(function (s) { return (s.name + ' ' + s.sub).toLowerCase().indexOf(q) >= 0; });
+    box.innerHTML = found.length ? '<div class="stg-grid">' + found.map(card).join('') + '</div>' : '<div class="stg-msg">No modal styles match.</div>';
+    refit();
+  }
+  function build() {
+    if (panel) return;
+    if (window.SCToggles) SCToggles.css();   // same shell as the Toggles panel
+    style();
+    panel = document.createElement('div'); panel.id = 'scModalsPanel';
+    panel.innerHTML = '<div class="stg-box" role="dialog" aria-label="Modals"><div class="stp-body" style="padding-bottom:12px"><div class="stp-head"><button class="stp-x" style="margin:0" data-a="back" aria-label="Back"><span class="material-symbols-outlined">arrow_back</span></button>Modals<button class="stp-x" data-a="close" aria-label="Close"><span class="material-symbols-outlined">close</span></button></div><input class="stg-q" type="search" placeholder="Search modal styles" autocomplete="off"></div><div class="stg-scroll"></div></div>';
+    panel.addEventListener('mousedown', function (e) { if (e.target === panel) close(); });
+    panel.addEventListener('click', function (e) {
+      var a = e.target.closest('[data-a]');
+      if (a) { close(); if (a.dataset.a === 'back') setTimeout(SCTheme.open, 230); return; }
+      var k = e.target.closest('.stg-card');
+      if (!k) return;
+      SCTheme.setModalStyle(k.dataset.id); render();
+      if (typeof showToast === 'function') showToast('Modals: ' + label(), 'info');
+    });
+    panel.querySelector('.stg-q').addEventListener('input', function (e) { q = e.target.value.trim().toLowerCase(); render(); });
+    document.body.appendChild(panel);
+  }
+  function open() {
+    if (!verified()) return;
+    SCTheme.close(); build(); q = ''; panel.querySelector('.stg-q').value = '';
+    panel.classList.add('open'); render();
+    requestAnimationFrame(function () { requestAnimationFrame(function () { panel.classList.add('vis'); }); });
+  }
+  function close() {
+    if (!panel || !panel.classList.contains('open')) return;
+    panel.classList.remove('vis'); setTimeout(function () { panel.classList.remove('open'); }, 200);
+  }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sync); else sync();
+  return { open: open, close: close, sync: sync, label: label };
+})();

@@ -109,10 +109,10 @@ window.SCToggles=(function(){
   function css(){
     const s=sty('scTogglesCss'); if(s.textContent) return;
     s.textContent=
-      '#scTogglesPanel{position:fixed;inset:0;z-index:9310;display:none;align-items:center;justify-content:center;background:rgba(10,16,28,.5);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;transition:opacity .22s ease}'
-     +'#scTogglesPanel.open{display:flex}#scTogglesPanel.vis{opacity:1}'
-     +'#scTogglesPanel .stg-box{position:relative;display:flex;flex-direction:column;width:440px;max-width:94vw;height:640px;max-height:90vh;background:linear-gradient(180deg,var(--ui-shell),var(--ui-shell-2));color:var(--ui-text);border:1px solid var(--ui-line);border-radius:16px;box-shadow:var(--ui-shadow-lg);overflow:hidden}'
-     +'#scTogglesPanel .stp-body{padding:14px 16px 0;flex:none}#scTogglesPanel .stp-head{margin-bottom:10px}'
+      ':is(#scTogglesPanel,#scModalsPanel){position:fixed;inset:0;z-index:9310;display:none;align-items:center;justify-content:center;background:rgba(10,16,28,.5);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;transition:opacity .22s ease}'
+     +':is(#scTogglesPanel,#scModalsPanel).open{display:flex}:is(#scTogglesPanel,#scModalsPanel).vis{opacity:1}'
+     +':is(#scTogglesPanel,#scModalsPanel) .stg-box{position:relative;display:flex;flex-direction:column;width:440px;max-width:94vw;height:640px;max-height:90vh;background:linear-gradient(180deg,var(--ui-shell),var(--ui-shell-2));color:var(--ui-text);border:1px solid var(--ui-line);border-radius:16px;box-shadow:var(--ui-shadow-lg);overflow:hidden}'
+     +':is(#scTogglesPanel,#scModalsPanel) .stp-body{padding:14px 16px 0;flex:none}:is(#scTogglesPanel,#scModalsPanel) .stp-head{margin-bottom:10px}'
      +'.stg-q{width:100%;box-sizing:border-box;padding:9px 12px;border-radius:10px;border:1px solid var(--ui-divider);background:var(--ui-card);color:var(--ui-text);font:inherit;font-size:13px;outline:none}.stg-q:focus{border-color:var(--ui-link)}'
      +'.stg-cats{display:flex;gap:6px;overflow-x:auto;padding:10px 0;scrollbar-width:none}.stg-cats::-webkit-scrollbar{display:none}'
      +'.stg-cats button{flex:none;padding:5px 11px;border-radius:999px;border:1px solid var(--ui-divider);background:var(--ui-card);color:var(--ui-text);font:inherit;font-size:12px;cursor:pointer}.stg-cats button.on{background:var(--ui-link);border-color:var(--ui-link);color:#fff}'
@@ -125,8 +125,8 @@ window.SCToggles=(function(){
      +'.stg-meta{padding:8px 10px;display:flex;flex-direction:column;gap:1px}.stg-meta b{font-size:12.5px;font-weight:700}.stg-meta small{font-size:10.5px;color:var(--ui-muted)}'
      +'.stg-tick{position:absolute;right:8px;top:8px;width:20px;height:20px;border-radius:50%;background:var(--ui-link);color:#fff;display:none;align-items:center;justify-content:center}.stg-card.on .stg-tick{display:flex}.stg-tick .material-symbols-outlined{font-size:14px}'
      +'.stg-msg{padding:30px 10px;text-align:center;color:var(--ui-muted);font-size:13px}.stg-msg button{margin-top:10px;padding:7px 14px;border-radius:10px;border:1px solid var(--ui-divider);background:var(--ui-card);color:var(--ui-text);font:inherit;cursor:pointer}'
-     +'@media(min-width:560px){.stg-grid{grid-template-columns:repeat(3,1fr)}#scTogglesPanel .stg-box{width:560px}}'
-     +'@media(max-width:600px){#scTogglesPanel{align-items:flex-end}#scTogglesPanel .stg-box{width:100%;max-width:100%;border-radius:20px 20px 0 0;border-bottom:0;height:85vh}}';
+     +'@media(min-width:560px){.stg-grid{grid-template-columns:repeat(3,1fr)}:is(#scTogglesPanel,#scModalsPanel) .stg-box{width:560px}}'
+     +'@media(max-width:600px){:is(#scTogglesPanel,#scModalsPanel){align-items:flex-end}:is(#scTogglesPanel,#scModalsPanel) .stg-box{width:100%;max-width:100%;border-radius:20px 20px 0 0;border-bottom:0;height:85vh}}';
   }
   function build(){
     if(panel) return; css();
@@ -185,7 +185,7 @@ window.SCToggles=(function(){
   document.addEventListener('keydown',e=>{ if(e.key==='Escape') close(); });
   const boot=()=>setTimeout(sync,60);
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
-  return {open:open,close:close,sync:sync,clear:clear,label:label,set:set,current:()=>cur};
+  return {open:open,close:close,css:css,sync:sync,clear:clear,label:label,set:set,current:()=>cur};
 })();
 
 /* v152 — SCTheme: Theme Panel for users tagged "verified" in su.json */
@@ -194,7 +194,7 @@ window.SCTheme=(function(){
   const IMG='https://mahi902.github.io/Oryn/img/verifiedonlybottomright.png';
   const PK='sc-theme-prefs', VK='sc-theme-verified';
   const t0=Date.now();
-  let isVer=false, prefs={accent:'blueberry',css:'',bloom:false,palette:'default'}, rbTimer=null, hue=0, panel=null, busy=false;
+  let isVer=false, prefs={accent:'blueberry',css:'',bloom:false,palette:'default',modal:'default'}, rbTimer=null, hue=0, panel=null, busy=false;
   try{ isVer=localStorage.getItem(VK)==='1'; }catch(e){}
   try{ const p=JSON.parse(localStorage.getItem(PK)||'null'); if(p&&typeof p==='object') prefs=Object.assign(prefs,p); }catch(e){}
   const gu=()=>(typeof _googleUser!=='undefined')?_googleUser:null;
@@ -350,6 +350,7 @@ window.SCTheme=(function(){
     if(!document.body) return;
     ensureStyle(); stopRainbow(); clearVars(); applyCss();
     if(window.SCToggles) SCToggles.sync();
+    if(window.SCModals) SCModals.sync();
     if(!isVer){ bloomStop(); if(window._scThemeIcon) _scThemeIcon(); return; }
     const a=prefs.accent; syncBloom(); schedDel();
     if(!prefs.css){
@@ -368,7 +369,7 @@ window.SCTheme=(function(){
     if(panel&&panel.classList.contains('open')) renderBody();
   }
   function reset(){
-    prefs={accent:'blueberry',css:'',bloom:false,palette:'default'}; try{ localStorage.removeItem(PK); localStorage.setItem(VK,'0'); }catch(e){}
+    prefs={accent:'blueberry',css:'',bloom:false,palette:'default',modal:'default'}; try{ localStorage.removeItem(PK); localStorage.setItem(VK,'0'); }catch(e){}
     isVer=false; close(); apply();
   }
   function setMode(dark){
@@ -387,9 +388,11 @@ window.SCTheme=(function(){
       '<button class="stp-rb'+(!hasCss&&a==='rainbow'?' on':'')+'" onclick="SCTheme.accent(\'rainbow\')"><i></i>Rainbow</button>'+
       (a!=='rainbow'?'<div class="stp-tog'+(prefs.bloom?' on':'')+'"><span>Rainbow bloom<br><small style="font-weight:400;color:var(--ui-muted)">Rainbow glow around your cursor or touch</small></span><label class="toggle-switch"><input type="checkbox"'+(prefs.bloom?' checked':'')+' onchange="SCTheme.bloom()"><span class="toggle-slider"></span></label></div>':'')+
       ((a==='rainbow'||prefs.bloom)?'<div class="stp-t">Rainbow palette</div><div class="stp-pal">'+Object.keys(PAL).map(k=>'<button class="'+(prefs.palette===k?'on':'')+'" onclick="SCTheme.palette(\''+k+'\')"><i style="background:linear-gradient(90deg,'+palStops(PAL[k],6)+')"></i>'+PAL[k].n+'</button>').join('')+'</div>':'')+
+      '<div class="stp-t">Toggles</div><button class="stp-rb" onclick="SCToggles.open()"><span class="material-symbols-outlined" style="font-size:18px">toggle_on</span>Animated toggles</button>'+
+      '<div class="stp-t">Modals</div><button class="stp-rb" onclick="SCModals.open()"><span class="material-symbols-outlined" style="font-size:18px">layers</span>Modal styles</button>'+
       '<div class="stp-t">Custom CSS</div><div class="stp-css"><button class="'+(hasCss?'on':'')+'" onclick="SCTheme.pick()">'+(hasCss?'Replace CSS':'Upload CSS')+'</button>'+(hasCss?'<button onclick="SCTheme.clearCss()">Remove</button>':'')+'</div>'+
       '<div class="stp-note">'+(hasCss?'Custom CSS is overriding everything.':'Overrides the theme and accent.')+'</div>'+
-      '<div class="stp-t">Toggles</div><button class="stp-rb" onclick="SCToggles.open()"><span class="material-symbols-outlined" style="font-size:18px">toggle_on</span>Animated toggles</button><div class="stp-pad"></div>';
+      '<div class="stp-pad"></div>';
     const i=document.getElementById('scThemeImg'); if(i) i.style.filter=a==='rainbow'&&!hasCss?i.style.filter:imgFilter();
   }
   function build(){
@@ -431,7 +434,9 @@ window.SCTheme=(function(){
     clearCss(){ prefs.css=''; save(); apply(); renderBody(); },
     bloom(){ prefs.bloom=!prefs.bloom; save(); apply(); renderBody(); },
     palette(k){ if(!PAL[k]) return; prefs.palette=k; save(); apply(); renderBody(); },
-    check
+    check,
+    modalStyle:()=>prefs.modal,
+    setModalStyle(k){ prefs.modal=k; save(); if(window.SCModals) SCModals.sync(); }
   };
   const boot=()=>{ apply(); setTimeout(check,1500); setInterval(check,5000); try{ new MutationObserver(schedDel).observe(document.body,{childList:true,subtree:true}); }catch(e){} };
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
