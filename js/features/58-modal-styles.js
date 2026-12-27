@@ -115,6 +115,8 @@ window.SCModals = (function () {
       B + '#sidebar#sidebar .aw-header:hover{background:var(--sc-well,rgba(90,105,130,.10))!important}' +
       /* narrow screens: keep Export on screen; the title gives way first */
       '@media (max-width:600px){' + G + '.top-bar.sc-plated{margin-left:4px!important;margin-right:4px!important;padding-left:8px!important;padding-right:8px!important;gap:4px!important}' + G + '.top-bar.sc-plated *{min-width:0}' + G + '.top-bar.sc-plated #docTitle{flex:1 1 0;width:0}' + G + '.top-bar.sc-plated #importBtn{font-size:0!important;gap:0!important;padding-left:10px!important;padding-right:10px!important}}' +
+      /* an expanded menu lives inside a bar: lift that bar over the menu's dim backdrop (9090) while it is open */
+      B + '.sc-chrome-bar.sc-chrome-bar:has(.dd-modal){z-index:9095!important}' +
       /* picker panel previews */
       '.smd-stage{position:relative;height:92px;overflow:hidden;background:repeating-linear-gradient(115deg,#ff5f6d 0 14px,#ffc371 14px 28px,#47c6a8 28px 42px,#3b82f6 42px 56px);display:flex;align-items:center;justify-content:center}' +
       '.smd-pane{width:70%;height:56px;border-radius:18px;box-sizing:border-box}' +
