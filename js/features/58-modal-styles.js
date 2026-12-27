@@ -10,8 +10,8 @@ window.SCModals = (function () {
   /* floating surfaces outside the modals that follow the same choice */
   var BANNERS = '#collabBanner,.sc-top-banner';
   /* menus and popups. PLATES have children that need their own material or must not be trapped, so theirs sits on ::before */
-  var FLOATS = ['.wcm-submenu,.ctx-popup,#tableCtxMenu,#recCardDropdown,#recDocMenuSheet,:is(#hrNavMenu,#imgNavMenu,#tableNavMenu,#linkNavMenu,#textNavMenu,#bannerNavMenu,#formNavMenu,#latexNavMenu) .hrnav-panel'];
-  var PLATES = ['.win-ctx-menu'];
+  var FLOATS = ['.wcm-submenu,.ctx-popup,#tableCtxMenu,#recCardDropdown,#recDocMenuSheet,:is(#hrNavMenu,#imgNavMenu,#tableNavMenu,#linkNavMenu,#textNavMenu,#bannerNavMenu,#formNavMenu,#latexNavMenu) .hrnav-panel', '.ew-pop'];
+  var PLATES = ['.win-ctx-menu', '.ew'];
   var FIT = [BOXES, BANNERS].concat(FLOATS, PLATES).join(',');
   var NS = 'http://www.w3.org/2000/svg';
   /* only Chromium runs an SVG filter inside backdrop-filter; others get the glass without the bending */
