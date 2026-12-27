@@ -52,7 +52,7 @@ window.SCModals = (function () {
          to show, so the canvas runs underneath it; the padding keeps the page itself clear of it. */
       B + '#sidebar.sidebar{position:relative;z-index:20}' +
       B + '#sidebar.sidebar:not(.collapsed)~.editor-area-wrapper{margin-left:-255px;padding-left:255px}' +
-      B + '.editor-area-wrapper{background-image:radial-gradient(260px 340px at 40px 12%,hsl(var(--sc-h,210) 85% 60% / .34),transparent 70%),radial-gradient(280px 380px at 220px 58%,hsl(calc(var(--sc-h,210) + 70) 80% 62% / .28),transparent 70%),radial-gradient(260px 340px at 60px 95%,hsl(calc(var(--sc-h,210) - 45) 80% 58% / .28),transparent 70%)!important}' +
+      B + '.editor-area-wrapper{background-image:linear-gradient(160deg,hsl(var(--sc-h,210) 75% 62% / .30),hsl(var(--sc-h,210) 60% 70% / .10) 48%,hsl(var(--sc-h,210) 75% 55% / .24))!important}' +
       F + '#sidebar.sidebar{background:rgba(255,255,255,.6)!important;-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4)}' +
       'body.dark[data-sc-modal="blur"] #sidebar.sidebar{background:rgba(24,26,32,.62)!important}' +
       /* glass floats as its own pane, so the rim has edges to bend */
@@ -93,6 +93,28 @@ window.SCModals = (function () {
       G + '#toastStack .toast{background-image:' + shine + '!important;background-color:color-mix(in srgb,var(--tint) 74%,transparent)!important;box-shadow:' + rim.replace('0 18px 50px rgba(0,0,0,.35)', '0 6px 18px rgba(0,0,0,.22)') + '!important;-webkit-backdrop-filter:blur(8px) saturate(1.8);backdrop-filter:var(--sc-refract,) blur(8px) saturate(1.8)}' +
       /* Theme, Toggles and Modals panels: the parts that were still solid */
       B + ':is(#scThemePanel,#scTogglesPanel,#scModalsPanel) .stg-stage{background:var(--ui-card-g)!important}' +
+      /* bars: fit inside their margins, and the top bar and toolbar read as one pane */
+      G + '.sc-chrome-bar.sc-plated{width:auto!important;min-width:0;align-self:stretch;margin:0 8px}' +
+      G + '.sc-chrome-bar.sc-plated.sc-first{margin-top:6px}' +
+      G + '.sc-plate{border-radius:0;border-width:0 1px;box-shadow:0 8px 20px rgba(0,0,0,.14)}' +
+      G + '.sc-plate.sc-first{border-radius:18px 18px 0 0;border-top-width:1px}' +
+      G + '.sc-plate.sc-last{border-radius:0 0 18px 18px;border-bottom-width:1px}' +
+      G + '.sc-plate.sc-first.sc-last{border-radius:18px}' +
+      'body.dark[data-sc-modal="glass"] .sc-plate{background:rgba(22,25,33,.82);border-color:rgba(255,255,255,.14);box-shadow:0 8px 20px rgba(0,0,0,.3)}' +
+      /* controls sit in the material instead of being solid boxes stuck on it */
+      B + '.sc-chrome-bar :is(.font-chooser-btn,#fontSize){background:var(--sc-well,rgba(90,105,130,.10))!important;border-color:transparent!important}' +
+      'body.dark[data-sc-modal]{--sc-well:rgba(255,255,255,.09)}' +
+      B + '#sidebar .sb-section{margin:0!important;padding-top:2px;padding-bottom:2px;border-color:var(--ui-divider,rgba(90,105,130,.18))!important}' +
+      B + '#sidebar#sidebar#sidebar .aw-header{background:transparent!important;border-color:transparent!important;box-shadow:none!important}' +
+      B + '#sidebar#sidebar#sidebar .aw-header:hover{background:var(--sc-well,rgba(90,105,130,.10))!important}' +
+      /* the 8px pane margins must not push the last tool into overflow */
+      G + '.toolbar.sc-plated{padding-left:4px!important;padding-right:4px!important;column-gap:2px!important}' +
+      /* a lighter shadow: the pane floats just above the page */
+      G + '#sidebar.sidebar:not(.collapsed){box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 22px rgba(0,0,0,.16)!important}' +
+      B + '#sidebar#sidebar .aw-header{background:transparent!important;border-color:transparent!important;box-shadow:none!important}' +
+      B + '#sidebar#sidebar .aw-header:hover{background:var(--sc-well,rgba(90,105,130,.10))!important}' +
+      /* narrow screens: keep Export on screen; the title gives way first */
+      '@media (max-width:600px){' + G + '.top-bar.sc-plated{margin-left:4px!important;margin-right:4px!important;padding-left:8px!important;padding-right:8px!important;gap:4px!important}' + G + '.top-bar.sc-plated *{min-width:0}' + G + '.top-bar.sc-plated #docTitle{flex:1 1 0;width:0}' + G + '.top-bar.sc-plated #importBtn{font-size:0!important;gap:0!important;padding-left:10px!important;padding-right:10px!important}}' +
       /* picker panel previews */
       '.smd-stage{position:relative;height:92px;overflow:hidden;background:repeating-linear-gradient(115deg,#ff5f6d 0 14px,#ffc371 14px 28px,#47c6a8 28px 42px,#3b82f6 42px 56px);display:flex;align-items:center;justify-content:center}' +
       '.smd-pane{width:70%;height:56px;border-radius:18px;box-sizing:border-box}' +
@@ -203,6 +225,11 @@ window.SCModals = (function () {
       p.style.left = r.left + 'px'; p.style.top = r.top + 'px'; p.style.width = r.width + 'px'; p.style.height = r.height + 'px';
       fit(p);
     });
+    var shownBars = bars().filter(function (b) { return b._scPlate && b._scPlate.style.display !== 'none'; });
+    bars().forEach(function (b) {
+      var first = b === shownBars[0], last = b === shownBars[shownBars.length - 1];
+      [b, b._scPlate].forEach(function (e) { if (e) { e.classList.toggle('sc-first', first); e.classList.toggle('sc-last', last); } });
+    });
     document.body.style.setProperty('--sc-chrome', total + 'px');
   }
   function later() { if (!queued) queued = requestAnimationFrame(layout); }
@@ -222,7 +249,7 @@ window.SCModals = (function () {
   }
   function dropBars() {
     if (chromeRo) { chromeRo.disconnect(); chromeMo.disconnect(); window.removeEventListener('resize', later); chromeRo = chromeMo = null; }
-    bars().forEach(function (b) { b.classList.remove('sc-chrome-bar', 'sc-plated'); if (b._scPlate) { b._scPlate.remove(); b._scPlate = null; } });
+    bars().forEach(function (b) { b.classList.remove('sc-chrome-bar', 'sc-plated', 'sc-first', 'sc-last'); if (b._scPlate) { b._scPlate.remove(); b._scPlate = null; } });
     document.body.style.removeProperty('--sc-chrome');
   }
   function sync() {
