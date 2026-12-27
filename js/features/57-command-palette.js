@@ -312,7 +312,7 @@
     var pid = popup && popup !== 'textPopup' ? popup : null;
     var idle = !!e.closest('[disabled]');
     if (MODE === 'go' || idle) {
-      add(group, label, iconOf(e, field ? 'edit' : 'my_location'), function () { guide(e, label, pid); }, idle ? 'Not ready' : '', parts(e).slice(1).join(' '));
+      add(group, label, iconOf(e, field ? 'edit' : 'signpost'), function () { guide(e, label, pid); }, idle ? 'Not ready' : '', parts(e).slice(1).join(' '));
       return;
     }
     function go(fn) {
@@ -658,10 +658,19 @@
   function close() { closeMdl('cmdPalMdl'); }
   function setMode(m) {
     MODE = m;
-    root.querySelectorAll('.cmdp-mode').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.mode === m)); });
+    root.querySelectorAll('.cmdp-mode').forEach(function (b) {
+      var on = b.dataset.mode === m;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+    });
     input.placeholder = m === 'go' ? 'Take me to…' : 'Search every tool and setting…';
     all = collect();
     render();
+  }
+  /* the chosen mode is kept across closing the palette and reloading the page */
+  function savedMode() { try { return localStorage.getItem('sc_cmdp_mode') === 'go' ? 'go' : 'run'; } catch (e) { return MODE; } }
+  function chooseMode(m) {
+    try { localStorage.setItem('sc_cmdp_mode', m); } catch (e) {}
+    setMode(m);
   }
   function restore() {
     if (!savedRange || !savedRange.startContainer.isConnected) return;
@@ -684,11 +693,13 @@
     var css = el('style');
     css.textContent =
       '#cmdPalMdl .mbox{width:min(520px,90%);height:min(620px,85vh);display:flex;flex-direction:column;overflow:hidden}' +
-      '.cmdp-bar{display:flex;gap:6px;flex:none;margin-bottom:8px;align-items:center}' +
-      '#cmdPalInput{flex:1;min-width:0;box-sizing:border-box;margin:0;font-size:16px}' +
-      '.cmdp-mode{flex:none;width:38px;height:38px;display:flex;align-items:center;justify-content:center;border:1px solid var(--ui-line);border-radius:10px;background:transparent;color:var(--ui-muted);cursor:pointer;padding:0}' +
-      '.cmdp-mode[aria-pressed="true"]{background:#2196f3;border-color:#2196f3;color:#fff}' +
-      '.cmdp-mode .material-symbols-outlined{font-size:20px;color:inherit}' +
+      /* same pill as the Upload / URL / Web switch in Insert Image; its accent is only set inside .scf-box, so set it here too */
+      '#cmdPalMdl{--cmdp-a:hsl(calc(var(--sc-h,210) - .2) calc(78.7% * var(--sc-s,1)) calc(46.1% + var(--sc-l,0%)))}' +
+      'body.dark #cmdPalMdl{--cmdp-a:hsl(calc(var(--sc-h,210) - 3.3) calc(89% * var(--sc-s,1)) calc(67.8% + var(--sc-l,0%) * .4))}' +
+      '#cmdPalModeSeg{flex:none;margin-bottom:8px}' +
+      '#cmdPalModeSeg .scf-seg-btn.on{color:var(--cmdp-a)}' +
+      '#cmdPalModeSeg .material-symbols-outlined{font-size:20px;color:inherit}' +
+      '#cmdPalInput{flex:none;width:100%;box-sizing:border-box;margin:0 0 8px;font-size:16px}' +
       '.cmdp-target{position:fixed;z-index:2147483000;pointer-events:none;border:3px solid #2196f3;border-radius:10px;box-shadow:0 0 0 4px rgba(33,150,243,.25)}' +
       '.cmdp-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}' +
       '.cmdp-head{font-size:11px;font-weight:700;color:var(--ui-muted);text-transform:uppercase;letter-spacing:.05em;padding:10px 10px 4px}' +
@@ -698,7 +709,7 @@
       '.cmdp-flash{outline:3px solid #2196f3!important;outline-offset:2px;border-radius:8px}';
     document.head.appendChild(css);
     root.querySelectorAll('.cmdp-mode').forEach(function (b) {
-      b.addEventListener('click', function (e) { e.stopPropagation(); setMode(b.dataset.mode); input.focus({ preventScroll: true }); });
+      b.addEventListener('click', function (e) { e.stopPropagation(); chooseMode(b.dataset.mode); input.focus({ preventScroll: true }); });
     });
     input.addEventListener('input', render);
     input.addEventListener('keydown', function (e) {
@@ -725,7 +736,7 @@
     token++; unmark();
     input.value = '';
     openMdl('cmdPalMdl');
-    setMode('run');
+    setMode(savedMode());
     input.focus({ preventScroll: true });
     setTimeout(function () { input.focus({ preventScroll: true }); }, 60);
   }
