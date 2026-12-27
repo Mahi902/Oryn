@@ -696,10 +696,12 @@
       /* same pill as the Upload / URL / Web switch in Insert Image; its accent is only set inside .scf-box, so set it here too */
       '#cmdPalMdl{--cmdp-a:hsl(calc(var(--sc-h,210) - .2) calc(78.7% * var(--sc-s,1)) calc(46.1% + var(--sc-l,0%)))}' +
       'body.dark #cmdPalMdl{--cmdp-a:hsl(calc(var(--sc-h,210) - 3.3) calc(89% * var(--sc-s,1)) calc(67.8% + var(--sc-l,0%) * .4))}' +
-      '#cmdPalModeSeg{flex:none;margin-bottom:8px}' +
+      '.cmdp-bar{display:flex;align-items:stretch;gap:8px;flex:none;margin-bottom:8px}' +
+      '#cmdPalInput{flex:1;min-width:0;width:auto;height:44px;box-sizing:border-box;margin:0;font-size:16px}' +
+      '#cmdPalModeSeg{flex:none;height:44px;box-sizing:border-box;margin:0;overflow:hidden}' +
+      '#cmdPalModeSeg .scf-seg-btn{flex:none;width:40px;min-width:0;padding:0}' +
       '#cmdPalModeSeg .scf-seg-btn.on{color:var(--cmdp-a)}' +
       '#cmdPalModeSeg .material-symbols-outlined{font-size:20px;color:inherit}' +
-      '#cmdPalInput{flex:none;width:100%;box-sizing:border-box;margin:0 0 8px;font-size:16px}' +
       '.cmdp-target{position:fixed;z-index:2147483000;pointer-events:none;border:3px solid #2196f3;border-radius:10px;box-shadow:0 0 0 4px rgba(33,150,243,.25)}' +
       '.cmdp-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}' +
       '.cmdp-head{font-size:11px;font-weight:700;color:var(--ui-muted);text-transform:uppercase;letter-spacing:.05em;padding:10px 10px 4px}' +
