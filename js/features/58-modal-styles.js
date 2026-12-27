@@ -115,6 +115,9 @@ window.SCModals = (function () {
       B + '#sidebar#sidebar .aw-header:hover{background:var(--sc-well,rgba(90,105,130,.10))!important}' +
       /* an expanded menu lives inside a bar: lift that bar over the menu's dim backdrop (9090) while it is open */
       B + '.sc-chrome-bar.sc-chrome-bar:has(.dd-modal){z-index:9095!important}' +
+      /* widgets docked in the toolbar are ordinary tools: no pane, rim or shadow of their own */
+      B + '#ewDock#ewDock#ewDock .ew.ew-docked::before{content:none}' +
+      B + '#ewDock#ewDock#ewDock .ew.ew-docked .ew-pill{background:var(--sc-well,rgba(90,105,130,.10))}' +
       /* picker panel previews */
       '.smd-stage{position:relative;height:92px;overflow:hidden;background:repeating-linear-gradient(115deg,#ff5f6d 0 14px,#ffc371 14px 28px,#47c6a8 28px 42px,#3b82f6 42px 56px);display:flex;align-items:center;justify-content:center}' +
       '.smd-pane{width:70%;height:56px;border-radius:18px;box-sizing:border-box}' +
