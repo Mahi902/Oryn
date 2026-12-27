@@ -264,12 +264,118 @@
         if (text) add('Go to', text + ' (p. ' + (i + 1) + (j ? ', ' + (j + 1) : '') + ')', 'title', function () { h.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
       });
     });
+    shortcuts(add, edit);
     rules = null;
     /* read-only guests keep only what cannot change the document */
     if (limits().readOnly || limits().freeze) return out.filter(function (c) {
       return /^(Go to|View|Viewing|Word Count)$/.test(c.group) || /^(Copy|All pages|Recents|Print)$|^Export/i.test(c.label) || /^Export/.test(c.group);
     });
     return out;
+  }
+
+  /* ── shortcuts: one-step actions that have no button of their own ── */
+  var SYMBOLS = [['—','Em dash'],['–','En dash'],['…','Ellipsis'],['•','Bullet'],['©','Copyright'],['®','Registered'],['™','Trademark'],
+    ['°','Degree'],['±','Plus minus'],['×','Multiply'],['÷','Divide'],['≠','Not equal'],['≤','Less than or equal'],['≥','Greater than or equal'],
+    ['≈','Approximately'],['→','Right arrow'],['←','Left arrow'],['↔','Two-way arrow'],['↑','Up arrow'],['↓','Down arrow'],
+    ['✓','Check mark'],['✗','Cross mark'],['★','Star'],['৳','Taka'],['$','Dollar'],['€','Euro'],['£','Pound'],['¥','Yen'],
+    ['½','One half'],['¼','One quarter'],['¾','Three quarters'],['π','Pi'],['∞','Infinity'],['√','Square root'],['§','Section']];
+
+  function type(text) { document.execCommand('insertText', false, text); }
+  function caretNode() {
+    var s = window.getSelection(), n = s.rangeCount && s.anchorNode;
+    var e = n && (n.nodeType === 1 ? n : n.parentElement);
+    return e && e.closest('#editorArea .page-content') ? n : null;
+  }
+  /* the top-level block holding the caret */
+  function block() {
+    var n = caretNode();
+    while (n && n.parentNode && !(n.parentNode.classList && n.parentNode.classList.contains('page-content'))) n = n.parentNode;
+    if (!n || !n.parentNode || !n.parentNode.classList) { toast('Tap inside a paragraph first'); return null; }
+    return n;
+  }
+  function selectNode(n) {
+    var r = document.createRange(); r.selectNodeContents(n);
+    var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+  }
+  /* rewrite the selected characters node by node, so formatting survives */
+  function recase(fn) {
+    var s = window.getSelection();
+    if (!caretNode() || !s.rangeCount || s.isCollapsed) return toast('Select some text first');
+    var r = s.getRangeAt(0), root = r.commonAncestorContainer, nodes = [], n;
+    if (root.nodeType === 3) nodes = [root];
+    else {
+      var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      while ((n = w.nextNode())) if (r.intersectsNode(n)) nodes.push(n);
+    }
+    var before = '';
+    nodes.forEach(function (t) {
+      var a = t === r.startContainer ? r.startOffset : 0, b = t === r.endContainer ? r.endOffset : t.data.length;
+      var out = fn(t.data.slice(a, b), before);
+      before += out;
+      t.replaceData(a, b - a, out);
+    });
+  }
+  function wrap(open, close) {
+    var s = window.getSelection();
+    if (!caretNode() || s.isCollapsed) return toast('Select some text first');
+    /* add the marks at both ends, leaving the formatting between them alone */
+    var r = s.getRangeAt(0), end = r.cloneRange(), start = r.cloneRange();
+    end.collapse(false); end.insertNode(document.createTextNode(close));
+    start.collapse(true); start.insertNode(document.createTextNode(open));
+  }
+  function jump(list, step) {
+    var area = $('editorArea'), top = area.getBoundingClientRect().top + 40;
+    var found = step > 0 ? list.filter(function (e) { return e.getBoundingClientRect().top > top + 5; })[0]
+      : list.filter(function (e) { return e.getBoundingClientRect().top < top - 45; }).pop();
+    if (found) found.scrollIntoView({ block: 'start', behavior: 'smooth' }); else toast('Nothing further that way');
+  }
+  function all$(sel) { return [].slice.call(document.querySelectorAll('#editorArea ' + sel)); }
+
+  function shortcuts(add, edit) {
+    function nav(label, icon, run) { add('Go to', label, icon, run); }
+    nav('Top of document', 'arrow_upward', function () { $('editorArea').scrollTo({ top: 0, behavior: 'smooth' }); });
+    nav('Bottom of document', 'arrow_downward', function () { var a = $('editorArea'); a.scrollTo({ top: a.scrollHeight, behavior: 'smooth' }); });
+    nav('Next page', 'chevron_right', function () { jump(all$('.page'), 1); });
+    nav('Previous page', 'chevron_left', function () { jump(all$('.page'), -1); });
+    nav('Next heading', 'chevron_right', function () { jump(all$('.page-content :is(h1,h2,h3,h4,h5,h6)'), 1); });
+    nav('Previous heading', 'chevron_left', function () { jump(all$('.page-content :is(h1,h2,h3,h4,h5,h6)'), -1); });
+    if (!edit) return;
+
+    if (cmdOk('insertText')) {
+      SYMBOLS.forEach(function (x) { add('Symbols', x[1] + '  ' + x[0], 'text_fields', function () { type(x[0]); }); });
+      [['Current time', function (d) { return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }],
+       ['Short date', function (d) { return d.toLocaleDateString(); }],
+       ['Date and time', function (d) { return d.toLocaleString(); }],
+       ['Day of the week', function (d) { return d.toLocaleDateString(undefined, { weekday: 'long' }); }]
+      ].forEach(function (x) { add('Insert', x[0], 'calendar_today', function () { type(x[1](new Date())); }); });
+
+      [['UPPERCASE', function (t) { return t.toUpperCase(); }],
+       ['lowercase', function (t) { return t.toLowerCase(); }],
+       ['Title Case', function (t, before) {
+         return t.toLowerCase().replace(/\S+/g, function (w, i) { return i === 0 && /\S$/.test(before) ? w : w.charAt(0).toUpperCase() + w.slice(1); });
+       }],
+       ['Sentence case', function (t, before) {
+         return (before + t.toLowerCase()).replace(/(^\s*|[.!?]\s+)(\S)/g, function (m, a, c) { return a + c.toUpperCase(); }).slice(before.length);
+       }]
+      ].forEach(function (x) { add('Selection', 'Change to ' + x[0], 'title', function () { recase(x[1]); }); });
+      add('Selection', 'Wrap in quotes', 'text_snippet', function () { wrap('“', '”'); });
+      add('Selection', 'Wrap in parentheses', 'text_snippet', function () { wrap('(', ')'); });
+      add('Selection', 'Wrap in square brackets', 'text_snippet', function () { wrap('[', ']'); });
+    }
+
+    add('Paragraph', 'Select paragraph', 'select_all', function () { var b = block(); if (b) selectNode(b); });
+    add('Paragraph', 'Duplicate paragraph', 'content_copy', function () {
+      var b = block(); if (!b) return;
+      var c = b.cloneNode(true); if (c.removeAttribute) { c.removeAttribute('id'); c.removeAttribute('data-toc-id'); }
+      b.after(c);
+    });
+    add('Paragraph', 'Move paragraph up', 'arrow_upward', function () {
+      var b = block(); if (b && b.previousElementSibling) b.previousElementSibling.before(b); else if (b) toast('Already at the top of the page');
+    });
+    add('Paragraph', 'Move paragraph down', 'arrow_downward', function () {
+      var b = block(); if (b && b.nextElementSibling) b.nextElementSibling.after(b); else if (b) toast('Already at the bottom of the page');
+    });
+    add('Paragraph', 'Delete paragraph', 'delete', function () { var b = block(); if (b) b.remove(); });
   }
 
   /* every typed word must match; word starts rank above scattered letters */
