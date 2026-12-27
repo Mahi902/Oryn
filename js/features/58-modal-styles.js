@@ -2,8 +2,8 @@
    modal, Glass is clear glass that bends what is behind its rim. The choice lives in SCTheme's prefs. */
 window.SCModals = (function () {
   var LIST = [
-    { id: 'default', name: 'Default', sub: 'Solid modals, sidebar and bars' },
-    { id: 'blur', name: 'Blur', sub: 'Frosted modals, sidebar and bars' },
+    { id: 'default', name: 'Default', sub: 'Solid modals, menus and bars' },
+    { id: 'blur', name: 'Blur', sub: 'Frosted modals, menus and bars' },
     { id: 'glass', name: 'Glass', sub: 'Liquid glass everywhere' }
   ];
   var BOXES = '.modal .mbox,#scThemePanel .stp-box,#scTogglesPanel .stg-box,#scModalsPanel .stg-box,#sidebar:not(.collapsed)';
@@ -91,6 +91,8 @@ window.SCModals = (function () {
       B + '#toastStack .toast.error{--tint:var(--ui-danger)}' +
       F + '#toastStack .toast{-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5)}' +
       G + '#toastStack .toast{background-image:' + shine + '!important;background-color:color-mix(in srgb,var(--tint) 74%,transparent)!important;box-shadow:' + rim.replace('0 18px 50px rgba(0,0,0,.35)', '0 6px 18px rgba(0,0,0,.22)') + '!important;-webkit-backdrop-filter:blur(8px) saturate(1.8);backdrop-filter:var(--sc-refract,) blur(8px) saturate(1.8)}' +
+      /* Theme, Toggles and Modals panels: the parts that were still solid */
+      B + ':is(#scThemePanel,#scTogglesPanel,#scModalsPanel) .stg-stage{background:var(--ui-card-g)!important}' +
       /* picker panel previews */
       '.smd-stage{position:relative;height:92px;overflow:hidden;background:repeating-linear-gradient(115deg,#ff5f6d 0 14px,#ffc371 14px 28px,#47c6a8 28px 42px,#3b82f6 42px 56px);display:flex;align-items:center;justify-content:center}' +
       '.smd-pane{width:70%;height:56px;border-radius:18px;box-sizing:border-box}' +
