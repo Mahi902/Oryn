@@ -6,7 +6,7 @@
 //    NEVER_CACHE  → Network-only (live data endpoints)
 // ============================================================
 
-const SHELL_CACHE = 'dwp-shell-v5924';
+const SHELL_CACHE = 'dwp-shell-v5925';
 const LIB_CACHE   = 'dwp-libs-v5800';
 // On-device sentence-prediction runtime (vendor/ai/*, ~30 MB). Kept in its own cache that is NOT
 // versioned with the shell, so a shell version bump never forces users to re-download it.
@@ -306,7 +306,7 @@ const OFFLINE_ASSETS = [
   'css/dwi/06-dwi-extra.css',
   'css/dwi/07-dwi-videocam.css',
   'css/dwi/08-dwi-audiotrack.css',
-  'css/dwi/09-dwi-rest.css',
+  'css/dwi/09-dwi-rest.css?v=325',
   'css/base/09-main.css',
   'css/features/10-collab-ui.css',
   'css/features/11-format-icons.css',
@@ -348,12 +348,12 @@ const OFFLINE_ASSETS = [
   'css/features/47-sc-painter-style.css',
   'css/features/48-echo-words.css',
   'css/features/49-rhythm-bars.css',
-  'css/features/50-toolbar-dwi-icons.css?v=324',
+  'css/features/50-toolbar-dwi-icons.css?v=325',
   'css/features/51-aud-card-style.css',
   'css/features/52-sc-md-style.css',
   'css/features/53-sc-ev-style.css',
   // sceditor.html scripts (split out of the single file)
-  'js/boot/01-dwi-icon-runtime.js?v=324',
+  'js/boot/01-dwi-icon-runtime.js?v=325',
   'js/boot/02-early-theme.js',
   'js/core/00-addon-runtime.js',
   'js/core/01-state-spellcheck-prediction.js',
@@ -369,7 +369,7 @@ const OFFLINE_ASSETS = [
   'js/core/11-scd-compress-encrypt.js',
   'js/core/12-lazy-pages-multiselect.js',
   'js/core/13-table-designs-export.js',
-  'js/core/14-load-data-init-utils.js?v=324',
+  'js/core/14-load-data-init-utils.js?v=325',
   'js/data/oryn-icons.json',
   'js/features/02-context-menu-paste.js',
   'js/features/03-grammar-harper.js',
@@ -426,7 +426,7 @@ const OFFLINE_ASSETS = [
   'js/features/54-watermark-presets.js',
   'js/features/55-remake.js',
   'js/features/56-toc.js',
-  'js/features/57-command-palette.js'
+  'js/features/57-command-palette.js?v=325'
 ].map(p => BASE_PATH + p);
 
 // Files that never change without a cache-version bump: serve straight
@@ -682,7 +682,10 @@ async function aiRuntime(request) {
 /** Cache-first: serve cached copy instantly; revalidate in background */
 async function cacheFirst(request, cacheName) {
   const cache  = await caches.open(cacheName);
-  const cached = await cache.match(request, { ignoreSearch: true });
+  // A ?v= asset must match its version exactly, or a new page can run with an old script.
+  // Offline, any cached version is still better than nothing (see the last resort below).
+  const versioned = new URL(request.url).searchParams.has('v');
+  const cached = await cache.match(request, { ignoreSearch: !versioned });
   if (cached) {
     // Background refresh so next visit gets the latest version
     fetch(request).then(res => {
@@ -698,6 +701,8 @@ async function cacheFirst(request, cacheName) {
     }
     return response;
   } catch {
+    const older = await cache.match(request, { ignoreSearch: true });
+    if (older) return older;
     return new Response('Offline — this page has not been cached yet.', {
       status: 503,
       headers: { 'Content-Type': 'text/plain' },
