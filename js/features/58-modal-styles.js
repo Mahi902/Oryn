@@ -6,7 +6,7 @@ window.SCModals = (function () {
     { id: 'blur', name: 'Blur', sub: 'Frosted modals, menus and bars' },
     { id: 'glass', name: 'Glass', sub: 'Liquid glass everywhere' }
   ];
-  var BOXES = '.modal .mbox,#scThemePanel .stp-box,#scTogglesPanel .stg-box,#scModalsPanel .stg-box,#sidebar:not(.collapsed),.scctl-dialog>div';
+  var BOXES = '.modal .mbox,#scThemePanel .stp-box,#scTogglesPanel .stg-box,#scModalsPanel .stg-box,#sidebar:not(.collapsed),.scctl-dialog>div,#scCtlBox,.ew-mbox';
   /* floating surfaces outside the modals that follow the same choice */
   var BANNERS = '#collabBanner,.sc-top-banner,.scctl-banner';
   /* menus and popups. PLATES have children that need their own material or must not be trapped, so theirs sits on ::before */
