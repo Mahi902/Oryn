@@ -1,10 +1,10 @@
-/* SCModals: how modals and the sidebar look, for verified users. Default leaves the editor untouched, Blur frosts the
+/* SCModals: how modals, the sidebar and the top bars look, for verified users. Default leaves the editor untouched, Blur frosts the
    modal, Glass is clear glass that bends what is behind its rim. The choice lives in SCTheme's prefs. */
 window.SCModals = (function () {
   var LIST = [
-    { id: 'default', name: 'Default', sub: 'Solid modals and sidebar' },
-    { id: 'blur', name: 'Blur', sub: 'Frosted modals and sidebar' },
-    { id: 'glass', name: 'Glass', sub: 'Liquid glass for both' }
+    { id: 'default', name: 'Default', sub: 'Solid modals, sidebar and bars' },
+    { id: 'blur', name: 'Blur', sub: 'Frosted modals, sidebar and bars' },
+    { id: 'glass', name: 'Glass', sub: 'Liquid glass everywhere' }
   ];
   var BOXES = '.modal .mbox,#scThemePanel .stp-box,#scTogglesPanel .stg-box,#scModalsPanel .stg-box,#sidebar:not(.collapsed)';
   var NS = 'http://www.w3.org/2000/svg';
@@ -52,6 +52,26 @@ window.SCModals = (function () {
       G + '#sidebar.sidebar:not(.collapsed){margin:8px 0 8px 8px;width:247px;min-width:247px;border-radius:22px}' +
       G + '#sidebar.sidebar:not(.collapsed){background:' + shine + ',rgba(255,255,255,.4)!important;border:1px solid rgba(255,255,255,.55)!important;box-shadow:' + rim + '!important;-webkit-backdrop-filter:blur(7px) saturate(1.8);backdrop-filter:var(--sc-refract,) blur(3px) saturate(1.8) brightness(1.04)}' +
       'body.dark[data-sc-modal="glass"] #sidebar.sidebar:not(.collapsed){background:' + shine + ',rgba(16,18,24,.55)!important;border-color:rgba(255,255,255,.22)!important;--ui-muted:#d3d8e2}' +
+      /* Top bar and toolbar: the material is a separate plate behind each bar. A backdrop-filter on the bar
+         itself would trap and clip the fixed dropdowns inside it. --sc-chrome is the height of all the bars. */
+      B + '.sc-chrome-bar{position:relative;z-index:197!important}' + B + '.sc-chrome-bar.top-bar{z-index:200!important}' +
+      B + '.sc-chrome-bar.sc-plated{background:transparent!important;box-shadow:none!important;border-color:transparent!important}' +
+      G + '.sc-chrome-bar.sc-plated{margin:4px 8px 0;border-radius:18px}' +
+      B + '.main-content{margin-top:calc(-1 * var(--sc-chrome,0px))}' +
+      B + '.editor-area-wrapper{padding-top:var(--sc-chrome,0px);scroll-padding-top:var(--sc-chrome,0px)}' +
+      B + '#sidebar.sidebar:not(.collapsed){margin-top:var(--sc-chrome,0px)}' +
+      G + '#sidebar.sidebar:not(.collapsed){margin-top:calc(var(--sc-chrome,0px) + 8px)}' +
+      '.sc-plate{position:fixed;z-index:196;pointer-events:none;box-sizing:border-box}.sc-plate.sc-top{z-index:199}' +
+      F + '.sc-plate{background:rgba(255,255,255,.62);border-bottom:1px solid rgba(120,130,150,.22);-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5)}' +
+      'body.dark[data-sc-modal="blur"] .sc-plate{background:rgba(24,26,32,.62)}' +
+      G + '.sc-plate{border-radius:18px;background:' + shine + ',rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.55);box-shadow:' + rim.replace('0 18px 50px rgba(0,0,0,.35)', '0 6px 18px rgba(0,0,0,.22)') + ';-webkit-backdrop-filter:blur(7px) saturate(1.8);backdrop-filter:var(--sc-refract,) blur(9px) saturate(1.8) brightness(1.04)}' +
+      'body.dark[data-sc-modal="glass"] .sc-plate{background:' + shine + ',rgba(16,18,24,.68);border-color:rgba(255,255,255,.22)}' +
+      /* the toolbar's scroll arrows fade into a solid colour that the plate no longer has */
+      B + '.ew-tbarrow{z-index:198;background:linear-gradient(270deg,rgba(255,255,255,.92) 45%,transparent)!important;border-radius:0 18px 18px 0}' +
+      B + '.ew-tbarrow.l{border-radius:18px 0 0 18px}' +
+      'body.dark[data-sc-modal] .ew-tbarrow{background:linear-gradient(270deg,rgba(48,50,58,.94) 45%,transparent)!important}' +
+      'body.dark[data-sc-modal] .ew-tbarrow.ew-tbarrow.l{background:linear-gradient(90deg,rgba(48,50,58,.94) 45%,transparent)!important}' +
+      B + '.ew-tbarrow.l{background:linear-gradient(90deg,rgba(255,255,255,.92) 45%,transparent)!important}' +
       /* picker panel previews */
       '.smd-stage{position:relative;height:92px;overflow:hidden;background:repeating-linear-gradient(115deg,#ff5f6d 0 14px,#ffc371 14px 28px,#47c6a8 28px 42px,#3b82f6 42px 56px);display:flex;align-items:center;justify-content:center}' +
       '.smd-pane{width:70%;height:56px;border-radius:18px;box-sizing:border-box}' +
@@ -112,11 +132,66 @@ window.SCModals = (function () {
     (root || document).querySelectorAll(BOXES + ',.smd-glass,#sidebar').forEach(function (e) { ro.observe(e); });
   }
   function refit() { observe(); document.querySelectorAll(BOXES + ',.smd-glass,#sidebar').forEach(fit); }
+  /* ── bars above the page ── */
+  var PLATED = '.top-bar,#viewingTitleBar,.toolbar,#snippetToolbar', chromeRo = null, chromeMo = null, queued = 0;
+  function mainEl() { return document.querySelector('#editorContainer .main-content'); }
+  function bars() {
+    var out = [], m = mainEl();
+    for (var e = m && m.previousElementSibling; e; e = e.previousElementSibling)
+      if (!e.classList.contains('sc-plate')) out.unshift(e);
+    return out;
+  }
+  function layout() {
+    queued = 0;
+    var total = 0;
+    bars().forEach(function (b) {
+      var cs = getComputedStyle(b), shown = cs.display !== 'none' && cs.position !== 'fixed' && cs.position !== 'absolute' && b.offsetHeight > 0;
+      b.classList.toggle('sc-chrome-bar', cs.display !== 'none' && cs.position !== 'fixed' && cs.position !== 'absolute');
+      if (shown) total += b.offsetHeight + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom);
+      if (!b.matches(PLATED)) return;
+      b.classList.add('sc-plated');
+      var p = b._scPlate;
+      if (!p) {
+        p = b._scPlate = document.createElement('div');
+        p.className = 'sc-plate' + (b.classList.contains('top-bar') ? ' sc-top' : '');
+        p.setAttribute('data-undo-ignore', ''); p.setAttribute('aria-hidden', 'true');
+        b.parentNode.insertBefore(p, b.parentNode.firstChild);
+        if (ro) ro.observe(p);
+      }
+      p.style.display = shown ? '' : 'none';
+      if (!shown) return;
+      var r = b.getBoundingClientRect();
+      p.style.left = r.left + 'px'; p.style.top = r.top + 'px'; p.style.width = r.width + 'px'; p.style.height = r.height + 'px';
+      fit(p);
+    });
+    document.body.style.setProperty('--sc-chrome', total + 'px');
+  }
+  function later() { if (!queued) queued = requestAnimationFrame(layout); }
+  function watchBars() {
+    var m = mainEl();
+    if (!m) return;
+    if (!chromeRo) {
+      chromeRo = new ResizeObserver(later);
+      chromeMo = new MutationObserver(function (ms) {
+        if (ms.some(function (x) { return x.type === 'attributes' || [].some.call(x.addedNodes, function (n) { return n.nodeType === 1 && !n.classList.contains('sc-plate'); }); })) { watchBars(); later(); }
+      });
+      window.addEventListener('resize', later);
+    }
+    chromeRo.observe(m.parentNode);
+    chromeMo.observe(m.parentNode, { childList: true });
+    bars().forEach(function (b) { chromeRo.observe(b); chromeMo.observe(b, { attributes: true, attributeFilter: ['style'] }); });
+  }
+  function dropBars() {
+    if (chromeRo) { chromeRo.disconnect(); chromeMo.disconnect(); window.removeEventListener('resize', later); chromeRo = chromeMo = null; }
+    bars().forEach(function (b) { b.classList.remove('sc-chrome-bar', 'sc-plated'); if (b._scPlate) { b._scPlate.remove(); b._scPlate = null; } });
+    document.body.style.removeProperty('--sc-chrome');
+  }
   function sync() {
     if (!document.body) return;
     var v = active();
     if (v === 'default') document.body.removeAttribute('data-sc-modal');
     else { style(); document.body.setAttribute('data-sc-modal', v); }
+    if (v === 'default') dropBars(); else { watchBars(); layout(); }
     if (v !== 'glass') { if (mo) { mo.disconnect(); mo = null; } document.querySelectorAll(BOXES).forEach(fit); return; }
     refit();
     if (!mo) {
@@ -130,7 +205,8 @@ window.SCModals = (function () {
   /* the reflection follows the pointer or finger */
   function glint(e) {
     if (!document.body.hasAttribute('data-sc-modal') || !e.target.closest) return;
-    var box = e.target.closest(BOXES);
+    var bar = e.target.closest('.sc-plated');
+    var box = bar ? bar._scPlate : e.target.closest(BOXES);
     if (!box) return;
     var r = box.getBoundingClientRect();
     box.style.setProperty('--gx', Math.round(e.clientX - r.left) + 'px');
