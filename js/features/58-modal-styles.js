@@ -132,6 +132,19 @@ window.SCModals = (function () {
         'background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.04) 48%,rgba(255,255,255,.12)),color-mix(in srgb,var(--tint) 76%,transparent)!important;border-color:rgba(255,255,255,.35)!important;' +
         'box-shadow:inset 0 0 0 1px rgba(255,255,255,.3),inset 0 1px 0 rgba(255,255,255,.55),0 2px 8px color-mix(in srgb,var(--tint) 34%,transparent)!important;color:var(--sc-on-a,#fff)!important}' +
       G + ':is(.scf-seg-btn.on,.tbtn.active,.cpp-icon-btn.active,.sm-chip.active,.exp-chip.active,.fmt-opt.selected,.link-type-btn.active,.vw-mode-btn.active,.vp-btn.active,.icon-lib-chip.active,.icon-mode-btn.active,.shape-cat-tab.active,#_sc#_sc) :is(.material-symbols-outlined,.dwi,.fsub,small,b){color:inherit!important}' +
+      /* every other delete button is red glass too */
+      G + ':is(.sc-btn.danger,.pgx-chip.danger,.cpp-btn.danger,.rec-bin-del,.rec-del-yes,.pgmgr-delete-btn,.rec-card-btn.danger,.sc-rm-del,.cmarg-remove-btn,.aw-ph-del,.fc-font-del,.scf-thumb-del,#_sc#_sc){--tint:#d93a40;' +
+        'background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.04) 48%,rgba(255,255,255,.12)),color-mix(in srgb,var(--tint) 76%,transparent)!important;border-color:rgba(255,255,255,.35)!important;' +
+        'box-shadow:inset 0 0 0 1px rgba(255,255,255,.3),inset 0 1px 0 rgba(255,255,255,.55),0 2px 8px color-mix(in srgb,var(--tint) 34%,transparent)!important;color:#fff!important}' +
+      G + ':is(.sc-btn.danger,.cpp-btn.danger,.pgmgr-delete-btn,.rec-card-btn.danger,.sc-rm-del,.cmarg-remove-btn,.aw-ph-del,.fc-font-del,#_sc#_sc) *{color:#fff!important}' +
+      G + '.sc-rm-del.holding::after{background:#fff!important;opacity:.35}' +
+      /* the other buttons (Cancel, Lock, close and friends) are clear glass */
+      G + ':is(.mbtn.sec:not(.sc-ov.on),.sc-btn.secondary,.rec-del-no,.mclose,#_sc#_sc){background:linear-gradient(180deg,rgba(255,255,255,.65),rgba(255,255,255,.2) 50%,rgba(255,255,255,.4))!important;border:1px solid rgba(255,255,255,.7)!important;' +
+        'box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 2px 8px rgba(30,45,70,.18)!important}' +
+      'body.dark[data-sc-modal="glass"] :is(.mbtn.sec:not(.sc-ov.on),.sc-btn.secondary,.rec-del-no,.mclose,#_sc#_sc){background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.07) 50%,rgba(255,255,255,.12))!important;border-color:rgba(255,255,255,.28)!important;' +
+        'box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 2px 8px rgba(0,0,0,.28)!important;color:#eef1f6!important}' +
+      /* unavailable buttons still read as glass, only dimmer */
+      G + ':is(.mbtn,.sc-btn,#_sc#_sc):disabled{opacity:.6!important}' +
       /* picker panel previews */
       '.smd-stage{position:relative;height:92px;overflow:hidden;background:repeating-linear-gradient(115deg,#ff5f6d 0 14px,#ffc371 14px 28px,#47c6a8 28px 42px,#3b82f6 42px 56px);display:flex;align-items:center;justify-content:center}' +
       '.smd-pane{width:70%;height:56px;border-radius:18px;box-sizing:border-box}' +
