@@ -9,7 +9,10 @@ window.SCModals = (function () {
   var BOXES = '.modal .mbox,#scThemePanel .stp-box,#scTogglesPanel .stg-box,#scModalsPanel .stg-box,#sidebar:not(.collapsed)';
   /* floating surfaces outside the modals that follow the same choice */
   var BANNERS = '#collabBanner,.sc-top-banner';
-  var FIT = BOXES + ',' + BANNERS;
+  /* menus and popups. PLATES have children that need their own material or must not be trapped, so theirs sits on ::before */
+  var FLOATS = ['.wcm-submenu,.ctx-popup,#tableCtxMenu,#recCardDropdown,#recDocMenuSheet,:is(#hrNavMenu,#imgNavMenu,#tableNavMenu,#linkNavMenu,#textNavMenu,#bannerNavMenu,#formNavMenu,#latexNavMenu) .hrnav-panel'];
+  var PLATES = ['.win-ctx-menu'];
+  var FIT = [BOXES, BANNERS].concat(FLOATS, PLATES).join(',');
   var NS = 'http://www.w3.org/2000/svg';
   /* only Chromium runs an SVG filter inside backdrop-filter; others get the glass without the bending */
   var CAN_BEND = /Chrome|Chromium/.test(navigator.userAgent);
@@ -79,6 +82,7 @@ window.SCModals = (function () {
       B + ':is(' + BANNERS + ',#_sc){background:hsl(var(--sc-h,210) calc(79% * var(--sc-s,1)) calc(36% + var(--sc-l,0%)) / .84)!important}' +
       F + ':is(' + BANNERS + ',#_sc){-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5)}' +
       G + ':is(' + BANNERS + ',#_sc){margin:4px 8px 0;border-radius:16px;background-image:' + shine + '!important;background-color:hsl(var(--sc-h,210) calc(79% * var(--sc-s,1)) calc(36% + var(--sc-l,0%)) / .78)!important;box-shadow:' + rim.replace('0 18px 50px rgba(0,0,0,.35)', '0 6px 18px rgba(0,0,0,.22)') + '!important;-webkit-backdrop-filter:blur(8px) saturate(1.8);backdrop-filter:var(--sc-refract,) blur(8px) saturate(1.8)}' +
+      floatCss(B, F, G, shine, rim) +
       /* picker panel previews */
       '.smd-stage{position:relative;height:92px;overflow:hidden;background:repeating-linear-gradient(115deg,#ff5f6d 0 14px,#ffc371 14px 28px,#47c6a8 28px 42px,#3b82f6 42px 56px);display:flex;align-items:center;justify-content:center}' +
       '.smd-pane{width:70%;height:56px;border-radius:18px;box-sizing:border-box}' +
@@ -86,6 +90,24 @@ window.SCModals = (function () {
       '.smd-blur{background:rgba(255,255,255,.45);-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}' +
       '.smd-glass{background:linear-gradient(135deg,rgba(255,255,255,.3),transparent 40%,rgba(255,255,255,.14));border:1px solid rgba(255,255,255,.55);box-shadow:' + rim + ';-webkit-backdrop-filter:blur(2px) saturate(1.6);backdrop-filter:var(--sc-refract,) blur(.5px) saturate(1.6)}';
     document.head.appendChild(s);
+  }
+
+  function floatCss(B, F, G, shine, rim) {
+    var direct = ':is(' + FLOATS.join(',') + ',#_sc#_sc)', plate = ':is(' + PLATES.join(',') + ',#_sc#_sc)';
+    var all = ':is(' + FLOATS.concat(PLATES).join(',') + ',#_sc#_sc)';
+    var lift = rim.replace('0 18px 50px rgba(0,0,0,.35)', '0 10px 30px rgba(0,0,0,.26)');
+    var D = function (v) { return 'body.dark[data-sc-modal="' + v + '"] '; };
+    var each = function (pre, css) { return pre + direct + '{' + css + '}' + pre + plate + '::before{' + css + '}'; };
+    return B + all + '{--ui-card:rgba(255,255,255,.45);--ui-chip:rgba(120,130,150,.18);--ui-card-g:rgba(255,255,255,.3);--ui-divider:rgba(60,70,90,.18)}' +
+      'body.dark[data-sc-modal] ' + all + '{--ui-card:rgba(255,255,255,.08);--ui-chip:rgba(255,255,255,.11);--ui-card-g:rgba(255,255,255,.06);--ui-divider:rgba(255,255,255,.14);--ui-muted:#d3d8e2}' +
+      B + plate + '{background:transparent!important;border-color:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;isolation:isolate}' +
+      B + plate + '::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;box-sizing:border-box}' +
+      each(F, 'background:rgba(255,255,255,.7)!important;border:1px solid rgba(120,130,150,.22);box-shadow:0 10px 30px rgba(0,0,0,.24);-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4)') +
+      each(D('blur'), 'background:rgba(24,26,32,.68)!important;border-color:rgba(255,255,255,.12)') +
+      each(G, 'background:' + shine + ',rgba(255,255,255,.56)!important;border:1px solid rgba(255,255,255,.55)!important;box-shadow:' + lift + '!important;-webkit-backdrop-filter:blur(9px) saturate(1.8);backdrop-filter:var(--sc-refract,) blur(8px) saturate(1.8) brightness(1.04)') +
+      each(D('glass'), 'background:' + shine + ',rgba(16,18,24,.68)!important;border-color:rgba(255,255,255,.22)!important') +
+      /* headers and rows inside these menus let the material through */
+      B + all + ' :is(.hrnav-header,.hrnav-footer,.rdms-titlebar){background:transparent!important;border-color:var(--ui-divider)!important}';
   }
 
   /* displacement map for a rounded rectangle: flat in the middle, bending harder towards the rim */
