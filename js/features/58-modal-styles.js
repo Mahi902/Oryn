@@ -7,6 +7,9 @@ window.SCModals = (function () {
     { id: 'glass', name: 'Glass', sub: 'Liquid glass everywhere' }
   ];
   var BOXES = '.modal .mbox,#scThemePanel .stp-box,#scTogglesPanel .stg-box,#scModalsPanel .stg-box,#sidebar:not(.collapsed)';
+  /* floating surfaces outside the modals that follow the same choice */
+  var BANNERS = '#collabBanner,.sc-top-banner';
+  var FIT = BOXES + ',' + BANNERS;
   var NS = 'http://www.w3.org/2000/svg';
   /* only Chromium runs an SVG filter inside backdrop-filter; others get the glass without the bending */
   var CAN_BEND = /Chrome|Chromium/.test(navigator.userAgent);
@@ -72,6 +75,10 @@ window.SCModals = (function () {
       'body.dark[data-sc-modal] .ew-tbarrow{background:linear-gradient(270deg,rgba(48,50,58,.94) 45%,transparent)!important}' +
       'body.dark[data-sc-modal] .ew-tbarrow.ew-tbarrow.l{background:linear-gradient(90deg,rgba(48,50,58,.94) 45%,transparent)!important}' +
       B + '.ew-tbarrow.l{background:linear-gradient(90deg,rgba(255,255,255,.92) 45%,transparent)!important}' +
+      /* banners keep their accent colour, as tinted material */
+      B + ':is(' + BANNERS + ',#_sc){background:hsl(var(--sc-h,210) calc(79% * var(--sc-s,1)) calc(36% + var(--sc-l,0%)) / .84)!important}' +
+      F + ':is(' + BANNERS + ',#_sc){-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5)}' +
+      G + ':is(' + BANNERS + ',#_sc){margin:4px 8px 0;border-radius:16px;background-image:' + shine + '!important;background-color:hsl(var(--sc-h,210) calc(79% * var(--sc-s,1)) calc(36% + var(--sc-l,0%)) / .78)!important;box-shadow:' + rim.replace('0 18px 50px rgba(0,0,0,.35)', '0 6px 18px rgba(0,0,0,.22)') + '!important;-webkit-backdrop-filter:blur(8px) saturate(1.8);backdrop-filter:var(--sc-refract,) blur(8px) saturate(1.8)}' +
       /* picker panel previews */
       '.smd-stage{position:relative;height:92px;overflow:hidden;background:repeating-linear-gradient(115deg,#ff5f6d 0 14px,#ffc371 14px 28px,#47c6a8 28px 42px,#3b82f6 42px 56px);display:flex;align-items:center;justify-content:center}' +
       '.smd-pane{width:70%;height:56px;border-radius:18px;box-sizing:border-box}' +
@@ -129,9 +136,9 @@ window.SCModals = (function () {
   /* ResizeObserver also fires when a hidden modal opens, so each box is fitted at its real size */
   function observe(root) {
     if (!ro) ro = new ResizeObserver(function (list) { list.forEach(function (x) { fit(x.target); }); });
-    (root || document).querySelectorAll(BOXES + ',.smd-glass,#sidebar').forEach(function (e) { ro.observe(e); });
+    (root || document).querySelectorAll(FIT + ',.smd-glass,#sidebar').forEach(function (e) { ro.observe(e); });
   }
-  function refit() { observe(); document.querySelectorAll(BOXES + ',.smd-glass,#sidebar').forEach(fit); }
+  function refit() { observe(); document.querySelectorAll(FIT + ',.smd-glass,#sidebar').forEach(fit); }
   /* ── bars above the page ── */
   var PLATED = '.top-bar,#viewingTitleBar,.toolbar,#snippetToolbar', chromeRo = null, chromeMo = null, queued = 0;
   function mainEl() { return document.querySelector('#editorContainer .main-content'); }
@@ -192,12 +199,12 @@ window.SCModals = (function () {
     if (v === 'default') document.body.removeAttribute('data-sc-modal');
     else { style(); document.body.setAttribute('data-sc-modal', v); }
     if (v === 'default') dropBars(); else { watchBars(); layout(); }
-    if (v !== 'glass') { if (mo) { mo.disconnect(); mo = null; } document.querySelectorAll(BOXES).forEach(fit); return; }
+    if (v !== 'glass') { if (mo) { mo.disconnect(); mo = null; } document.querySelectorAll(FIT).forEach(fit); return; }
     refit();
     if (!mo) {
       /* modals and panels that are created later */
       mo = new MutationObserver(function (ms) {
-        if (ms.some(function (m) { return [].some.call(m.addedNodes, function (n) { return n.nodeType === 1 && (n.matches('.modal,.mbox') || n.querySelector('.mbox,.stp-box,.stg-box')); }); })) observe();
+        if (ms.some(function (m) { return [].some.call(m.addedNodes, function (n) { return n.nodeType === 1 && (n.matches(FIT) || n.querySelector(FIT)); }); })) observe();
       });
       mo.observe(document.body, { childList: true, subtree: true });
     }
@@ -206,7 +213,7 @@ window.SCModals = (function () {
   function glint(e) {
     if (!document.body.hasAttribute('data-sc-modal') || !e.target.closest) return;
     var bar = e.target.closest('.sc-plated');
-    var box = bar ? bar._scPlate : e.target.closest(BOXES);
+    var box = bar ? bar._scPlate : e.target.closest(FIT);
     if (!box) return;
     var r = box.getBoundingClientRect();
     box.style.setProperty('--gx', Math.round(e.clientX - r.left) + 'px');
