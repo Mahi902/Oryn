@@ -146,6 +146,7 @@ window.SCModals = (function () {
       /* unavailable buttons still read as glass, only dimmer */
       G + ':is(.mbtn,.sc-btn,#_sc#_sc):disabled{opacity:.6!important}' +
       buttonCss(G) +
+      stashCss(G) +
       /* picker panel previews */
       '.smd-stage{position:relative;height:92px;overflow:hidden;background:repeating-linear-gradient(115deg,#ff5f6d 0 14px,#ffc371 14px 28px,#47c6a8 28px 42px,#3b82f6 42px 56px);display:flex;align-items:center;justify-content:center}' +
       '.smd-pane{width:70%;height:56px;border-radius:18px;box-sizing:border-box}' +
@@ -201,6 +202,27 @@ window.SCModals = (function () {
       tinted(is(main), accent) + tinted(picked + is(picked), accent) + tinted(is(red), '#d93a40') +
       /* buttons that already sit on a coloured banner only gain the rim */
       G + is('.snippet-toolbar-add,.snippet-toolbar-done,#collabBannerClose,.tip-btn,.itg-close-btn') + '{box-shadow:inset 0 0 0 1px rgba(255,255,255,.45),inset 0 1px 0 rgba(255,255,255,.6),0 2px 8px rgba(0,0,0,.18)!important}';
+  }
+
+  /* the Stored tray and its dialogs: drop zones and destination cards are tinted glass, stored items a lighter tint */
+  function stashCss(G) {
+    var tint = 'hsl(var(--sc-h,210) calc(79% * var(--sc-s,1)) calc(46% + var(--sc-l,0%)))';
+    var sheen = 'linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.04) 48%,rgba(255,255,255,.12))';
+    var fill = function (n) { return 'background:' + sheen + ',color-mix(in srgb,' + tint + ' ' + n + '%,transparent)!important;'; };
+    var rim = 'box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(255,255,255,.2),0 3px 12px color-mix(in srgb,' + tint + ' 28%,transparent)!important;';
+    var dz = '#scStash .sc-dz', cards = ':is(#scImpMdl .scf-card,#_sc#_sc#_sc)', items = ':is(#scStash .sc-chip,#scStashMdl .sc-rm-card)', tools = '#scStash :is(.sc-st-col,.sc-st-title,.sc-st-exp)';
+    return G + dz + ',' + G + cards + '{' + fill(76) + rim + 'color:var(--sc-on-a,#fff)!important}' +
+      G + dz + '{border:2px dashed rgba(255,255,255,.75)!important}' +
+      G + dz + '.hot{' + fill(96) + 'border-style:solid!important}' +
+      G + cards + '{border:1px solid rgba(255,255,255,.4)!important}' +
+      G + cards + ' *{color:inherit!important}' +
+      G + items + '{' + fill(18) + rim + 'border:1px solid rgba(255,255,255,.7)!important}' +
+      G + '#scStashMdl .sc-rm-card :is(.rec-grid-card-cover,.rec-grid-card-bottom){background:transparent!important}' +
+      G + '#scStashMdl .sc-rm-card.sel{outline:2px solid ' + tint + '}' +
+      G + tools + '{' + fill(12) + rim + 'border:1px solid rgba(255,255,255,.55)!important}' +
+      G + '#scStash .sc-st-clr{background:' + sheen + ',color-mix(in srgb,#d93a40 76%,transparent)!important;border-color:rgba(255,255,255,.35)!important;color:#fff!important}' +
+      G + '#scStash .sc-st-clr *{color:#fff!important}' +
+      'body.dark[data-sc-modal="glass"] ' + items + ',body.dark[data-sc-modal="glass"] ' + tools + '{border-color:rgba(255,255,255,.26)!important}';
   }
 
   /* displacement map for a rounded rectangle: flat in the middle, bending harder towards the rim */
