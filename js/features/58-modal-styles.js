@@ -12,7 +12,8 @@ window.SCModals = (function () {
   /* menus and popups. PLATES have children that need their own material or must not be trapped, so theirs sits on ::before */
   var FLOATS = ['.wcm-submenu,.ctx-popup,#tableCtxMenu,#recCardDropdown,#recDocMenuSheet,:is(#hrNavMenu,#imgNavMenu,#tableNavMenu,#linkNavMenu,#textNavMenu,#bannerNavMenu,#formNavMenu,#latexNavMenu) .hrnav-panel', '.ew-pop', '#insertDropdown', '#formatBlockDropdown'];
   var PLATES = ['.win-ctx-menu', '.ew'];
-  var FIT = [BOXES, BANNERS].concat(FLOATS, PLATES).join(',');
+  var TOASTS = '#toastStack .toast';
+  var FIT = [BOXES, BANNERS, TOASTS].concat(FLOATS, PLATES).join(',');
   var NS = 'http://www.w3.org/2000/svg';
   /* only Chromium runs an SVG filter inside backdrop-filter; others get the glass without the bending */
   var CAN_BEND = /Chrome|Chromium/.test(navigator.userAgent);
@@ -85,6 +86,11 @@ window.SCModals = (function () {
       floatCss(B, F, G, shine, rim) +
       /* the Insert menu's sticky header and tabs are solid by default */
       B + '#insertDropdown :is(.ew-seg,.forms-dd-back,.dd-expand-sticky){background:var(--ui-card)!important;box-shadow:none!important;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}' +
+      /* notifications keep their accent or danger colour, as tinted material */
+      B + '#toastStack .toast{--tint:var(--ui-accent);background:color-mix(in srgb,var(--tint) 82%,transparent)!important;border:1px solid rgba(255,255,255,.28)}' +
+      B + '#toastStack .toast.error{--tint:var(--ui-danger)}' +
+      F + '#toastStack .toast{-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5)}' +
+      G + '#toastStack .toast{background-image:' + shine + '!important;background-color:color-mix(in srgb,var(--tint) 74%,transparent)!important;box-shadow:' + rim.replace('0 18px 50px rgba(0,0,0,.35)', '0 6px 18px rgba(0,0,0,.22)') + '!important;-webkit-backdrop-filter:blur(8px) saturate(1.8);backdrop-filter:var(--sc-refract,) blur(8px) saturate(1.8)}' +
       /* picker panel previews */
       '.smd-stage{position:relative;height:92px;overflow:hidden;background:repeating-linear-gradient(115deg,#ff5f6d 0 14px,#ffc371 14px 28px,#47c6a8 28px 42px,#3b82f6 42px 56px);display:flex;align-items:center;justify-content:center}' +
       '.smd-pane{width:70%;height:56px;border-radius:18px;box-sizing:border-box}' +
