@@ -3505,16 +3505,12 @@ body.wm-design #editorArea .page{background:transparent!important;}
 /* phones: icon-only Import and Export so both stay on screen */
 @media(max-width:600px){#importBtn,#exportBtn{font-size:0!important;gap:0!important;width:40px;min-width:40px!important;height:40px;padding:0!important;justify-content:center;flex:none}#docTitle{min-width:0;flex:1 1 0;width:0}}
 
-/* Glass loading screen: accent light drifts behind a clear capsule, and a tinted bead stretches as it glides */
-html.sc-glassload{--gl-a:hsl(var(--sc-h,210) calc(85% * var(--sc-s,1)) calc(56% + var(--sc-l,0%)));}
-html.sc-glassload #loadingScreen{background:#eef2f7;}
-html.sc-glassload.dark #loadingScreen{background:#0b0e15;}
-html.sc-glassload #loadingScreen::before,html.sc-glassload #loadingScreen::after{content:'';position:absolute;width:240px;height:240px;border-radius:50%;left:calc(50% - 120px);top:calc(50% - 120px);background:radial-gradient(circle,var(--gl-a),transparent 68%);opacity:.55;pointer-events:none;animation:gl-drift 5s ease-in-out infinite alternate;}
-html.sc-glassload #loadingScreen::after{opacity:.35;animation-delay:-5s;}
-html.sc-glassload .loader-container{z-index:1;flex-shrink:0;max-width:300px;height:22px;box-sizing:border-box;background:linear-gradient(180deg,rgba(255,255,255,.6),rgba(255,255,255,.22));border:1px solid rgba(255,255,255,.85);box-shadow:inset 0 1px 0 #fff,0 10px 30px rgba(30,45,70,.16);-webkit-backdrop-filter:blur(14px) saturate(1.8);backdrop-filter:blur(14px) saturate(1.8);}
-html.sc-glassload.dark .loader-container{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05));border-color:rgba(255,255,255,.24);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 10px 30px rgba(0,0,0,.45);}
-html.sc-glassload .loader-beam{top:3px;bottom:3px;height:auto;left:3px;width:22%;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.06) 50%,rgba(255,255,255,.25)),var(--gl-a);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 14px var(--gl-a);animation:gl-bead 1.8s cubic-bezier(.65,0,.35,1) infinite;}
-html.sc-glassload #scTip,html.sc-glassload .loading-text-wrap{z-index:1;}
-@keyframes gl-bead{0%,100%{left:3px;width:22%;}25%,75%{width:44%;}50%{left:calc(78% - 3px);width:22%;}}
-@keyframes gl-drift{from{transform:translate(-110px,-30px) scale(.9);}to{transform:translate(110px,30px) scale(1.15);}}
-@media (prefers-reduced-motion:reduce){html.sc-glassload #loadingScreen::before,html.sc-glassload #loadingScreen::after{animation:none;}html.sc-glassload .loader-beam{left:39%;animation:none;}}
+/* Glass loading screen: the same beam, travelling round inside an upright ring of thin glass tube */
+@property --gl-arc{syntax:'<angle>';inherits:false;initial-value:72deg;}
+html.sc-glassload .loader-container{width:120px;height:120px;max-width:none;flex-shrink:0;border-radius:50%;background:none;overflow:visible;}
+html.sc-glassload .loader-container::before{content:'';position:absolute;inset:0;border-radius:50%;background:radial-gradient(closest-side,transparent calc(100% - 11px),rgba(70,95,135,.4) calc(100% - 10px),rgba(120,145,180,.1) calc(100% - 8px),rgba(120,145,180,.07) calc(100% - 3px),rgba(70,95,135,.4) calc(100% - 1px),transparent 100%);}
+html.sc-glassload.dark .loader-container::before{background:radial-gradient(closest-side,transparent calc(100% - 11px),rgba(255,255,255,.34) calc(100% - 10px),rgba(255,255,255,.07) calc(100% - 8px),rgba(255,255,255,.05) calc(100% - 3px),rgba(255,255,255,.34) calc(100% - 1px),transparent 100%);}
+html.sc-glassload .loader-container::after{content:'';position:absolute;inset:1.5px;border-radius:50%;border:1px solid transparent;border-top-color:rgba(255,255,255,.75);transform:rotate(-35deg);pointer-events:none;z-index:1;}
+html.sc-glassload .loader-beam{inset:3px;width:auto;height:auto;border-radius:50%;box-shadow:none;transform-origin:center;--gl-edge:hsl(calc(var(--sc-h,210) + 10) calc(100% * var(--sc-s,1)) calc(50% + var(--sc-l,0%)));--gl-core:hsl(calc(var(--sc-h,210) - 17) calc(100% * var(--sc-s,1)) 50%);background:conic-gradient(transparent,var(--gl-edge) calc(var(--gl-arc) * .2),var(--gl-core) calc(var(--gl-arc) * .5),var(--gl-edge) calc(var(--gl-arc) * .8),transparent var(--gl-arc));-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 5px),#000 calc(100% - 4.5px),#000 calc(100% - .5px),transparent 100%);mask:radial-gradient(closest-side,transparent calc(100% - 5px),#000 calc(100% - 4.5px),#000 calc(100% - .5px),transparent 100%);animation:gl-ring 1.6s cubic-bezier(.65,0,.35,1) infinite;}
+@keyframes gl-ring{0%{--gl-arc:72deg;transform:rotate(-36deg);}50%{--gl-arc:252deg;transform:rotate(54deg);}100%{--gl-arc:72deg;transform:rotate(324deg);}}
+@media (prefers-reduced-motion:reduce){html.sc-glassload .loader-beam{animation:none;}}
