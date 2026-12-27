@@ -1,12 +1,12 @@
-/* SCModals: how modals look, for verified users. Default leaves the editor untouched, Blur frosts the
+/* SCModals: how modals and the sidebar look, for verified users. Default leaves the editor untouched, Blur frosts the
    modal, Glass is clear glass that bends what is behind its rim. The choice lives in SCTheme's prefs. */
 window.SCModals = (function () {
   var LIST = [
-    { id: 'default', name: 'Default', sub: 'Solid modals' },
-    { id: 'blur', name: 'Blur', sub: 'Frosted background' },
-    { id: 'glass', name: 'Glass', sub: 'Clear liquid glass' }
+    { id: 'default', name: 'Default', sub: 'Solid modals and sidebar' },
+    { id: 'blur', name: 'Blur', sub: 'Frosted modals and sidebar' },
+    { id: 'glass', name: 'Glass', sub: 'Liquid glass for both' }
   ];
-  var BOXES = '.modal .mbox,#scThemePanel .stp-box,#scTogglesPanel .stg-box,#scModalsPanel .stg-box';
+  var BOXES = '.modal .mbox,#scThemePanel .stp-box,#scTogglesPanel .stg-box,#scModalsPanel .stg-box,#sidebar:not(.collapsed)';
   var NS = 'http://www.w3.org/2000/svg';
   /* only Chromium runs an SVG filter inside backdrop-filter; others get the glass without the bending */
   var CAN_BEND = /Chrome|Chromium/.test(navigator.userAgent);
@@ -41,6 +41,17 @@ window.SCModals = (function () {
       B + box + '{--ui-card:rgba(255,255,255,.45);--ui-chip:rgba(120,130,150,.18);--ui-card-g:rgba(255,255,255,.3);--ui-divider:rgba(60,70,90,.18)}' +
       'body.dark[data-sc-modal] ' + box + '{--ui-card:rgba(255,255,255,.08);--ui-chip:rgba(255,255,255,.11);--ui-card-g:rgba(255,255,255,.06);--ui-divider:rgba(255,255,255,.14)}' +
       B + ':is(.split-modal-header,.split-modal-footer,.split-left,.split-right,#_sc){background:transparent!important}' +
+      /* The sidebar follows the same choice. It normally sits beside the page, where glass would have nothing
+         to show, so the canvas runs underneath it; the padding keeps the page itself clear of it. */
+      B + '#sidebar.sidebar{position:relative;z-index:20}' +
+      B + '#sidebar.sidebar:not(.collapsed)~.editor-area-wrapper{margin-left:-255px;padding-left:255px}' +
+      B + '.editor-area-wrapper{background-image:radial-gradient(260px 340px at 40px 12%,hsl(var(--sc-h,210) 85% 60% / .34),transparent 70%),radial-gradient(280px 380px at 220px 58%,hsl(calc(var(--sc-h,210) + 70) 80% 62% / .28),transparent 70%),radial-gradient(260px 340px at 60px 95%,hsl(calc(var(--sc-h,210) - 45) 80% 58% / .28),transparent 70%)!important}' +
+      F + '#sidebar.sidebar{background:rgba(255,255,255,.6)!important;-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4)}' +
+      'body.dark[data-sc-modal="blur"] #sidebar.sidebar{background:rgba(24,26,32,.62)!important}' +
+      /* glass floats as its own pane, so the rim has edges to bend */
+      G + '#sidebar.sidebar:not(.collapsed){margin:8px 0 8px 8px;width:247px;min-width:247px;border-radius:22px}' +
+      G + '#sidebar.sidebar:not(.collapsed){background:' + shine + ',rgba(255,255,255,.4)!important;border:1px solid rgba(255,255,255,.55)!important;box-shadow:' + rim + '!important;-webkit-backdrop-filter:blur(7px) saturate(1.8);backdrop-filter:var(--sc-refract,) blur(3px) saturate(1.8) brightness(1.04)}' +
+      'body.dark[data-sc-modal="glass"] #sidebar.sidebar:not(.collapsed){background:' + shine + ',rgba(16,18,24,.55)!important;border-color:rgba(255,255,255,.22)!important;--ui-muted:#d3d8e2}' +
       /* picker panel previews */
       '.smd-stage{position:relative;height:92px;overflow:hidden;background:repeating-linear-gradient(115deg,#ff5f6d 0 14px,#ffc371 14px 28px,#47c6a8 28px 42px,#3b82f6 42px 56px);display:flex;align-items:center;justify-content:center}' +
       '.smd-pane{width:70%;height:56px;border-radius:18px;box-sizing:border-box}' +
@@ -98,9 +109,9 @@ window.SCModals = (function () {
   /* ResizeObserver also fires when a hidden modal opens, so each box is fitted at its real size */
   function observe(root) {
     if (!ro) ro = new ResizeObserver(function (list) { list.forEach(function (x) { fit(x.target); }); });
-    (root || document).querySelectorAll(BOXES + ',.smd-glass').forEach(function (e) { ro.observe(e); });
+    (root || document).querySelectorAll(BOXES + ',.smd-glass,#sidebar').forEach(function (e) { ro.observe(e); });
   }
-  function refit() { observe(); document.querySelectorAll(BOXES + ',.smd-glass').forEach(fit); }
+  function refit() { observe(); document.querySelectorAll(BOXES + ',.smd-glass,#sidebar').forEach(fit); }
   function sync() {
     if (!document.body) return;
     var v = active();
