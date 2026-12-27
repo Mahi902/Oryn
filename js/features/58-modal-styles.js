@@ -4,7 +4,7 @@ window.SCModals = (function () {
   var LIST = [
     { id: 'default', name: 'Default', sub: 'Solid modals, menus and bars' },
     { id: 'blur', name: 'Blur', sub: 'Frosted modals, menus and bars' },
-    { id: 'glass', name: 'Glass', sub: 'Liquid glass everywhere' }
+    { id: 'glass', name: 'Glass', sub: 'Clear, tinted glass everywhere' }
   ];
   var BOXES = '.modal .mbox,#scThemePanel .stp-box,#scTogglesPanel .stg-box,#scModalsPanel .stg-box,#sidebar:not(.collapsed),.scctl-dialog>div,#scCtlBox,.ew-mbox';
   /* floating surfaces outside the modals that follow the same choice */
