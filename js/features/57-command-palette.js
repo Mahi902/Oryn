@@ -80,9 +80,59 @@
     setTimeout(function () { flash(e); try { e.focus({ preventScroll: true }); } catch (x) {} }, 280);
   }
 
+  /* ── availability: the palette must never offer what the UI itself hides or locks ── */
+  /* containers that are only closed (not forbidden) */
+  var CLOSED = '.modal,.aw-dropdown,.aw-inner,#insertDropdown,#winCtxMenu,.wcm-submenu,.ctx-popup,#tableCtxMenu,#sidebar,#viewingPanel';
+  function limits() { return window.SCCtl && SCCtl.restrictions ? SCCtl.restrictions() : {}; }
+  /* host restrictions and watermark mode hide things with "display:none !important" rules in <style> tags */
+  function lockRules() {
+    var out = [];
+    [].forEach.call(document.querySelectorAll('style'), function (st) {
+      var rules; try { rules = st.sheet.cssRules; } catch (e) { return; }
+      [].forEach.call(rules || [], function (r) {
+        if (r.style && r.style.getPropertyValue('display') === 'none' && r.style.getPropertyPriority('display') === 'important') out.push(r.selectorText);
+      });
+    });
+    return out;
+  }
+  var rules = null;
+  /* Forbidden, as opposed to merely closed: tabs and dropdowns stay searchable */
+  function locked(e) {
+    if (!e || e.closest('[hidden],[disabled],[aria-disabled="true"],.disabled,.sc-page-restricted,[data-scctl-pglock]')) return true;
+    if (e.style.display === 'none' && !e.closest('.modal')) return true;
+    var section = e.closest('.sb-section');   // admin-only and session-only sidebar sections
+    if (section && section.style.display === 'none') return true;
+    return (rules || lockRules()).some(function (sel) { try { return !!e.closest(sel); } catch (x) { return false; } });
+  }
+  function fnOk(name) {
+    if (window.SCCtl && SCCtl.isBlockedFn && SCCtl.isBlockedFn(name)) return false;
+    if (window.SCHooks && SCHooks.gateOk && !SCHooks.gateOk(name)) return false;
+    /* every way of getting a file out or in follows the top-bar button */
+    if (/^(openExportModal|printDoc|doExport\w*|export[A-Z]\w*)$/.test(name)) return !locked($('exportBtn'));
+    if (/^(openImportModal|import[A-Z]\w*)$/.test(name)) return !locked($('importBtn'));
+    return true;
+  }
+  function codeOk(code) {
+    return (String(code || '').match(/[\w$]+(?=\()/g) || []).every(fnOk);
+  }
+  function cmdOk(cmd) {
+    var s = limits();
+    if (s.freeze) return false;
+    return !(window.SCCtl && SCCtl.isBlockedCmd && SCCtl.isBlockedCmd(cmd));
+  }
+  function canEdit() { var s = limits(); return !viewing() && !s.readOnly && !s.freeze && !s.f_typing; }
+  /* a dialog is dropped when every button that opens it is locked */
+  function dialogOk(id) {
+    var opener = MODALS[id], name = opener.split('(')[0];
+    if (!fnOk(name)) return false;
+    var needle = name === 'openMdl' ? opener.slice(0, -1) : name + '(';
+    var buttons = [].filter.call(document.querySelectorAll('[onclick*="' + needle + '"]'), function (b) { return !b.closest('#cmdPalMdl,#' + id); });
+    return !buttons.length || buttons.some(function (b) { return !locked(b); });
+  }
+
   /* turn one control into commands */
   function fromControl(e, group, opener, popup, add) {
-    if (e.closest('#cmdPalMdl') || e.id === 'cmdPalBtn' || e.id === 'themeBtn' || e.disabled || e.style.display === 'none') return;
+    if (e.closest('#cmdPalMdl') || e.id === 'cmdPalBtn' || e.id === 'themeBtn' || locked(e) || !codeOk(e.getAttribute('onclick'))) return;
     var label = labelOf(e);
     if (!label || SKIP.test(label)) return;
     var type = (e.type || '').toLowerCase();
@@ -124,6 +174,7 @@
 
   function collect() {
     var out = [], seen = {};
+    rules = lockRules();
     var names = {};
     function add(group, label, icon, run, hint, more) {
       var k = (group + '|' + label).toLowerCase();
@@ -139,13 +190,13 @@
       });
     }
     function exec(group, label, icon, cmd, val) {
-      add(group, label, icon, function () { document.execCommand(cmd, false, val); });
+      if (cmdOk(cmd)) add(group, label, icon, function () { document.execCommand(cmd, false, val); });
     }
     function call(group, label, icon, code) {
       var name = code.split('(')[0];
-      if (typeof window[name] === 'function') add(group, label, icon, function () { (0, eval)(code); });
+      if (typeof window[name] === 'function' && fnOk(name)) add(group, label, icon, function () { (0, eval)(code); });
     }
-    var edit = !viewing();
+    var edit = canEdit();
 
     if (edit) {
       [['Bold', 'format_bold', 'bold'], ['Italic', 'format_italic', 'italic'], ['Underline', 'format_underlined', 'underline'],
@@ -159,28 +210,28 @@
       exec('Format', 'Normal paragraph', 'title', 'formatBlock', 'P');
       exec('Format', 'Quote block', 'text_snippet', 'formatBlock', 'BLOCKQUOTE');
       call('Format', 'Clear formatting', 'format_clear', 'clearFormatting()');
-      call('Format', 'Text color', 'format_color_text', "openColorChooser('textColor',document.getElementById('cmdPalBtn'))");
-      call('Format', 'Highlight color', 'ink_highlighter', "openColorChooser('highlightColor',document.getElementById('cmdPalBtn'))");
+      if (cmdOk('foreColor')) call('Format', 'Text color', 'format_color_text', "openColorChooser('textColor',document.getElementById('cmdPalBtn'))");
+      if (cmdOk('hiliteColor')) call('Format', 'Highlight color', 'ink_highlighter', "openColorChooser('highlightColor',document.getElementById('cmdPalBtn'))");
       exec('Edit', 'Undo', 'undo', 'undo'); exec('Edit', 'Redo', 'redo', 'redo');
       exec('Edit', 'Cut', 'content_cut', 'cut'); exec('Edit', 'Select all', 'select_all', 'selectAll');
-      add('Edit', 'Paste', 'content_paste', function () {
+      if (cmdOk('paste')) add('Edit', 'Paste', 'content_paste', function () {
         navigator.clipboard.readText().then(function (t) { document.execCommand('insertText', false, t); })
           .catch(function () { toast('Paste blocked. Use Ctrl+V'); });
       });
-      add('Insert', 'Today’s date', 'calendar_today', function () {
+      if (cmdOk('insertText')) add('Insert', 'Today’s date', 'calendar_today', function () {
         document.execCommand('insertText', false, new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }));
       });
       call('Insert', 'Table of Contents', 'format_list_numbered', 'insertTOC()');
       if (window.SCTextBox) add('Insert', 'Text box', 'text_fields', function () { SCTextBox.insert(); });
-      call('Pages', 'Add new page', 'note_add', 'addNewPage()');
+      if (!locked(document.querySelector('#editorArea .add-page-btn') || document.body)) call('Pages', 'Add new page', 'note_add', 'addNewPage()');
     }
     exec('Edit', 'Copy', 'content_copy', 'copy');
     call('Pages', 'All pages', 'grid_view', 'openPageNavigator()');
     call('Document', 'Recents', 'history', 'openRecentsScreen()');
     call('Document', 'Print', 'print', 'printDoc()');
-    add('View', 'Toggle dark mode', 'dark_mode', function () { $('themeBtn').click(); });
-    add('View', 'Show / hide sidebar', 'left_panel_close', function () { toggleSidebar(); });
-    add('View', 'Fullscreen', 'fullscreen', function () {
+    if (!locked($('themeBtn'))) add('View', 'Toggle dark mode', 'dark_mode', function () { $('themeBtn').click(); });
+    if (fnOk('toggleSidebar')) add('View', 'Show / hide sidebar', 'left_panel_close', function () { toggleSidebar(); });
+    if (!limits().noFullscreen) add('View', 'Fullscreen', 'fullscreen', function () {
       if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen();
     });
 
@@ -189,7 +240,7 @@
       scan($('insertDropdown'), 'Insert');
       scan($('winCtxMenu'), 'Menu');
       Object.keys(MODALS).forEach(function (id) {
-        var m = $(id); if (!m) return;
+        var m = $(id); if (!m || !dialogOk(id)) return;
         var t = m.querySelector('.mtitle,h2,h3');
         var title = t ? textOf(t) : id.replace(/Mdl|Modal/, '');
         if ((0, eval)('typeof ' + MODALS[id].split('(')[0]) !== 'function') return;
@@ -205,12 +256,18 @@
     scan(document.querySelector('.top-bar'), 'Document');
 
     document.querySelectorAll('#editorArea .page-content').forEach(function (pc, i) {
+      if (pc.closest('.sc-page-restricted')) return;
       var page = pc.closest('.page');
       add('Go to', 'Page ' + (i + 1), 'article', function () { page.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
       pc.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(function (h, j) {
         var text = clean(h.textContent).slice(0, 60);
         if (text) add('Go to', text + ' (p. ' + (i + 1) + (j ? ', ' + (j + 1) : '') + ')', 'title', function () { h.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
       });
+    });
+    rules = null;
+    /* read-only guests keep only what cannot change the document */
+    if (limits().readOnly || limits().freeze) return out.filter(function (c) {
+      return /^(Go to|View|Viewing|Word Count)$/.test(c.group) || /^(Copy|All pages|Recents|Print)$|^Export/i.test(c.label) || /^Export/.test(c.group);
     });
     return out;
   }
@@ -294,7 +351,10 @@
   }
   function run(c) {
     if (!c) return;
-    close(); restore(); remember(c);
+    close();
+    /* permissions can change while the palette is open */
+    if (!collect().some(function (x) { return x.group === c.group && x.label === c.label; })) return toast('That is not available right now', 'error');
+    restore(); remember(c);
     try { c.run(); } catch (e) { console.error(e); toast('That command is not available right now', 'error'); }
   }
 
@@ -328,6 +388,7 @@
   }
 
   function open() {
+    if (limits().freeze) return;
     if (!ready) { build(); ready = true; }
     var s = window.getSelection();
     var n = s.rangeCount && s.anchorNode, e = n && (n.nodeType === 1 ? n : n.parentElement);
@@ -345,6 +406,7 @@
     var k = (e.key || '').toLowerCase();
     if (!(e.ctrlKey || e.metaKey) || e.altKey || !((k === 'k' && !e.shiftKey) || (k === 'p' && e.shiftKey))) return;
     e.preventDefault(); e.stopPropagation();
+    if (limits().noShortcuts || limits().noKeys) return;
     if (isOpen()) close(); else open();
   }, true);
 

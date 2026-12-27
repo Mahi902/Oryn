@@ -681,6 +681,6 @@ window.SCCtl = (function(){
     log(from,'◀ '+msg.k+': '+v.slice(0,300));
     if(['eval','confirm','prompt','doc','page','viewport','pong','ua'].includes(msg.k)) toast(nm+' → '+msg.k+': '+v.slice(0,140),'info');
   }
-  return { open, close, tab, set:setK, renderPane, send, quick, runJs, saveOnLoad, snip, saveBlocks, addBlocks, action, copyToAll, exportJson, importJson, broadcast, preset, resetAll, onMessage, onReply, pushState, chatExtra, redo, chatOut, chatReadBlocked, chatNotifBlocked, idLocked, ident, hideCursor:hideCursorNow, hiddenFromOthers, joinSilenced };
+  return { isBlockedFn:k=>!!(S0&&blockedNow(k)), isBlockedCmd:c=>!!(S0&&cmdBlocked(c)), restrictions:()=>S0||{}, open, close, tab, set:setK, renderPane, send, quick, runJs, saveOnLoad, snip, saveBlocks, addBlocks, action, copyToAll, exportJson, importJson, broadcast, preset, resetAll, onMessage, onReply, pushState, chatExtra, redo, chatOut, chatReadBlocked, chatNotifBlocked, idLocked, ident, hideCursor:hideCursorNow, hiddenFromOthers, joinSilenced };
 })();
 

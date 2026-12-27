@@ -682,6 +682,8 @@ window.SCCollab = (function(){
      by wrapping the app's existing entry points. Host is never gated.
   ───────────────────────────────────────────────────────────────── */
   const gateRules = {};
+  /* same answer as gate(), without the toast: for UI that should not offer a locked action */
+  SCHooks.gateOk = function(name){ const r = gateRules[name]; return !r || !connected || !!r[0](); };
   SCHooks.gate = function(name){
     const r = gateRules[name];
     if (!r || !connected) return true;
