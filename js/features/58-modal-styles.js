@@ -145,6 +145,7 @@ window.SCModals = (function () {
         'box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 2px 8px rgba(0,0,0,.28)!important;color:#eef1f6!important}' +
       /* unavailable buttons still read as glass, only dimmer */
       G + ':is(.mbtn,.sc-btn,#_sc#_sc):disabled{opacity:.6!important}' +
+      buttonCss(G) +
       /* picker panel previews */
       '.smd-stage{position:relative;height:92px;overflow:hidden;background:repeating-linear-gradient(115deg,#ff5f6d 0 14px,#ffc371 14px 28px,#47c6a8 28px 42px,#3b82f6 42px 56px);display:flex;align-items:center;justify-content:center}' +
       '.smd-pane{width:70%;height:56px;border-radius:18px;box-sizing:border-box}' +
@@ -170,6 +171,36 @@ window.SCModals = (function () {
       each(D('glass'), 'background:' + shine + ',rgba(16,18,24,.68)!important;border-color:rgba(255,255,255,.22)!important') +
       /* headers and rows inside these menus let the material through */
       B + all + ' :is(.hrnav-header,.hrnav-footer,.rdms-titlebar){background:transparent!important;border-color:var(--ui-divider)!important}';
+  }
+
+  /* every other filled button, in the sidebar, bars, modals and panels. Colour swatches, menu rows and drop zones stay as they are */
+  function buttonCss(G) {
+    var clear = '.action-btn.secondary,.font-chooser-btn,.collapse-btn,.sb-eb-h,.sb-eb-v,.sb-eb-u,.zoom-btn,.vw-mode-btn,.vp-btn,.scale-chip,.cmarg-add-btn:not(.pgmgr-delete-btn),.fc-upload-btn,.fc-scope-btn,.pn-pos-btn,.pn-fmt-btn,.wc-pill,' +
+      '.insert-box,.dd-expand-btn,.sc-ov-cfg,.mbtn:not(.primary):not(.danger-btn):not(.sec),.scf-btn:not(.pri),.scf-icon-btn,.scf-card,.sm-chip,.mm-chip,.tbl-spin-btn,.link-type-btn,' +
+      '.fmt-opt,.fmt-wide,.fmt-print,.exp-chip,.fp-style-card,.icon-lib-chip,.icon-search-chip,.icon-reload-btn,.icon-mode-btn,.lx-mode,.shape-cat-tab,.shape-cell,.esx-tbtn,.esx-font,.esx-chip,.pgx-chip:not(.danger),' +
+      '.rec-sort-circle-btn,.rec-user-btn,.rec-folder-tab,.rec-picker-close-btn,.rec-opt-action-btn,.auth-google-btn,.auth-onetap-btn,.auth-modal-cancel,.cls-close,.cls-tab,.cls-secondary-btn,' +
+      '.popup-collapse-btn,.cpp-font-mini,.cpp-icon-btn,#tpSnippetBtn,.snippet-panel-close,.snippet-panel-btn:not(.primary),.hrnav-close,.hrnav-cancel,.mng-btn:not(.primary),#apiCopy,.stp-x,.stg-card,.itp-btn:not(.pause),.c-settings-fab,.c-tr-add-btn,.c-tr-scan-btn,.grad-chip,#mdMdl button[onclick*="setAll"],#scTogglesPanel button[data-c]';
+    var main = '.scf-btn.pri,.exp-do-btn,.cls-primary-btn,.aw-correct-btn,.drive-backup-btn,.sld-play-btn,#slidesFab,.itp-open-editor-btn,.itp-btn.pause,.vw-present-btn,.mng-btn.primary,.snippet-panel-btn.primary,.continue-sel-btn,' +
+      '.fc-url-btn,.fc-url-upload-btn,#scAdminBox button[onclick*="verify"],.cpp-primary-btn,.sc-btn:not(.danger):not(.secondary),.sc-sa-btn,.c-btn-upload,.c-btn-primary,.c-btn-download,#recBulkExportOverlay button[style*="background"],#scAdminBox button[style*="background"]';
+    var picked = ':is(' + clear + ',.hr-style-btn,.olcust-chip,#psTabs button,#esignMdl button,#scTogglesPanel button[data-c]):is(.active,.on,.selected):not(.stg-card)';
+    var red = '.auth-signout-btn,.tbn-cancel,#hrNavConfirmYes,#imgNavConfirmYes,#tableNavConfirmYes,#linkNavConfirmYes,#textNavConfirmYes,#bannerNavConfirmYes,#formNavConfirmYes,#latexNavConfirmYes,#recBulkDeleteOverlay button[style*="background"]';
+    var sheen = 'linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.04) 48%,rgba(255,255,255,.12))';
+    var is = function (list) { return ':is(' + list + ',#_sc#_sc)'; };
+    var tinted = function (sel, tint) {
+      return G + sel + '{--tint:' + tint + ';background:' + sheen + ',color-mix(in srgb,var(--tint) 76%,transparent)!important;border-color:rgba(255,255,255,.35)!important;' +
+        'box-shadow:inset 0 0 0 1px rgba(255,255,255,.3),inset 0 1px 0 rgba(255,255,255,.55),0 2px 8px color-mix(in srgb,var(--tint) 34%,transparent)!important;color:var(--sc-on-a,#fff)!important}' +
+        G + sel + ' *{color:inherit!important}';
+    };
+    var accent = 'hsl(var(--sc-h,210) calc(79% * var(--sc-s,1)) calc(46% + var(--sc-l,0%)))';
+    var quiet = is(clear) + ':not(.active):not(.on):not(.selected)';
+    return G + quiet + ',' + G + '.stg-card' + is('.stg-card') + '{background:linear-gradient(180deg,rgba(255,255,255,.65),rgba(255,255,255,.2) 50%,rgba(255,255,255,.4))!important;border-color:rgba(255,255,255,.7)!important;' +
+        'box-shadow:inset 0 0 0 1px rgba(255,255,255,.55),inset 0 1px 0 rgba(255,255,255,.9),0 2px 8px rgba(30,45,70,.16)!important}' +
+      'body.dark[data-sc-modal="glass"] ' + quiet + ',body.dark[data-sc-modal="glass"] .stg-card' + is('.stg-card') + '{background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.06) 50%,rgba(255,255,255,.11))!important;border-color:rgba(255,255,255,.24)!important;' +
+        'box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),inset 0 1px 0 rgba(255,255,255,.3),0 2px 8px rgba(0,0,0,.26)!important;color:#eef1f6!important}' +
+      'body.dark[data-sc-modal="glass"] ' + quiet + ' :is(b,small,span){color:inherit!important}' +
+      tinted(is(main), accent) + tinted(picked + is(picked), accent) + tinted(is(red), '#d93a40') +
+      /* buttons that already sit on a coloured banner only gain the rim */
+      G + is('.snippet-toolbar-add,.snippet-toolbar-done,#collabBannerClose,.tip-btn,.itg-close-btn') + '{box-shadow:inset 0 0 0 1px rgba(255,255,255,.45),inset 0 1px 0 rgba(255,255,255,.6),0 2px 8px rgba(0,0,0,.18)!important}';
   }
 
   /* displacement map for a rounded rectangle: flat in the middle, bending harder towards the rim */
