@@ -97,8 +97,9 @@
   }
   var rules = null;
   /* Forbidden, as opposed to merely closed: tabs and dropdowns stay searchable */
-  function locked(e) {
-    if (!e || e.closest('[hidden],[disabled],[aria-disabled="true"],.disabled,.sc-page-restricted,[data-scctl-pglock]')) return true;
+  function locked(e, allowDisabled) {
+    if (!allowDisabled && e && e.closest('[disabled]')) return true;
+    if (!e || e.closest('[hidden],[aria-disabled="true"],.disabled,.sc-page-restricted,[data-scctl-pglock]')) return true;
     if (e.style.display === 'none' && !e.closest('.modal')) return true;
     var section = e.closest('.sb-section');   // admin-only and session-only sidebar sections
     if (section && section.style.display === 'none') return true;
@@ -130,22 +131,201 @@
     return !buttons.length || buttons.some(function (b) { return !locked(b); });
   }
 
+  /* ── direction engine: walk to a control, opening whatever is in the way, never pressing the control itself ── */
+  var MODE = 'run', token = 0, hl = null;
+  var api = { delay: 800 };
+
+  /* checkboxes are represented by the switch or row the person actually sees */
+  function proxy(e) {
+    if (e.matches('input[type=checkbox]') || (e.matches('input[type=radio],input[type=file]') && !e.getClientRects().length))
+      return e.closest('label,.toggle-switch,.sb-toggle-row') || e.parentElement;
+    return e;
+  }
+  function visible(e) {
+    var p = proxy(e), m = e.closest('.modal');
+    if (m && (!m.classList.contains('open') || m.classList.contains('modal-closing'))) return false;
+    var w = e.closest('#winCtxMenu,.wcm-submenu,.wcm-inline-panel');
+    if (w && !w.classList.contains('open')) return false;
+    return p.getClientRects().length > 0 && getComputedStyle(p).visibility !== 'hidden';
+  }
+  function openersOf(modal) {
+    var code = MODALS[modal.id] || "openMdl('" + modal.id + "')", name = code.split('(')[0];
+    var needle = name === 'openMdl' ? code.slice(0, -1) : name + '(';
+    return { code: code, buttons: [].filter.call(document.querySelectorAll('[onclick*="' + needle + '"]'), function (b) {
+      return !b.closest('#cmdPalMdl,#' + modal.id) && !locked(b);
+    }) };
+  }
+  function popupObject(id) {
+    var sel = { imgPopup: 'img', hrPopup: 'hr', formFieldPopup: '.fw-field', bannerPopup: '.sc-banner', tableCtxMenu: 'table' }[id];
+    if (!sel) return null;
+    if (lastObj && lastObj.isConnected && lastObj.matches(sel)) return lastObj;
+    return document.querySelector('#editorArea .page-content ' + sel);
+  }
+  /* panels that have one known button of their own */
+  var OPENERS = { expOptionsPanel: '[onclick="openExpOptions()"]', formatBlockDropdown: '#formatBlockBtn' };
+  /* a tab, segment or chip that reveals a hidden part of a dialog: its data-* value or
+     onclick argument names the pane (data-pane="url" is opened by data-src="url") */
+  function tabFor(target) {
+    var box = target.closest('.modal,#sidebar,#formatBlockDropdown'); if (!box) return null;
+    var hiddenParts = [];
+    for (var n = target; n && n !== box.parentElement; n = n.parentElement)
+      if (getComputedStyle(n).display === 'none') hiddenParts.unshift(n);
+    for (var i = 0; i < hiddenParts.length; i++) {
+      var part = hiddenParts[i];
+      if (OPENERS[part.id]) return document.querySelector(OPENERS[part.id]);
+      var key = part.dataset.pane || part.dataset.p || part.dataset.fmt || part.dataset.tab || part.id;
+      if (!key) continue;
+      var found = [].filter.call(box.querySelectorAll('button,[onclick]'), function (b) {
+        if (part.contains(b) || b === target || !visible(b)) return false;
+        var arg = (b.getAttribute('onclick') || '').match(/\w*(?:tab|mode|type|src|source|pane|stage)\w*\(\s*'([\w-]+)'/i);
+        return (arg && arg[1] === key) || Object.keys(b.dataset).some(function (k) { return k !== 'dwi' && b.dataset[k] === key; });
+      })[0];
+      if (found) return found;
+    }
+    return null;
+  }
+  /* the next thing to open on the way to target; null when there is nothing left we can open */
+  function nextStep(t, popup, depth) {
+    if (depth > 6) return null;
+    function press(el) {
+      if (!el) return null;
+      if (!visible(el)) return nextStep(el, null, depth + 1);
+      return { el: el, act: function () { el.click(); } };
+    }
+    var modal = t.closest('.modal');
+    if (modal && (!modal.classList.contains('open') || modal.classList.contains('modal-closing'))) {
+      var o = openersOf(modal), shownBtn = o.buttons.filter(visible)[0];
+      if (shownBtn) return press(shownBtn);
+      var via = o.buttons[0] && nextStep(o.buttons[0], null, depth + 1);
+      return via || { act: function () { (0, eval)(o.code); } };
+    }
+    var sb = t.closest('#sidebar');
+    if (sb) {
+      if (sb.classList.contains('collapsed')) return { el: $('expandBtn'), act: function () { toggleSidebar(); } };
+      var shut = null;
+      for (var n = t.parentElement; n && n !== sb; n = n.parentElement)
+        if (n.classList.contains('aw-dropdown') && !n.classList.contains('open')) shut = n;
+      if (shut && shut.previousElementSibling) return press(shut.previousElementSibling);
+    }
+    var dd = t.closest('#insertDropdown');
+    if (dd && !visible(t) && getComputedStyle(dd).display === 'none') return press($('insertDdBtn'));
+    var menu = t.closest('#winCtxMenu,.wcm-submenu');
+    if (menu && !visible(t)) {
+      var main = $('winCtxMenu');
+      if (!main.classList.contains('open')) return { act: function () { showWinMenu(Math.max(8, innerWidth / 2 - 130), 110); } };
+      var sub = t.closest('.wcm-submenu');
+      if (sub) {
+        var host = main.querySelector('[onmouseenter*="' + sub.id + '\'"]');
+        if (host) return { el: host, act: function () { showSubmenu(sub.id, host); } };
+      }
+      for (var q = t.parentElement; q; q = q.parentElement) {
+        var item = q.id && main.querySelector('[onclick*="openInlinePanel(\'' + q.id + '\')"]');
+        if (item && item !== t) return press(item);
+      }
+    }
+    if (popup && !visible(t)) {
+      var obj = popupObject(popup);
+      return obj ? { el: obj, act: function () { obj.scrollIntoView({ block: 'center' }); obj.click(); } } : null;
+    }
+    if (!visible(t)) { var tab = tabFor(t); if (tab) return press(tab); }
+    return null;
+  }
+  function stepsLeft(t, popup) {
+    var n = 0, m = t.closest('.modal');
+    if (m && !m.classList.contains('open')) {
+      var b = openersOf(m).buttons[0]; n += b ? stepsLeft(b) : 1;
+    }
+    var sb = t.closest('#sidebar');
+    if (sb) {
+      if (sb.classList.contains('collapsed')) n++;
+      for (var x = t.parentElement; x && x !== sb; x = x.parentElement) if (x.classList.contains('aw-dropdown') && !x.classList.contains('open')) n++;
+    }
+    if (t.closest('#insertDropdown') && !visible(t)) n++;
+    if (t.closest('#winCtxMenu,.wcm-submenu') && !visible(t)) n += 2;
+    if (popup && !visible(t)) n++;
+    return n + 1;
+  }
+
+  function unmark() { if (hl) { hl.remove(); hl = null; } }
+  function mark(node) {
+    unmark();
+    var box = hl = document.createElement('div'), until = Date.now() + 8000;
+    box.className = 'cmdp-target'; box.setAttribute('data-undo-ignore', '');
+    document.body.appendChild(box);
+    (function follow() {
+      if (box !== hl) return;
+      if (Date.now() > until || !node.isConnected) return unmark();
+      var r = node.getBoundingClientRect();
+      box.style.display = r.width || r.height ? '' : 'none';
+      box.style.left = r.left - 5 + 'px'; box.style.top = r.top - 5 + 'px';
+      box.style.width = r.width + 10 + 'px'; box.style.height = r.height + 10 + 'px';
+      requestAnimationFrame(follow);
+    })();
+  }
+  function pause(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+
+  /* resolves true when the target itself ends up on screen */
+  async function guide(target, label, popup) {
+    var mine = ++token, total = 0, done = 0, tried = [];
+    unmark();
+    while (done < 10) {
+      if (mine !== token) return false;
+      var step = target.isConnected ? nextStep(target, popup, 0) : null;
+      var key = step && (step.el || step.act.toString());
+      if (!step || tried.indexOf(key) >= 0) break;
+      tried.push(key);
+      total = Math.max(total, done + stepsLeft(target, popup), done + 2);
+      toast('Step ' + (done + 1) + ' of ' + total + ' · ' + (total - done - 1) + ' left');
+      if (step.el) { step.el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); mark(step.el); await pause(api.delay); }
+      if (mine !== token) return false;
+      try { step.act(); } catch (e) { console.error(e); break; }
+      done++;
+      await pause(api.delay * 0.6);
+    }
+    if (mine !== token) return false;
+    var spot = target, arrived = target.isConnected && visible(target);
+    if (!arrived) {
+      while (spot && spot !== document.body && !visible(spot)) spot = spot.parentElement;
+      if (!spot || spot === document.body) spot = popup ? $('insertDdBtn') : null;
+    }
+    if (spot) {
+      var p = proxy(spot);
+      p.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+      mark(p);
+    }
+    toast(arrived ? 'Here it is: ' + label + ' · 0 left'
+      : popup && !popupObject(popup) ? 'Add one to the page first, then “' + label + '” appears'
+      : 'Closest point to “' + label + '”. Choose or finish something here to show it', arrived ? 'success' : 'info');
+    return arrived;
+  }
+  document.addEventListener('pointerdown', function () { token++; unmark(); }, true);
+
   /* turn one control into commands */
   function fromControl(e, group, opener, popup, add) {
-    if (e.closest('#cmdPalMdl') || e.id === 'cmdPalBtn' || e.id === 'themeBtn' || locked(e) || !codeOk(e.getAttribute('onclick'))) return;
+    if (e.closest('#cmdPalMdl') || e.id === 'cmdPalBtn' || (e.id === 'themeBtn' && MODE === 'run') || locked(e, true) || !codeOk(e.getAttribute('onclick'))) return;
+    /* the right-click menu has a fly-out copy (wide screens) and an inline copy (phones) */
+    if (MODE === 'go' && e.closest(innerWidth > 768 ? '.wcm-inline-panel' : '.wcm-submenu')) return;
     var label = labelOf(e);
     if (!label || SKIP.test(label)) return;
     var type = (e.type || '').toLowerCase();
     var field = /^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName);
+    var pid = popup && popup !== 'textPopup' ? popup : null;
+    var idle = !!e.closest('[disabled]');
+    if (MODE === 'go' || idle) {
+      add(group, label, iconOf(e, field ? 'edit' : 'my_location'), function () { guide(e, label, pid); }, idle ? 'Not ready' : '', parts(e).slice(1).join(' '));
+      return;
+    }
     function go(fn) {
       return function () {
-        if (opener) { (0, eval)(opener); setTimeout(fn, 250); return; }
+        /* do it if the control can be reached, otherwise stop at the nearest point */
+        if (opener) { (0, eval)(opener); setTimeout(function () { if (visible(e) || e.type === 'file') fn(); else guide(e, label, pid); }, 320); return; }
         if (popup) {
           var p = $(popup) || document.querySelector('.' + popup);
           var open = p && p.getClientRects().length && getComputedStyle(p).visibility !== 'hidden';
           if (!open && popup !== 'textPopup') {
-            if (!lastObj || !lastObj.isConnected) return toast('Tap the object first, then run this command');
-            lastObj.click(); setTimeout(fn, 250); return;
+            var obj = popupObject(popup);
+            if (!obj) return guide(e, label, pid);
+            obj.click(); setTimeout(fn, 300); return;
           }
         }
         fn();
@@ -179,7 +359,7 @@
     function add(group, label, icon, run, hint, more) {
       var k = (group + '|' + label).toLowerCase();
       /* toolbar and context menu mostly repeat other commands */
-      if (seen[k] || ((group === 'Toolbar' || group === 'Menu') && names[label.toLowerCase()])) return;
+      if (seen[k] || (MODE === 'run' && (group === 'Toolbar' || group === 'Menu') && names[label.toLowerCase()])) return;
       seen[k] = 1; names[label.toLowerCase()] = 1;
       out.push({ group: group, label: label, icon: icon, run: run, hint: hint || '', more: (more || '').toLowerCase() });
     }
@@ -197,6 +377,28 @@
       if (typeof window[name] === 'function' && fnOk(name)) add(group, label, icon, function () { (0, eval)(code); });
     }
     var edit = canEdit();
+    if (MODE === 'go') {
+      if (edit) {
+        scan(document.querySelector('.toolbar'), 'Toolbar');
+        scan($('insertDropdown'), 'Insert');
+        scan($('winCtxMenu'), 'Menu');
+        document.querySelectorAll('.wcm-submenu').forEach(function (m) { scan(m, 'Menu'); });
+        Object.keys(MODALS).forEach(function (id) {
+          var m = $(id); if (!m || !dialogOk(id)) return;
+          var t = m.querySelector('.mtitle,h2,h3');
+          scan(m, t ? textOf(t) : id.replace(/Mdl|Modal/, ''), MODALS[id]);
+        });
+        Object.keys(POPUPS).forEach(function (id) {
+          if (id !== 'textPopup') scan($(id) || document.querySelector('.' + id), POPUPS[id], null, id);
+        });
+      }
+      scan($('sidebar'), 'Sidebar');
+      scan(document.querySelector('.top-bar'), 'Top bar');
+      places(add);
+      rules = null;
+      if (limits().readOnly || limits().freeze) return out.filter(function (c) { return /^(Go to|Viewing|Word Count|Top bar)$/.test(c.group); });
+      return out;
+    }
 
     if (edit) {
       [['Bold', 'format_bold', 'bold'], ['Italic', 'format_italic', 'italic'], ['Underline', 'format_underlined', 'underline'],
@@ -255,15 +457,7 @@
     scan($('sidebar'), 'Sidebar');
     scan(document.querySelector('.top-bar'), 'Document');
 
-    document.querySelectorAll('#editorArea .page-content').forEach(function (pc, i) {
-      if (pc.closest('.sc-page-restricted')) return;
-      var page = pc.closest('.page');
-      add('Go to', 'Page ' + (i + 1), 'article', function () { page.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-      pc.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(function (h, j) {
-        var text = clean(h.textContent).slice(0, 60);
-        if (text) add('Go to', text + ' (p. ' + (i + 1) + (j ? ', ' + (j + 1) : '') + ')', 'title', function () { h.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
-      });
-    });
+    places(add);
     shortcuts(add, edit);
     rules = null;
     /* read-only guests keep only what cannot change the document */
@@ -378,6 +572,19 @@
     add('Paragraph', 'Delete paragraph', 'delete', function () { var b = block(); if (b) b.remove(); });
   }
 
+  /* jump targets: pages and headings */
+  function places(add) {
+    document.querySelectorAll('#editorArea .page-content').forEach(function (pc, i) {
+      if (pc.closest('.sc-page-restricted')) return;
+      var page = pc.closest('.page');
+      add('Go to', 'Page ' + (i + 1), 'article', function () { page.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+      pc.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(function (h, j) {
+        var text = clean(h.textContent).slice(0, 60);
+        if (text) add('Go to', text + ' (p. ' + (i + 1) + (j ? ', ' + (j + 1) : '') + ')', 'title', function () { h.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+      });
+    });
+  }
+
   /* every typed word must match; word starts rank above scattered letters */
   function score(c, words) {
     var label = c.label.toLowerCase(), hay = label + ' ' + c.group.toLowerCase() + ' ' + c.more, total = 0;
@@ -449,6 +656,13 @@
 
   function isOpen() { return root.classList.contains('open') && !root.classList.contains('modal-closing'); }
   function close() { closeMdl('cmdPalMdl'); }
+  function setMode(m) {
+    MODE = m;
+    root.querySelectorAll('.cmdp-mode').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.mode === m)); });
+    input.placeholder = m === 'go' ? 'Take me to…' : 'Search every tool and setting…';
+    all = collect();
+    render();
+  }
   function restore() {
     if (!savedRange || !savedRange.startContainer.isConnected) return;
     var n = savedRange.startContainer, ed = (n.nodeType === 1 ? n : n.parentElement).closest('.page-content,[contenteditable="true"]');
@@ -460,7 +674,8 @@
     close();
     /* permissions can change while the palette is open */
     if (!collect().some(function (x) { return x.group === c.group && x.label === c.label; })) return toast('That is not available right now', 'error');
-    restore(); remember(c);
+    if (MODE === 'run') restore();
+    remember(c);
     try { c.run(); } catch (e) { console.error(e); toast('That command is not available right now', 'error'); }
   }
 
@@ -469,7 +684,12 @@
     var css = el('style');
     css.textContent =
       '#cmdPalMdl .mbox{width:min(520px,90%);height:min(620px,85vh);display:flex;flex-direction:column;overflow:hidden}' +
-      '#cmdPalInput{width:100%;box-sizing:border-box;flex:none;margin-bottom:8px;font-size:16px}' +
+      '.cmdp-bar{display:flex;gap:6px;flex:none;margin-bottom:8px;align-items:center}' +
+      '#cmdPalInput{flex:1;min-width:0;box-sizing:border-box;margin:0;font-size:16px}' +
+      '.cmdp-mode{flex:none;width:38px;height:38px;display:flex;align-items:center;justify-content:center;border:1px solid var(--ui-line);border-radius:10px;background:transparent;color:var(--ui-muted);cursor:pointer;padding:0}' +
+      '.cmdp-mode[aria-pressed="true"]{background:#2196f3;border-color:#2196f3;color:#fff}' +
+      '.cmdp-mode .material-symbols-outlined{font-size:20px;color:inherit}' +
+      '.cmdp-target{position:fixed;z-index:2147483000;pointer-events:none;border:3px solid #2196f3;border-radius:10px;box-shadow:0 0 0 4px rgba(33,150,243,.25)}' +
       '.cmdp-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}' +
       '.cmdp-head{font-size:11px;font-weight:700;color:var(--ui-muted);text-transform:uppercase;letter-spacing:.05em;padding:10px 10px 4px}' +
       '.cmdp-row{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;color:var(--ui-text);font:inherit;font-size:14px;text-align:left;padding:9px 10px;border-radius:10px;cursor:pointer;content-visibility:auto;contain-intrinsic-size:40px}' +
@@ -477,6 +697,9 @@
       '.cmdp-label{flex:1;min-width:0}.cmdp-hint{font-size:11px;color:var(--ui-muted);white-space:nowrap}' +
       '.cmdp-flash{outline:3px solid #2196f3!important;outline-offset:2px;border-radius:8px}';
     document.head.appendChild(css);
+    root.querySelectorAll('.cmdp-mode').forEach(function (b) {
+      b.addEventListener('click', function (e) { e.stopPropagation(); setMode(b.dataset.mode); input.focus({ preventScroll: true }); });
+    });
     input.addEventListener('input', render);
     input.addEventListener('keydown', function (e) {
       if (e.isComposing) return;
@@ -499,14 +722,15 @@
     var s = window.getSelection();
     var n = s.rangeCount && s.anchorNode, e = n && (n.nodeType === 1 ? n : n.parentElement);
     if (e && e.closest('#editorArea')) savedRange = s.getRangeAt(0).cloneRange();
-    all = collect();
+    token++; unmark();
     input.value = '';
     openMdl('cmdPalMdl');
-    render();
+    setMode('run');
     input.focus({ preventScroll: true });
     setTimeout(function () { input.focus({ preventScroll: true }); }, 60);
   }
-  window.SCPalette = { open: open, close: close, commands: collect };
+  api.open = open; api.close = close; api.commands = collect; api.setMode = function (m) { MODE = m; };
+  window.SCPalette = api;
 
   document.addEventListener('keydown', function (e) {
     var k = (e.key || '').toLowerCase();
