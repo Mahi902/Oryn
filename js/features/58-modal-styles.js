@@ -121,6 +121,12 @@ window.SCModals = (function () {
       /* dialog headers and footers are part of the pane, not solid strips on top of it */
       B + ':is(.sc-um,.mbox,#_sc) :is(.sc-hdr,.sc-ftr,.mhdr,.mftr,.modal-header,.modal-footer){background:transparent!important}' +
       B + ':is(.sc-um,.mbox,#_sc) :is(.sc-ftr,.mftr,.modal-footer){border-top-color:var(--ui-divider)!important}' +
+      /* action buttons are tinted glass in their own colour; secondary buttons and toolbar tools stay quiet */
+      G + ':is(#exportBtn,.mbtn.primary,.mbtn.danger-btn,.mbtn.sc-ov.on,#_sc#_sc){--tint:hsl(var(--sc-h,210) calc(79% * var(--sc-s,1)) calc(46% + var(--sc-l,0%)));' +
+        'background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.04) 48%,rgba(255,255,255,.12)),color-mix(in srgb,var(--tint) 76%,transparent)!important;border:1px solid rgba(255,255,255,.35)!important;' +
+        'box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.18),0 4px 14px color-mix(in srgb,var(--tint) 34%,transparent)!important;color:var(--sc-on-a,#fff)!important}' +
+      G + ':is(.mbtn.danger-btn,#_sc#_sc).danger-btn.danger-btn{--tint:#d93a40;color:#fff!important}' +
+      G + ':is(#exportBtn,.mbtn):disabled{box-shadow:inset 0 1px 0 rgba(255,255,255,.3)!important}' +
       /* picker panel previews */
       '.smd-stage{position:relative;height:92px;overflow:hidden;background:repeating-linear-gradient(115deg,#ff5f6d 0 14px,#ffc371 14px 28px,#47c6a8 28px 42px,#3b82f6 42px 56px);display:flex;align-items:center;justify-content:center}' +
       '.smd-pane{width:70%;height:56px;border-radius:18px;box-sizing:border-box}' +
