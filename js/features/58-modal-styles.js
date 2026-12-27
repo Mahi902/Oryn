@@ -127,6 +127,11 @@ window.SCModals = (function () {
         'box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.18),0 4px 14px color-mix(in srgb,var(--tint) 34%,transparent)!important;color:var(--sc-on-a,#fff)!important}' +
       G + ':is(.mbtn.danger-btn,#_sc#_sc).danger-btn.danger-btn{--tint:#d93a40;color:#fff!important}' +
       G + ':is(#exportBtn,.mbtn):disabled{box-shadow:inset 0 1px 0 rgba(255,255,255,.3)!important}' +
+      /* selected tabs, chips and tools wear the same tinted glass; the rim is inset so nothing shifts when the selection moves */
+      G + ':is(.scf-seg-btn.on,.cpp-seg>.cpp-btn.active,.tbtn.active,.cpp-icon-btn.active,.sm-chip.active,.exp-chip.active,.exp-fmt-tab.active,.pgx-chip.on,.fmt-opt.selected,.fc-scope-btn.active,.link-type-btn.active,.scctl-tab.on,.vw-mode-btn.active,.olcust-chip.active:not(#ulBulletChips *),.vp-btn.active,.scale-chip.active,.icon-lib-chip.active,.icon-search-chip.active,.icon-mode-btn.active,.shape-cat-tab.active,.lx-chip.on,.qr-chip.on,.pn-pos-btn.active,.pn-fmt-btn.active,.rec-folder-tab.active,#_sc#_sc){--tint:hsl(var(--sc-h,210) calc(79% * var(--sc-s,1)) calc(46% + var(--sc-l,0%)));' +
+        'background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.04) 48%,rgba(255,255,255,.12)),color-mix(in srgb,var(--tint) 76%,transparent)!important;border-color:rgba(255,255,255,.35)!important;' +
+        'box-shadow:inset 0 0 0 1px rgba(255,255,255,.3),inset 0 1px 0 rgba(255,255,255,.55),0 2px 8px color-mix(in srgb,var(--tint) 34%,transparent)!important;color:var(--sc-on-a,#fff)!important}' +
+      G + ':is(.scf-seg-btn.on,.tbtn.active,.cpp-icon-btn.active,.sm-chip.active,.exp-chip.active,.fmt-opt.selected,.link-type-btn.active,.vw-mode-btn.active,.vp-btn.active,.icon-lib-chip.active,.icon-mode-btn.active,.shape-cat-tab.active,#_sc#_sc) :is(.material-symbols-outlined,.dwi,.fsub,small,b){color:inherit!important}' +
       /* picker panel previews */
       '.smd-stage{position:relative;height:92px;overflow:hidden;background:repeating-linear-gradient(115deg,#ff5f6d 0 14px,#ffc371 14px 28px,#47c6a8 28px 42px,#3b82f6 42px 56px);display:flex;align-items:center;justify-content:center}' +
       '.smd-pane{width:70%;height:56px;border-radius:18px;box-sizing:border-box}' +
