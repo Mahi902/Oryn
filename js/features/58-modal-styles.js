@@ -359,7 +359,8 @@ window.SCModals = (function () {
       add('feColorMatrix', { in: 'd' + c[0], type: 'matrix', values: c[2], result: c[0] });
     });
     add('feBlend', { in: 'r', in2: 'g', mode: 'screen', result: 'rg' });
-    add('feBlend', { in: 'rg', in2: 'b', mode: 'screen', result: 'lens' });
+    add('feBlend', { in: 'rg', in2: 'b', mode: 'screen', result: 'raw' });
+    add('feGaussianBlur', { in: 'raw', stdDeviation: .7, result: 'lens' });
     add('feImage', { href: map.spec, x: 0, y: 0, width: w, height: h, preserveAspectRatio: 'none', result: 'spec' });
     add('feBlend', { in: 'spec', in2: 'lens', mode: 'screen' });
     svg.appendChild(f);
