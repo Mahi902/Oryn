@@ -149,6 +149,9 @@ window.SCModals = (function () {
       G + ':is(.mbtn,.sc-btn,#_sc#_sc):disabled{opacity:.6!important}' +
       buttonCss(G) +
       stashCss(G) +
+      /* a dialog condenses into place: slightly small and soft, then past full size and back */
+      '@keyframes scGlassIn{0%{scale:.86;opacity:0;filter:blur(7px)}55%{scale:1.025;opacity:1;filter:blur(0)}78%{scale:.992}100%{scale:1}}' +
+      '@media (prefers-reduced-motion:no-preference){' + G + ':is(.modal .mbox,#_sc){animation:scGlassIn .5s cubic-bezier(.25,.8,.35,1)}}' +
       /* pressed glass gives a little, lights up, and springs back */
       G + ':is(.mbtn,.sc-btn,.action-btn,.snippet-panel-btn,.expand-btn,.collapse-btn,.scf-btn,.tbtn,#_sc#_sc){transition:scale .45s cubic-bezier(.3,2.2,.5,1),filter .25s,background-color .2s,box-shadow .2s}' +
       G + ':is(.mbtn,.sc-btn,.action-btn,.snippet-panel-btn,.expand-btn,.collapse-btn,.scf-btn,.tbtn,#_sc#_sc):active:not(:disabled){scale:.94;filter:brightness(1.18) saturate(1.2);transition-duration:.08s}' +
