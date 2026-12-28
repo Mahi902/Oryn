@@ -149,6 +149,10 @@ window.SCModals = (function () {
       G + ':is(.mbtn,.sc-btn,#_sc#_sc):disabled{opacity:.6!important}' +
       buttonCss(G) +
       stashCss(G) +
+      /* pressed glass gives a little, lights up, and springs back */
+      G + ':is(.mbtn,.sc-btn,.action-btn,.snippet-panel-btn,.expand-btn,.collapse-btn,.scf-btn,.tbtn,#_sc#_sc){transition:scale .45s cubic-bezier(.3,2.2,.5,1),filter .25s,background-color .2s,box-shadow .2s}' +
+      G + ':is(.mbtn,.sc-btn,.action-btn,.snippet-panel-btn,.expand-btn,.collapse-btn,.scf-btn,.tbtn,#_sc#_sc):active:not(:disabled){scale:.94;filter:brightness(1.18) saturate(1.2);transition-duration:.08s}' +
+      '@media (prefers-reduced-motion:reduce){' + G + ':is(.mbtn,.sc-btn,.action-btn,.expand-btn,.tbtn,#_sc#_sc):active{scale:none}}' +
       /* the sidebar's expand pill floats over the page, so it also blurs what is under it */
       G + '.expand-btn{border:1px solid rgba(255,255,255,.45);border-radius:999px;-webkit-backdrop-filter:blur(8px) saturate(1.8);backdrop-filter:blur(8px) saturate(1.8)}' +
       modalFieldCss(G) +
