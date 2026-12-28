@@ -6,7 +6,7 @@ window.SCModals = (function () {
     { id: 'blur', name: 'Blur', sub: 'Frosted modals, menus and bars' },
     { id: 'glass', name: 'Glass', sub: 'Clear, tinted glass everywhere' }
   ];
-  var BOXES = '.modal .mbox,#scThemePanel .stp-box,#scTogglesPanel .stg-box,#scModalsPanel .stg-box,#sidebar:not(.collapsed),.scctl-dialog>div,#scCtlBox,.ew-mbox';
+  var BOXES = '.modal .mbox,#scThemePanel .stp-box,#scTogglesPanel .stg-box,#scModalsPanel .stg-box,#scLoadersPanel .stg-box,#sidebar:not(.collapsed),.scctl-dialog>div,#scCtlBox,.ew-mbox';
   /* floating surfaces outside the modals that follow the same choice */
   var BANNERS = '#tipBox,#collabBanner,.sc-top-banner,.scctl-banner,.snippet-toolbar';
   /* menus and popups. PLATES have children that need their own material or must not be trapped, so theirs sits on ::before */
@@ -29,7 +29,7 @@ window.SCModals = (function () {
   function style() {
     if (document.getElementById('scModalsCss')) return;
     var B = 'body[data-sc-modal] ', G = 'body[data-sc-modal="glass"] ', F = 'body[data-sc-modal="blur"] ';
-    var box = ':is(' + BOXES + ',#_sc)', veil = ':is(.modal,#scThemePanel,#scTogglesPanel,#scModalsPanel,#_sc)';
+    var box = ':is(' + BOXES + ',#_sc)', veil = ':is(.modal,#scThemePanel,#scTogglesPanel,#scModalsPanel,#scLoadersPanel,#_sc)';
     /* bright lit edges on opposite corners, a soft inner glow and light pooling along the bottom */
     var rim = 'inset 1.5px 1.5px 1px -.5px rgba(255,255,255,.95),inset -1.5px -1.5px 1px -.5px rgba(255,255,255,.65),inset 0 0 0 .5px rgba(255,255,255,.35),inset 0 0 0 2px rgba(255,255,255,.1),inset -3px -4px 8px -4px rgba(40,60,100,.3),0 1px 1px rgba(0,0,0,.18),inset 0 0 16px rgba(255,255,255,.18),inset 0 -12px 26px -14px rgba(255,255,255,.5),0 2px 6px rgba(0,0,0,.14),0 18px 50px rgba(0,0,0,.35)';
     /* dark rim where the edge turns away, then a tight contact shadow and two softer, wider ones */

@@ -109,10 +109,10 @@ window.SCToggles=(function(){
   function css(){
     const s=sty('scTogglesCss'); if(s.textContent) return;
     s.textContent=
-      ':is(#scTogglesPanel,#scModalsPanel){position:fixed;inset:0;z-index:9310;display:none;align-items:center;justify-content:center;background:rgba(10,16,28,.5);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;transition:opacity .22s ease}'
-     +':is(#scTogglesPanel,#scModalsPanel).open{display:flex}:is(#scTogglesPanel,#scModalsPanel).vis{opacity:1}'
-     +':is(#scTogglesPanel,#scModalsPanel) .stg-box{position:relative;display:flex;flex-direction:column;width:440px;max-width:94vw;height:640px;max-height:90vh;background:linear-gradient(180deg,var(--ui-shell),var(--ui-shell-2));color:var(--ui-text);border:1px solid var(--ui-line);border-radius:16px;box-shadow:var(--ui-shadow-lg);overflow:hidden}'
-     +':is(#scTogglesPanel,#scModalsPanel) .stp-body{padding:14px 16px 0;flex:none}:is(#scTogglesPanel,#scModalsPanel) .stp-head{margin-bottom:10px}'
+      ':is(#scTogglesPanel,#scModalsPanel,#scLoadersPanel){position:fixed;inset:0;z-index:9310;display:none;align-items:center;justify-content:center;background:rgba(10,16,28,.5);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;transition:opacity .22s ease}'
+     +':is(#scTogglesPanel,#scModalsPanel,#scLoadersPanel).open{display:flex}:is(#scTogglesPanel,#scModalsPanel,#scLoadersPanel).vis{opacity:1}'
+     +':is(#scTogglesPanel,#scModalsPanel,#scLoadersPanel) .stg-box{position:relative;display:flex;flex-direction:column;width:440px;max-width:94vw;height:640px;max-height:90vh;background:linear-gradient(180deg,var(--ui-shell),var(--ui-shell-2));color:var(--ui-text);border:1px solid var(--ui-line);border-radius:16px;box-shadow:var(--ui-shadow-lg);overflow:hidden}'
+     +':is(#scTogglesPanel,#scModalsPanel,#scLoadersPanel) .stp-body{padding:14px 16px 0;flex:none}:is(#scTogglesPanel,#scModalsPanel,#scLoadersPanel) .stp-head{margin-bottom:10px}'
      +'.stg-q{width:100%;box-sizing:border-box;padding:9px 12px;border-radius:10px;border:1px solid var(--ui-divider);background:var(--ui-card);color:var(--ui-text);font:inherit;font-size:13px;outline:none}.stg-q:focus{border-color:var(--ui-link)}'
      +'.stg-cats{display:flex;gap:6px;overflow-x:auto;padding:10px 0;scrollbar-width:none}.stg-cats::-webkit-scrollbar{display:none}'
      +'.stg-cats button{flex:none;padding:5px 11px;border-radius:999px;border:1px solid var(--ui-divider);background:var(--ui-card);color:var(--ui-text);font:inherit;font-size:12px;cursor:pointer}.stg-cats button.on{background:var(--ui-link);border-color:var(--ui-link);color:#fff}'
@@ -125,8 +125,8 @@ window.SCToggles=(function(){
      +'.stg-meta{padding:8px 10px;display:flex;flex-direction:column;gap:1px}.stg-meta b{font-size:12.5px;font-weight:700}.stg-meta small{font-size:10.5px;color:var(--ui-muted)}'
      +'.stg-tick{position:absolute;right:8px;top:8px;width:20px;height:20px;border-radius:50%;background:var(--ui-link);color:#fff;display:none;align-items:center;justify-content:center}.stg-card.on .stg-tick{display:flex}.stg-tick .material-symbols-outlined{font-size:14px}'
      +'.stg-msg{padding:30px 10px;text-align:center;color:var(--ui-muted);font-size:13px}.stg-msg button{margin-top:10px;padding:7px 14px;border-radius:10px;border:1px solid var(--ui-divider);background:var(--ui-card);color:var(--ui-text);font:inherit;cursor:pointer}'
-     +'@media(min-width:560px){.stg-grid{grid-template-columns:repeat(3,1fr)}:is(#scTogglesPanel,#scModalsPanel) .stg-box{width:560px}}'
-     +'@media(max-width:600px){:is(#scTogglesPanel,#scModalsPanel){align-items:flex-end}:is(#scTogglesPanel,#scModalsPanel) .stg-box{width:100%;max-width:100%;border-radius:20px 20px 0 0;border-bottom:0;height:85vh}}';
+     +'@media(min-width:560px){.stg-grid{grid-template-columns:repeat(3,1fr)}:is(#scTogglesPanel,#scModalsPanel,#scLoadersPanel) .stg-box{width:560px}}'
+     +'@media(max-width:600px){:is(#scTogglesPanel,#scModalsPanel,#scLoadersPanel){align-items:flex-end}:is(#scTogglesPanel,#scModalsPanel,#scLoadersPanel) .stg-box{width:100%;max-width:100%;border-radius:20px 20px 0 0;border-bottom:0;height:85vh}}';
   }
   function build(){
     if(panel) return; css();
@@ -390,6 +390,7 @@ window.SCTheme=(function(){
       ((a==='rainbow'||prefs.bloom)?'<div class="stp-t">Rainbow palette</div><div class="stp-pal">'+Object.keys(PAL).map(k=>'<button class="'+(prefs.palette===k?'on':'')+'" onclick="SCTheme.palette(\''+k+'\')"><i style="background:linear-gradient(90deg,'+palStops(PAL[k],6)+')"></i>'+PAL[k].n+'</button>').join('')+'</div>':'')+
       '<div class="stp-t">Toggles</div><button class="stp-rb" onclick="SCToggles.open()"><span class="material-symbols-outlined" style="font-size:18px">toggle_on</span>Animated toggles</button>'+
       '<div class="stp-t">Modals</div><button class="stp-rb" onclick="SCModals.open()"><span class="material-symbols-outlined" style="font-size:18px">layers</span>Modal styles</button>'+
+      '<div class="stp-t">Loading screen</div><button class="stp-rb" onclick="SCLoaders.open()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/></svg>Loading animation</button>'+
       '<div class="stp-t">Custom CSS</div><div class="stp-css"><button class="'+(hasCss?'on':'')+'" onclick="SCTheme.pick()">'+(hasCss?'Replace CSS':'Upload CSS')+'</button>'+(hasCss?'<button onclick="SCTheme.clearCss()">Remove</button>':'')+'</div>'+
       '<div class="stp-note">'+(hasCss?'Custom CSS is overriding everything.':'Overrides the theme and accent.')+'</div>'+
       '<div class="stp-pad"></div>';
