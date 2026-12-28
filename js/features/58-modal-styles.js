@@ -8,9 +8,9 @@ window.SCModals = (function () {
   ];
   var BOXES = '.modal .mbox,#scThemePanel .stp-box,#scTogglesPanel .stg-box,#scModalsPanel .stg-box,#sidebar:not(.collapsed),.scctl-dialog>div,#scCtlBox,.ew-mbox';
   /* floating surfaces outside the modals that follow the same choice */
-  var BANNERS = '#tipBox,#collabBanner,.sc-top-banner,.scctl-banner';
+  var BANNERS = '#tipBox,#collabBanner,.sc-top-banner,.scctl-banner,.snippet-toolbar';
   /* menus and popups. PLATES have children that need their own material or must not be trapped, so theirs sits on ::before */
-  var FLOATS = ['.wcm-submenu,.ctx-popup,#tableCtxMenu,#recCardDropdown,#recDocMenuSheet,:is(#hrNavMenu,#imgNavMenu,#tableNavMenu,#linkNavMenu,#textNavMenu,#bannerNavMenu,#formNavMenu,#latexNavMenu) .hrnav-panel', '.ew-pop', '#insertDropdown', '#formatBlockDropdown', '#pageIndicator', '.add-page-btn:not(.apb-open)', '#viewingFab', '#inkTraceFab', '#tbxPanel', '#inkTracePanel', '#grammarSugBox', '.sc-chat-float'];
+  var FLOATS = ['.wcm-submenu,.ctx-popup,#tableCtxMenu,#recCardDropdown,#recDocMenuSheet,:is(#hrNavMenu,#imgNavMenu,#tableNavMenu,#linkNavMenu,#textNavMenu,#bannerNavMenu,#formNavMenu,#latexNavMenu) .hrnav-panel', '.ew-pop', '#insertDropdown', '#formatBlockDropdown', '#pageIndicator', '.add-page-btn:not(.apb-open)', '#viewingFab', '#inkTraceFab', '#tbxPanel', '#inkTracePanel', '#grammarSugBox', '.sc-chat-float', '.snippet-panel'];
   var PLATES = ['.win-ctx-menu', '.ew'];
   var TOASTS = '#toastStack .toast';
   var FIT = [BOXES, BANNERS, TOASTS].concat(FLOATS, PLATES).join(',');
@@ -147,6 +147,7 @@ window.SCModals = (function () {
       G + ':is(.mbtn,.sc-btn,#_sc#_sc):disabled{opacity:.6!important}' +
       buttonCss(G) +
       stashCss(G) +
+      panelCss(G) +
       memberCss(G) +
       chatCss(G) +
       /* picker panel previews */
@@ -228,6 +229,15 @@ window.SCModals = (function () {
       G + '.sc-cfg-toggle{border-color:var(--ui-divider,rgba(90,105,130,.18))}' +
       G + '.sc-cfg-kick{' + PANE + '}' + D + '.sc-cfg-kick{' + PANE_DARK + '}' +
       G + '.sc-cfg-ban{background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.04) 48%,rgba(255,255,255,.12)),rgba(217,58,64,.76)!important;color:#fff!important;border:1px solid rgba(255,255,255,.35)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 2px 8px rgba(217,58,64,.34)!important}';
+  }
+
+  /* dictation, magic typing, transcription and suggestion panels: rows, pens and headers */
+  function panelCss(G) {
+    var D = 'body.dark[data-sc-modal="glass"] ';
+    var inner = ':is(.snippet-panel .snippet-row,.snippet-panel .mg-pen,#_sc#_sc)';
+    return G + inner + '{' + PANE + '}' + D + inner + '{' + PANE_DARK + '}' +
+      G + '.snippet-panel .mg-pen.on{border-color:var(--ui-accent)!important;border-width:2px!important}' +
+      G + '.snippet-panel :is(.snippet-panel-head,.snippet-panel-foot){border-color:var(--ui-divider)!important}';
   }
 
   /* the Stored tray and its dialogs: drop zones and destination cards are tinted glass, stored items a lighter tint */
