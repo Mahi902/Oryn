@@ -147,6 +147,7 @@ window.SCModals = (function () {
       G + ':is(.mbtn,.sc-btn,#_sc#_sc):disabled{opacity:.6!important}' +
       buttonCss(G) +
       stashCss(G) +
+      chatCss(G) +
       /* picker panel previews */
       '.smd-stage{position:relative;height:92px;overflow:hidden;background:repeating-linear-gradient(115deg,#ff5f6d 0 14px,#ffc371 14px 28px,#47c6a8 28px 42px,#3b82f6 42px 56px);display:flex;align-items:center;justify-content:center}' +
       '.smd-pane{width:70%;height:56px;border-radius:18px;box-sizing:border-box}' +
@@ -202,6 +203,18 @@ window.SCModals = (function () {
       tinted(is(main), accent) + tinted(picked + is(picked), accent) + tinted(is(red), '#d93a40') +
       /* buttons that already sit on a coloured banner only gain the rim */
       G + is('.snippet-toolbar-add,.snippet-toolbar-done,#collabBannerClose,.tip-btn,.itg-close-btn') + '{box-shadow:inset 0 0 0 1px rgba(255,255,255,.45),inset 0 1px 0 rgba(255,255,255,.6),0 2px 8px rgba(0,0,0,.18)!important}';
+  }
+
+  /* surfaces inside the sidebar: a lighter pane of the same glass, with no second blur */
+  var PANE = 'background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.2) 50%,rgba(255,255,255,.34))!important;border:1px solid rgba(255,255,255,.65)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 3px 12px rgba(30,45,70,.16)!important';
+  var PANE_DARK = 'background:linear-gradient(180deg,rgba(255,255,255,.15),rgba(255,255,255,.04) 50%,rgba(255,255,255,.08))!important;border-color:rgba(255,255,255,.22)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 3px 12px rgba(0,0,0,.26)!important';
+
+  /* the docked collab chat (the floating window is handled with the other floats) */
+  function chatCss(G) {
+    var D = 'body.dark[data-sc-modal="glass"] ';
+    return G + '#collabChatDock .sc-chat{' + PANE + '}' + D + '#collabChatDock .sc-chat{' + PANE_DARK + '}' +
+      G + '#collabChatDock .sc-chat-inputrow{background:rgba(255,255,255,.14);border-top-color:rgba(255,255,255,.45)}' +
+      D + '#collabChatDock .sc-chat-inputrow{background:rgba(255,255,255,.05);border-top-color:rgba(255,255,255,.18)}';
   }
 
   /* the Stored tray and its dialogs: drop zones and destination cards are tinted glass, stored items a lighter tint */
