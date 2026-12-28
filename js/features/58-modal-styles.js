@@ -285,7 +285,7 @@ window.SCModals = (function () {
       if (qx > 0 && qy > 0) { var len = Math.hypot(qx, qy); nx = qx / len; ny = qy / len; inside = r - len; }
       else if (qx > qy) { nx = 1; inside = r - qx; }
       else { ny = 1; inside = r - qy; }
-      var t = 1 - Math.min(1, Math.max(0, inside) / bezel), m = t * t, o = (j * cw + i) * 4;
+      var t = 1 - Math.min(1, Math.max(0, inside) / bezel), m = .35 * t * t + .65 * (1 - Math.sqrt(Math.max(0, 1 - t * t * .985))), o = (j * cw + i) * 4;
       d[o] = 128 - (px < 0 ? -nx : nx) * m * 127;
       d[o + 1] = 128 - (py < 0 ? -ny : ny) * m * 127;
       d[o + 2] = 128; d[o + 3] = 255;
@@ -306,7 +306,14 @@ window.SCModals = (function () {
     var set = function (e, a) { Object.keys(a).forEach(function (n) { e.setAttribute(n, a[n]); }); return e; };
     set(f, { id: id, x: 0, y: 0, width: w, height: h, filterUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' });
     f.appendChild(set(document.createElementNS(NS, 'feImage'), { href: map.url, x: 0, y: 0, width: w, height: h, preserveAspectRatio: 'none', result: 'map' }));
-    f.appendChild(set(document.createElementNS(NS, 'feDisplacementMap'), { in: 'SourceGraphic', in2: 'map', scale: Math.round(map.bezel * 2.2), xChannelSelector: 'R', yChannelSelector: 'G' }));
+    /* dispersion: red, green and blue bend by slightly different amounts, so the rim splits light */
+    var add = function (tag, a) { f.appendChild(set(document.createElementNS(NS, tag), a)); };
+    [['r', 2.5, '1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0'], ['g', 2.3, '0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0'], ['b', 2.1, '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0']].forEach(function (c) {
+      add('feDisplacementMap', { in: 'SourceGraphic', in2: 'map', scale: Math.round(map.bezel * c[1]), xChannelSelector: 'R', yChannelSelector: 'G', result: 'd' + c[0] });
+      add('feColorMatrix', { in: 'd' + c[0], type: 'matrix', values: c[2], result: c[0] });
+    });
+    add('feBlend', { in: 'r', in2: 'g', mode: 'screen', result: 'rg' });
+    add('feBlend', { in: 'rg', in2: 'b', mode: 'screen' });
     svg.appendChild(f);
     return (made[key] = 'url(#' + id + ')');
   }
