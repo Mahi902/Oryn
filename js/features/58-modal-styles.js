@@ -149,6 +149,8 @@ window.SCModals = (function () {
         'box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 2px 8px rgba(0,0,0,.28)!important;color:#eef1f6!important}' +
       /* unavailable buttons still read as glass, only dimmer */
       G + ':is(.mbtn,.sc-btn,#_sc#_sc):disabled{opacity:.6!important}' +
+      blurControls([buttonCss, chatCss, memberCss, panelCss, modalFieldCss, stashCss], G) +
+      F + '.expand-btn{-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4)}' +
       buttonCss(G) +
       /* buttons are cut from the same glass: the same lit corners and shaded thickness as the panes */
       G + ':is(.mbtn,.sc-btn,.snippet-panel-btn,.expand-btn,.scf-btn,#_sc#_sc#_sc){box-shadow:inset 1.5px 1.5px 1px -.5px rgba(255,255,255,.95),inset -1.5px -1.5px 1px -.5px rgba(255,255,255,.6),inset -2px -3px 6px -3px rgba(20,35,70,.35),0 1px 1px rgba(0,0,0,.18),0 4px 12px rgba(0,0,0,.18)!important}' +
@@ -194,6 +196,14 @@ window.SCModals = (function () {
   }
 
   /* every other filled button, in the sidebar, bars, modals and panels. Colour swatches, menu rows and drop zones stay as they are */
+  /* Blur restyles the same controls as Glass, so the choice covers the whole editor either way. The
+     rules are Glass's own, flattened to frost: no sheen, no rim, no shadow */
+  function blurControls(fns, G) {
+    var css = fns.map(function (f) { return f(G); }).join('').split('data-sc-modal="glass"').join('data-sc-modal="blur"');
+    var sheen = /linear-gradient\(180deg,rgba\(255,255,255,([\d.]+)\)(?:,rgba\(255,255,255,[\d.]+\)(?: \d+%)?)+\)(,?)/g;
+    return css.replace(sheen, function (all, a, more) { return more ? '' : 'rgba(255,255,255,' + a + ')'; })
+      .replace(/box-shadow:[^;}]+/g, 'box-shadow:none!important');
+  }
   function buttonCss(G) {
     var clear = '.action-btn.secondary,.font-chooser-btn,.collapse-btn,.sb-eb-h,.sb-eb-v,.sb-eb-u,.zoom-btn,.vw-mode-btn,.vp-btn,.scale-chip,.cmarg-add-btn:not(.pgmgr-delete-btn),.fc-upload-btn,.fc-scope-btn,.pn-pos-btn,.pn-fmt-btn,.wc-pill,' +
       '.insert-box,.dd-expand-btn,.sc-ov-cfg,.mbtn:not(.primary):not(.danger-btn):not(.sec),.scf-btn:not(.pri),.scf-icon-btn,.scf-card,.sm-chip,.mm-chip,.tbl-spin-btn,.link-type-btn,' +
