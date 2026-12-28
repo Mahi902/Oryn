@@ -147,6 +147,7 @@ window.SCModals = (function () {
       G + ':is(.mbtn,.sc-btn,#_sc#_sc):disabled{opacity:.6!important}' +
       buttonCss(G) +
       stashCss(G) +
+      memberCss(G) +
       chatCss(G) +
       /* picker panel previews */
       '.smd-stage{position:relative;height:92px;overflow:hidden;background:repeating-linear-gradient(115deg,#ff5f6d 0 14px,#ffc371 14px 28px,#47c6a8 28px 42px,#3b82f6 42px 56px);display:flex;align-items:center;justify-content:center}' +
@@ -215,6 +216,18 @@ window.SCModals = (function () {
     return G + '#collabChatDock .sc-chat{' + PANE + '}' + D + '#collabChatDock .sc-chat{' + PANE_DARK + '}' +
       G + '#collabChatDock .sc-chat-inputrow{background:rgba(255,255,255,.14);border-top-color:rgba(255,255,255,.45)}' +
       D + '#collabChatDock .sc-chat-inputrow{background:rgba(255,255,255,.05);border-top-color:rgba(255,255,255,.18)}';
+  }
+
+  /* the owner's participant controls: card, search, arrows, fields, kick and ban */
+  function memberCss(G) {
+    var D = 'body.dark[data-sc-modal="glass"] ';
+    var card = '.sc-config-participant', field = ':is(.sc-config-participant select,.sc-config-participant input[type="text"],.sc-cfg-page-list,.sc-part-search-wrap,.sc-part-arrow,#sidebar .sb-input,#_sc#_sc)';
+    return G + card + '{color:var(--ui-text);' + PANE + '}' + D + card + '{' + PANE_DARK + '}' +
+      G + field + '{background:rgba(255,255,255,.3)!important;border:1px solid rgba(255,255,255,.65)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.7)!important}' +
+      D + field + '{background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.22)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.2)!important}' +
+      G + '.sc-cfg-toggle{border-color:var(--ui-divider,rgba(90,105,130,.18))}' +
+      G + '.sc-cfg-kick{' + PANE + '}' + D + '.sc-cfg-kick{' + PANE_DARK + '}' +
+      G + '.sc-cfg-ban{background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.04) 48%,rgba(255,255,255,.12)),rgba(217,58,64,.76)!important;color:#fff!important;border:1px solid rgba(255,255,255,.35)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 2px 8px rgba(217,58,64,.34)!important}';
   }
 
   /* the Stored tray and its dialogs: drop zones and destination cards are tinted glass, stored items a lighter tint */
