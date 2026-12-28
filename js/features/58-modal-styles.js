@@ -147,6 +147,8 @@ window.SCModals = (function () {
       G + ':is(.mbtn,.sc-btn,#_sc#_sc):disabled{opacity:.6!important}' +
       buttonCss(G) +
       stashCss(G) +
+      /* the sidebar's expand pill floats over the page, so it also blurs what is under it */
+      G + '.expand-btn{border:1px solid rgba(255,255,255,.45);border-radius:999px;-webkit-backdrop-filter:blur(8px) saturate(1.8);backdrop-filter:blur(8px) saturate(1.8)}' +
       modalFieldCss(G) +
       panelCss(G) +
       memberCss(G) +
@@ -185,7 +187,7 @@ window.SCModals = (function () {
       '.fmt-opt,.fmt-wide,.fmt-print,.exp-chip,.fp-style-card,.icon-lib-chip,.icon-search-chip,.icon-reload-btn,.icon-mode-btn,.lx-mode,.shape-cat-tab,.shape-cell,.esx-tbtn,.esx-font,.esx-chip,.pgx-chip:not(.danger),' +
       '.rec-sort-circle-btn,.rec-user-btn,.rec-folder-tab,.rec-picker-close-btn,.rec-opt-action-btn,.auth-google-btn,.auth-onetap-btn,.auth-modal-cancel,.cls-close,.cls-tab,.cls-secondary-btn,' +
       '.popup-collapse-btn,.cpp-font-mini,.cpp-icon-btn,#tpSnippetBtn,.snippet-panel-close,.snippet-panel-btn:not(.primary),.hrnav-close,.hrnav-cancel,.mng-btn:not(.primary),#apiCopy,.stp-x,.stg-card,.itp-btn:not(.pause),.c-settings-fab,.c-tr-add-btn,.c-tr-scan-btn,.grad-chip,#mdMdl button[onclick*="setAll"],#scTogglesPanel button[data-c]';
-    var main = '.scf-btn.pri,.exp-do-btn,.cls-primary-btn,.aw-correct-btn,.drive-backup-btn,.sld-play-btn,#slidesFab,.itp-open-editor-btn,.itp-btn.pause,.vw-present-btn,.mng-btn.primary,.snippet-panel-btn.primary,.continue-sel-btn,' +
+    var main = '.expand-btn,.scf-btn.pri,.exp-do-btn,.cls-primary-btn,.aw-correct-btn,.drive-backup-btn,.sld-play-btn,#slidesFab,.itp-open-editor-btn,.itp-btn.pause,.vw-present-btn,.mng-btn.primary,.snippet-panel-btn.primary,.continue-sel-btn,' +
       '.fc-url-btn,.fc-url-upload-btn,#scAdminBox button[onclick*="verify"],.cpp-primary-btn,.sc-btn:not(.danger):not(.secondary),.sc-sa-btn,.c-btn-upload,.c-btn-primary,.c-btn-download,#recBulkExportOverlay button[style*="background"],#scAdminBox button[style*="background"]';
     var picked = ':is(' + clear + ',.hr-style-btn,.olcust-chip,#psTabs button,#esignMdl button,#scTogglesPanel button[data-c]):is(.active,.on,.selected):not(.stg-card)';
     var red = '.auth-signout-btn,.tbn-cancel,#hrNavConfirmYes,#imgNavConfirmYes,#tableNavConfirmYes,#linkNavConfirmYes,#textNavConfirmYes,#bannerNavConfirmYes,#formNavConfirmYes,#latexNavConfirmYes,#recBulkDeleteOverlay button[style*="background"]';
