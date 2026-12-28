@@ -44,9 +44,9 @@ window.SCModals = (function () {
       'body.dark[data-sc-modal="blur"] ' + box + '{background:rgba(24,26,32,.64)!important}' +
       G + veil + '{background:rgba(8,12,22,.14)!important}' +
       'body.dark[data-sc-modal="glass"] ' + veil + '{background:rgba(0,0,0,.3)!important}' +
-      G + box + '{background:' + shine + ',rgba(255,255,255,.14)!important;border:1px solid rgba(255,255,255,.4)!important;box-shadow:' + rim + cast + '!important;' +
-        '-webkit-backdrop-filter:blur(7px) saturate(1.8);backdrop-filter:blur(1px) saturate(1.3) brightness(1.03) var(--sc-refract,)}' +
-      'body.dark[data-sc-modal="glass"] ' + box + '{background:' + shine + ',rgba(16,18,24,.42)!important;border-color:rgba(255,255,255,.22)!important;--ui-muted:#d3d8e2}' +
+      G + box + '{background:' + shine + ',rgba(255,255,255,.3)!important;border:1px solid rgba(255,255,255,.45)!important;box-shadow:' + rim + cast + '!important;' +
+        '-webkit-backdrop-filter:blur(7px) saturate(1.8);backdrop-filter:blur(2px) saturate(1.9) brightness(1.06) var(--sc-refract,)}' +
+      'body.dark[data-sc-modal="glass"] ' + box + '{background:' + shine + ',rgba(16,18,24,.54)!important;border-color:rgba(255,255,255,.22)!important;--ui-muted:#d3d8e2}' +
       /* inner surfaces let the material through */
       B + box + '{--ui-card:rgba(255,255,255,.45);--ui-chip:rgba(120,130,150,.18);--ui-card-g:rgba(255,255,255,.3);--ui-divider:rgba(60,70,90,.18)}' +
       'body.dark[data-sc-modal] ' + box + '{--ui-card:rgba(255,255,255,.08);--ui-chip:rgba(255,255,255,.11);--ui-card-g:rgba(255,255,255,.06);--ui-divider:rgba(255,255,255,.14)}' +
@@ -60,7 +60,7 @@ window.SCModals = (function () {
       'body.dark[data-sc-modal="blur"] #sidebar.sidebar{background:rgba(24,26,32,.62)!important}' +
       /* glass floats as its own pane, so the rim has edges to bend */
       G + '#sidebar.sidebar:not(.collapsed){margin:8px 0 8px 8px;width:247px;min-width:247px;border-radius:22px}' +
-      G + '#sidebar.sidebar:not(.collapsed){background:' + shine + ',rgba(255,255,255,.4)!important;border:1px solid rgba(255,255,255,.55)!important;box-shadow:' + rim + '!important;-webkit-backdrop-filter:blur(7px) saturate(1.8);backdrop-filter:blur(1px) saturate(1.3) brightness(1.03) var(--sc-refract,)}' +
+      G + '#sidebar.sidebar:not(.collapsed){background:' + shine + ',rgba(255,255,255,.4)!important;border:1px solid rgba(255,255,255,.55)!important;box-shadow:' + rim + '!important;-webkit-backdrop-filter:blur(7px) saturate(1.8);backdrop-filter:blur(2px) saturate(1.9) brightness(1.06) var(--sc-refract,)}' +
       'body.dark[data-sc-modal="glass"] #sidebar.sidebar:not(.collapsed){background:' + shine + ',rgba(16,18,24,.55)!important;border-color:rgba(255,255,255,.22)!important;--ui-muted:#d3d8e2}' +
       /* Top bar and toolbar: the material is a separate plate behind each bar. A backdrop-filter on the bar
          itself would trap and clip the fixed dropdowns inside it. --sc-chrome is the height of all the bars. */
@@ -152,9 +152,6 @@ window.SCModals = (function () {
       /* buttons are cut from the same glass: the same lit corners and shaded thickness as the panes */
       G + ':is(.mbtn,.sc-btn,.snippet-panel-btn,.expand-btn,.scf-btn,#_sc#_sc#_sc){box-shadow:inset 1.5px 1.5px 1px -.5px rgba(255,255,255,.95),inset -1.5px -1.5px 1px -.5px rgba(255,255,255,.6),inset -2px -3px 6px -3px rgba(20,35,70,.35),0 1px 1px rgba(0,0,0,.18),0 4px 12px rgba(0,0,0,.18)!important}' +
       stashCss(G) +
-      G + ':is(.modal .mbox,#_sc){text-shadow:0 0 6px rgba(255,255,255,.95),0 0 2px rgba(255,255,255,.8)}' +
-      'body.dark[data-sc-modal="glass"] :is(.modal .mbox,#_sc){text-shadow:0 0 6px rgba(0,0,0,.9),0 1px 2px rgba(0,0,0,.7)}' +
-      G + ':is(.modal .mbox,#_sc) :is(.mbtn,.sc-btn){text-shadow:none}' +
       /* a dialog condenses into place: slightly small and soft, then past full size and back */
       '@keyframes scGlassIn{0%{scale:.86;opacity:0;filter:blur(7px)}55%{scale:1.025;opacity:1;filter:blur(0)}78%{scale:.992}100%{scale:1}}' +
       '@media (prefers-reduced-motion:no-preference){' + G + ':is(.modal .mbox,#_sc){animation:scGlassIn .5s cubic-bezier(.25,.8,.35,1)}}' +
@@ -163,7 +160,7 @@ window.SCModals = (function () {
       G + ':is(.mbtn,.sc-btn,.action-btn,.snippet-panel-btn,.expand-btn,.collapse-btn,.scf-btn,.tbtn,#_sc#_sc):active:not(:disabled){scale:.94;filter:brightness(1.18) saturate(1.2);transition-duration:.08s}' +
       '@media (prefers-reduced-motion:reduce){' + G + ':is(.mbtn,.sc-btn,.action-btn,.expand-btn,.tbtn,#_sc#_sc):active{scale:none}}' +
       /* the sidebar's expand pill floats over the page, so it also blurs what is under it */
-      G + '.expand-btn{border:1px solid rgba(255,255,255,.45);border-radius:999px;-webkit-backdrop-filter:blur(4px) saturate(1.8);backdrop-filter:blur(1px) saturate(1.3) brightness(1.03) var(--sc-refract,)}' +
+      G + '.expand-btn{border:1px solid rgba(255,255,255,.45);border-radius:999px;-webkit-backdrop-filter:blur(4px) saturate(1.8);backdrop-filter:blur(2px) saturate(1.9) brightness(1.06) var(--sc-refract,)}' +
       modalFieldCss(G) +
       panelCss(G) +
       memberCss(G) +
