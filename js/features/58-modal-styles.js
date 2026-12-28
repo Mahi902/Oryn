@@ -331,7 +331,9 @@ window.SCModals = (function () {
       var face = Math.pow(Math.abs(lit), 3) * (lit > 0 ? 1 : .7);
       var line = Math.max(0, 1 - inside / 2), glow = Math.pow(1 - inside / 14, 3), o = (j * w + i) * 4;
       d[o] = d[o + 1] = d[o + 2] = 255;
-      d[o + 3] = 255 * Math.min(1, line * (.2 + .8 * face) + glow * face * .28);
+      /* the pane has a back face too: it returns a fainter line, a little further in, on the far side */
+      var back = Math.max(0, 1 - Math.abs(inside - 7) / 1.6) * Math.pow(Math.max(0, -lit), 2) * .5;
+      d[o + 3] = 255 * Math.min(1, line * (.2 + .8 * face) + glow * face * .28 + back);
     }
     x.putImageData(img, 0, 0);
     return c.toDataURL();
