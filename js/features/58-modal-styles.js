@@ -31,7 +31,7 @@ window.SCModals = (function () {
     var B = 'body[data-sc-modal] ', G = 'body[data-sc-modal="glass"] ', F = 'body[data-sc-modal="blur"] ';
     var box = ':is(' + BOXES + ',#_sc)', veil = ':is(.modal,#scThemePanel,#scTogglesPanel,#scModalsPanel,#_sc)';
     /* bright lit edges on opposite corners, a soft inner glow and light pooling along the bottom */
-    var rim = 'inset 1.5px 1.5px 1px -.5px rgba(255,255,255,.95),inset -1.5px -1.5px 1px -.5px rgba(255,255,255,.65),inset 0 0 0 .5px rgba(255,255,255,.35),inset 0 0 16px rgba(255,255,255,.18),inset 0 -12px 26px -14px rgba(255,255,255,.5),0 2px 6px rgba(0,0,0,.14),0 18px 50px rgba(0,0,0,.35)';
+    var rim = 'inset 1.5px 1.5px 1px -.5px rgba(255,255,255,.95),inset -1.5px -1.5px 1px -.5px rgba(255,255,255,.65),inset 0 0 0 .5px rgba(255,255,255,.35),inset 0 0 0 2px rgba(255,255,255,.1),inset -3px -4px 8px -4px rgba(40,60,100,.3),0 1px 1px rgba(0,0,0,.18),inset 0 0 16px rgba(255,255,255,.18),inset 0 -12px 26px -14px rgba(255,255,255,.5),0 2px 6px rgba(0,0,0,.14),0 18px 50px rgba(0,0,0,.35)';
     /* a sharp glint inside a wide bloom at the pointer, plus a bounce of light in the far corner */
     var shine = 'radial-gradient(110px circle at var(--gx,20%) var(--gy,0%),rgba(255,255,255,.3),transparent 70%),radial-gradient(340px circle at var(--gx,20%) var(--gy,0%),rgba(255,255,255,.16),transparent 70%),radial-gradient(120% 70% at 100% 100%,rgba(255,255,255,.16),transparent 55%),linear-gradient(135deg,rgba(255,255,255,.2),transparent 28%,transparent 74%,rgba(255,255,255,.1))';
     var s = document.createElement('style'); s.id = 'scModalsCss';
@@ -43,9 +43,9 @@ window.SCModals = (function () {
       'body.dark[data-sc-modal="blur"] ' + box + '{background:rgba(24,26,32,.64)!important}' +
       G + veil + '{background:rgba(8,12,22,.14)!important}' +
       'body.dark[data-sc-modal="glass"] ' + veil + '{background:rgba(0,0,0,.3)!important}' +
-      G + box + '{background:' + shine + ',rgba(255,255,255,.42)!important;border:1px solid rgba(255,255,255,.45)!important;box-shadow:' + rim + '!important;' +
-        '-webkit-backdrop-filter:blur(7px) saturate(1.8);backdrop-filter:var(--sc-refract,) blur(3px) saturate(1.8) brightness(1.04)}' +
-      'body.dark[data-sc-modal="glass"] ' + box + '{background:' + shine + ',rgba(16,18,24,.64)!important;border-color:rgba(255,255,255,.22)!important;--ui-muted:#d3d8e2}' +
+      G + box + '{background:' + shine + ',rgba(255,255,255,.3)!important;border:1px solid rgba(255,255,255,.45)!important;box-shadow:' + rim + '!important;' +
+        '-webkit-backdrop-filter:blur(7px) saturate(1.8);backdrop-filter:var(--sc-refract,) blur(2px) saturate(1.9) brightness(1.06)}' +
+      'body.dark[data-sc-modal="glass"] ' + box + '{background:' + shine + ',rgba(16,18,24,.54)!important;border-color:rgba(255,255,255,.22)!important;--ui-muted:#d3d8e2}' +
       /* inner surfaces let the material through */
       B + box + '{--ui-card:rgba(255,255,255,.45);--ui-chip:rgba(120,130,150,.18);--ui-card-g:rgba(255,255,255,.3);--ui-divider:rgba(60,70,90,.18)}' +
       'body.dark[data-sc-modal] ' + box + '{--ui-card:rgba(255,255,255,.08);--ui-chip:rgba(255,255,255,.11);--ui-card-g:rgba(255,255,255,.06);--ui-divider:rgba(255,255,255,.14)}' +
@@ -59,7 +59,7 @@ window.SCModals = (function () {
       'body.dark[data-sc-modal="blur"] #sidebar.sidebar{background:rgba(24,26,32,.62)!important}' +
       /* glass floats as its own pane, so the rim has edges to bend */
       G + '#sidebar.sidebar:not(.collapsed){margin:8px 0 8px 8px;width:247px;min-width:247px;border-radius:22px}' +
-      G + '#sidebar.sidebar:not(.collapsed){background:' + shine + ',rgba(255,255,255,.4)!important;border:1px solid rgba(255,255,255,.55)!important;box-shadow:' + rim + '!important;-webkit-backdrop-filter:blur(7px) saturate(1.8);backdrop-filter:var(--sc-refract,) blur(3px) saturate(1.8) brightness(1.04)}' +
+      G + '#sidebar.sidebar:not(.collapsed){background:' + shine + ',rgba(255,255,255,.4)!important;border:1px solid rgba(255,255,255,.55)!important;box-shadow:' + rim + '!important;-webkit-backdrop-filter:blur(7px) saturate(1.8);backdrop-filter:var(--sc-refract,) blur(2px) saturate(1.9) brightness(1.06)}' +
       'body.dark[data-sc-modal="glass"] #sidebar.sidebar:not(.collapsed){background:' + shine + ',rgba(16,18,24,.55)!important;border-color:rgba(255,255,255,.22)!important;--ui-muted:#d3d8e2}' +
       /* Top bar and toolbar: the material is a separate plate behind each bar. A backdrop-filter on the bar
          itself would trap and clip the fixed dropdowns inside it. --sc-chrome is the height of all the bars. */
