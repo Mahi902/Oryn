@@ -89,7 +89,7 @@ window.SCModals = (function () {
       floatCss(B, F, G, shine, rim) +
       /* a section pulled out of the sidebar is a floating pane (FLOATS); its header stays part of it */
       B + '.sidebar.sb-fw .aw-header{background:transparent!important;border-color:transparent!important;box-shadow:none!important}' +
-      B + '.sidebar.sb-fw .aw-header:hover{background:var(--sc-well,rgba(90,105,130,.10))!important}' +
+      '@media (hover:hover){' + B + '.sidebar.sb-fw .aw-header:hover{background:var(--sc-well,rgba(90,105,130,.10))!important}}' +
       /* the Insert menu's sticky header and tabs are solid by default */
       B + '#insertDropdown :is(.ew-seg,.forms-dd-back,.dd-expand-sticky){background:var(--ui-card)!important;box-shadow:none!important;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}' +
       /* notifications keep their accent or danger colour, as tinted material */
@@ -112,13 +112,13 @@ window.SCModals = (function () {
       'body.dark[data-sc-modal]{--sc-well:rgba(255,255,255,.09)}' +
       B + '#sidebar .sb-section{margin:0!important;padding-top:2px;padding-bottom:2px;border-color:var(--ui-divider,rgba(90,105,130,.18))!important}' +
       B + '#sidebar#sidebar#sidebar .aw-header{background:transparent!important;border-color:transparent!important;box-shadow:none!important}' +
-      B + '#sidebar#sidebar#sidebar .aw-header:hover{background:var(--sc-well,rgba(90,105,130,.10))!important}' +
+      '@media (hover:hover){' + B + '#sidebar#sidebar#sidebar .aw-header:hover{background:var(--sc-well,rgba(90,105,130,.10))!important}}' +
       /* the 8px pane margins must not push the last tool into overflow */
       G + '.toolbar.sc-plated{padding-left:4px!important;padding-right:4px!important;column-gap:2px!important}' +
       /* a lighter shadow: the pane floats just above the page */
       G + '#sidebar.sidebar:not(.collapsed){box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 22px rgba(0,0,0,.16)!important}' +
       B + '#sidebar#sidebar .aw-header{background:transparent!important;border-color:transparent!important;box-shadow:none!important}' +
-      B + '#sidebar#sidebar .aw-header:hover{background:var(--sc-well,rgba(90,105,130,.10))!important}' +
+      '@media (hover:hover){' + B + '#sidebar#sidebar .aw-header:hover{background:var(--sc-well,rgba(90,105,130,.10))!important}}' +
       /* an expanded menu lives inside a bar: lift that bar over the menu's dim backdrop (9090) while it is open */
       B + '.sc-chrome-bar.sc-chrome-bar:has(.dd-modal){z-index:9095!important}' +
       /* widgets docked in the toolbar are ordinary tools: no pane, rim or shadow of their own */
@@ -203,7 +203,7 @@ window.SCModals = (function () {
      colour change, so arrows and icons drawn as background images stay. The document is left alone */
   function fieldCss(B) {
     var f = ':is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="color"],[type="file"],[type="button"],[type="submit"],[type="hidden"]),select,textarea,' +
-      '.font-chooser-btn,#formatBlockBtn,#fontSize,.aw-dropdown,.sc-part-search-wrap,#_sc#_sc#_sc#_sc):not(#editorArea *,#docTitle,.fp-hidden)';
+      '.font-chooser-btn,#formatBlockBtn,#fontSize,.sc-part-search-wrap,#_sc#_sc#_sc#_sc):not(#editorArea *,#docTitle,.fp-hidden)';
     return B + f + '{background-color:rgba(255,255,255,.34)!important;border-color:rgba(255,255,255,.65)!important}' +
       'body.dark[data-sc-modal] ' + f + '{background-color:rgba(255,255,255,.09)!important;border-color:rgba(255,255,255,.22)!important}' +
       'body.dark[data-sc-modal] :is(select option,select optgroup){background-color:#1c1f27}';
