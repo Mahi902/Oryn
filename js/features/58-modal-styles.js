@@ -32,7 +32,8 @@ window.SCModals = (function () {
     var box = ':is(' + BOXES + ',#_sc)', veil = ':is(.modal,#scThemePanel,#scTogglesPanel,#scModalsPanel,#_sc)';
     /* bright lit edges on opposite corners, a soft inner glow and light pooling along the bottom */
     var rim = 'inset 1.5px 1.5px 1px -.5px rgba(255,255,255,.95),inset -1.5px -1.5px 1px -.5px rgba(255,255,255,.65),inset 0 0 0 .5px rgba(255,255,255,.35),inset 0 0 0 2px rgba(255,255,255,.1),inset -3px -4px 8px -4px rgba(40,60,100,.3),0 1px 1px rgba(0,0,0,.18),inset 0 0 16px rgba(255,255,255,.18),inset 0 -12px 26px -14px rgba(255,255,255,.5),0 2px 6px rgba(0,0,0,.14),0 18px 50px rgba(0,0,0,.35)';
-    var cast = ',10px 18px 30px -12px rgba(10,25,55,.4)';
+    /* dark rim where the edge turns away, then a tight contact shadow and two softer, wider ones */
+    var cast = ',inset 0 0 3px rgba(15,30,60,.28),1px 2px 3px rgba(10,25,55,.2),6px 10px 18px -8px rgba(10,25,55,.32),16px 30px 50px -20px rgba(10,25,55,.4)';
     /* a sharp glint inside a wide bloom at the pointer, plus a bounce of light in the far corner */
     var shine = 'radial-gradient(110px circle at var(--gx,20%) var(--gy,0%),rgba(255,255,255,.16),transparent 70%),radial-gradient(340px circle at var(--gx,20%) var(--gy,0%),rgba(255,255,255,.09),transparent 70%),radial-gradient(120% 70% at 100% 100%,rgba(255,255,255,.16),transparent 55%),linear-gradient(135deg,rgba(255,255,255,.14),transparent 22%,transparent 80%,rgba(255,255,255,.08))';
     var s = document.createElement('style'); s.id = 'scModalsCss';
