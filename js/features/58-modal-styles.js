@@ -147,6 +147,7 @@ window.SCModals = (function () {
       G + ':is(.mbtn,.sc-btn,#_sc#_sc):disabled{opacity:.6!important}' +
       buttonCss(G) +
       stashCss(G) +
+      modalFieldCss(G) +
       panelCss(G) +
       memberCss(G) +
       chatCss(G) +
@@ -238,6 +239,14 @@ window.SCModals = (function () {
     return G + inner + '{' + PANE + '}' + D + inner + '{' + PANE_DARK + '}' +
       G + '.snippet-panel .mg-pen.on{border-color:var(--ui-accent)!important;border-width:2px!important}' +
       G + '.snippet-panel :is(.snippet-panel-head,.snippet-panel-foot){border-color:var(--ui-divider)!important}';
+  }
+
+  /* fields in the settings modals (dictation, magic typing and the rest) */
+  function modalFieldCss(G) {
+    var f = '.modal .mbox :is(.finput,.ev-num)';
+    return G + f + '{background:rgba(255,255,255,.3)!important;border:1px solid rgba(255,255,255,.65)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}' +
+      'body.dark[data-sc-modal="glass"] ' + f + '{background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.22)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}' +
+      'body.dark[data-sc-modal="glass"] ' + f + ' option{background:#1c1f27}';
   }
 
   /* the Stored tray and its dialogs: drop zones and destination cards are tinted glass, stored items a lighter tint */
