@@ -6,7 +6,7 @@
 //    NEVER_CACHE  → Network-only (live data endpoints)
 // ============================================================
 
-const SHELL_CACHE = 'dwp-shell-v5986';
+const SHELL_CACHE = 'dwp-shell-v5987';
 const LIB_CACHE   = 'dwp-libs-v5800';
 // On-device sentence-prediction runtime (vendor/ai/*, ~30 MB). Kept in its own cache that is NOT
 // versioned with the shell, so a shell version bump never forces users to re-download it.
@@ -111,6 +111,7 @@ const OFFLINE_ASSETS = [
   'data/json/pmarg.json',
   'data/json/ctab.json',
   'data/json/uib.json',
+  'data/json/loaders.json',
   'data/text/aed.txt',
   'data/text/spterm.txt',
   'data/text/sceditortips.txt',
