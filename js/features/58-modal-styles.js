@@ -35,7 +35,7 @@ window.SCModals = (function () {
     /* dark rim where the edge turns away, then a tight contact shadow and two softer, wider ones */
     var cast = ',inset 0 0 3px rgba(15,30,60,.28),1px 2px 3px rgba(10,25,55,.2),6px 10px 18px -8px rgba(10,25,55,.32),16px 30px 50px -20px rgba(10,25,55,.4)';
     /* a sharp glint inside a wide bloom at the pointer, plus a bounce of light in the far corner */
-    var shine = 'radial-gradient(110px circle at var(--gx,20%) var(--gy,0%),rgba(255,255,255,.16),transparent 70%),radial-gradient(340px circle at var(--gx,20%) var(--gy,0%),rgba(255,255,255,.09),transparent 70%),radial-gradient(120% 70% at 100% 100%,rgba(255,255,255,.16),transparent 55%),linear-gradient(135deg,rgba(255,255,255,.14),transparent 22%,transparent 80%,rgba(255,255,255,.08))';
+    var shine = 'linear-gradient(115deg,transparent calc(var(--gx,20%) - 16%),rgba(255,255,255,.11) calc(var(--gx,20%) - 4%),rgba(255,255,255,.03) var(--gx,20%),rgba(255,255,255,.08) calc(var(--gx,20%) + 3%),transparent calc(var(--gx,20%) + 9%)),radial-gradient(110px circle at var(--gx,20%) var(--gy,0%),rgba(255,255,255,.16),transparent 70%),radial-gradient(340px circle at var(--gx,20%) var(--gy,0%),rgba(255,255,255,.09),transparent 70%),radial-gradient(120% 70% at 100% 100%,rgba(255,255,255,.16),transparent 55%),linear-gradient(135deg,rgba(255,255,255,.14),transparent 22%,transparent 80%,rgba(255,255,255,.08))';
     var s = document.createElement('style'); s.id = 'scModalsCss';
     s.textContent =
       /* a blurred overlay would hide the page from the modal's own backdrop-filter, so only dim */
