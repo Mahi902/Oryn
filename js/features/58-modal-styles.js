@@ -34,8 +34,7 @@ window.SCModals = (function () {
     var rim = 'inset 1.5px 1.5px 1px -.5px rgba(255,255,255,.95),inset -1.5px -1.5px 1px -.5px rgba(255,255,255,.65),inset 0 0 0 .5px rgba(255,255,255,.35),inset 0 0 0 2px rgba(255,255,255,.1),inset -3px -4px 8px -4px rgba(40,60,100,.3),0 1px 1px rgba(0,0,0,.18),inset 0 0 16px rgba(255,255,255,.18),inset 0 -12px 26px -14px rgba(255,255,255,.5),0 2px 6px rgba(0,0,0,.14),0 18px 50px rgba(0,0,0,.35)';
     /* dark rim where the edge turns away, then a tight contact shadow and two softer, wider ones */
     var cast = ',inset 0 0 3px rgba(15,30,60,.28),calc(var(--sx,1) * 1px) 2px 3px rgba(10,25,55,.2),calc(var(--sx,1) * 6px) 10px 18px -8px rgba(10,25,55,.32),calc(var(--sx,1) * 16px) 30px 50px -20px rgba(10,25,55,.4)';
-    /* a sharp glint inside a wide bloom at the pointer, plus a bounce of light in the far corner */
-    var shine = 'linear-gradient(115deg,transparent calc(var(--gx,20%) - 16%),rgba(255,255,255,.11) calc(var(--gx,20%) - 4%),rgba(255,255,255,.03) var(--gx,20%),rgba(255,255,255,.08) calc(var(--gx,20%) + 3%),transparent calc(var(--gx,20%) + 9%)),radial-gradient(110px circle at var(--gx,20%) var(--gy,0%),rgba(255,255,255,.16),transparent 70%),radial-gradient(340px circle at var(--gx,20%) var(--gy,0%),rgba(255,255,255,.09),transparent 70%),radial-gradient(120% 70% at 100% 100%,rgba(255,255,255,.16),transparent 55%),linear-gradient(135deg,rgba(255,255,255,.14),transparent 22%,transparent 80%,rgba(255,255,255,.08))';
+    var shine = 'linear-gradient(transparent,transparent)';   // no moving or sweeping reflection, only the lit edges
     var s = document.createElement('style'); s.id = 'scModalsCss';
     s.textContent =
       /* a blurred overlay would hide the page from the modal's own backdrop-filter, so only dim */
@@ -474,35 +473,6 @@ window.SCModals = (function () {
       mo.observe(document.body, { childList: true, subtree: true });
     }
   }
-  /* the reflection follows the pointer or finger */
-  function glint(e) {
-    if (!document.body.hasAttribute('data-sc-modal') || !e.target.closest) return;
-    var bar = e.target.closest('.sc-plated');
-    var box = bar ? bar._scPlate : e.target.closest(FIT);
-    if (!box) return;
-    var r = box.getBoundingClientRect();
-    box.style.setProperty('--gx', Math.round(e.clientX - r.left) + 'px');
-    box.style.setProperty('--gy', Math.round(e.clientY - r.top) + 'px');
-  }
-  document.addEventListener('pointermove', glint, { passive: true });
-  document.addEventListener('pointerdown', glint, { passive: true });
-  /* tilting the device moves the reflection, like light staying put while the glass turns */
-  var tiltAt = 0, lastX = null, lastY = null;
-  function tilt(e) {
-    if (e.gamma == null || document.hidden || document.body.getAttribute('data-sc-modal') !== 'glass') return;
-    var now = Date.now();
-    if (now - tiltAt < 66) return;
-    var x = Math.max(0, Math.min(100, Math.round(50 + e.gamma * 1.6))), y = Math.max(0, Math.min(100, Math.round((e.beta - 40) * 1.6 + 25)));
-    if (lastX !== null && Math.abs(x - lastX) + Math.abs(y - lastY) < 3) return;
-    tiltAt = now; lastX = x; lastY = y;
-    document.querySelectorAll(FIT + ',.sc-plate').forEach(function (b) {
-      if (!b.offsetWidth) return;
-      b.style.setProperty('--gx', x + '%'); b.style.setProperty('--gy', y + '%');
-      /* the shadow falls away from wherever the light now is */
-      b.style.setProperty('--sx', ((50 - x) / 30).toFixed(2));
-    });
-  }
-  window.addEventListener('deviceorientation', tilt, { passive: true });
   /* a touch sends light spreading through the pane. It is drawn over the pane, never inside it */
   function ripple(e) {
     if (document.body.getAttribute('data-sc-modal') !== 'glass' || !e.target.closest) return;
