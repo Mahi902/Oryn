@@ -297,7 +297,7 @@ window.SCModals = (function () {
   }
   /* displacement map for a rounded rectangle: flat in the middle, bending harder towards the rim */
   function mapFor(w, h, rt, rb) {
-    var k = .5, cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
+    var k = w * h > 500000 ? .6 : 1, cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
     var c = document.createElement('canvas'); c.width = cw; c.height = ch;
     var x = c.getContext('2d'), img = x.createImageData(cw, ch), d = img.data;
     var bezel = Math.min(34, w / 4, h / 4);
