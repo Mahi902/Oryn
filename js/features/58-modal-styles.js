@@ -10,7 +10,7 @@ window.SCModals = (function () {
   /* floating surfaces outside the modals that follow the same choice */
   var BANNERS = '#tipBox,#collabBanner,.sc-top-banner,.scctl-banner,.snippet-toolbar';
   /* menus and popups. PLATES have children that need their own material or must not be trapped, so theirs sits on ::before */
-  var FLOATS = ['.wcm-submenu,.ctx-popup,#tableCtxMenu,#recCardDropdown,#recDocMenuSheet,:is(#hrNavMenu,#imgNavMenu,#tableNavMenu,#linkNavMenu,#textNavMenu,#bannerNavMenu,#formNavMenu,#latexNavMenu) .hrnav-panel', '.ew-pop', '#insertDropdown', '#formatBlockDropdown', '#pageIndicator', '.add-page-btn:not(.apb-open)', '#viewingFab', '#inkTraceFab', '#tbxPanel', '#inkTracePanel', '#grammarSugBox', '.sc-chat-float', '.snippet-panel'];
+  var FLOATS = ['.wcm-submenu,.ctx-popup,#tableCtxMenu,#recCardDropdown,#recDocMenuSheet,:is(#hrNavMenu,#imgNavMenu,#tableNavMenu,#linkNavMenu,#textNavMenu,#bannerNavMenu,#formNavMenu,#latexNavMenu) .hrnav-panel', '.ew-pop', '#insertDropdown', '#formatBlockDropdown', '#pageIndicator', '.add-page-btn:not(.apb-open)', '.sidebar.sb-fw', '#viewingFab', '#inkTraceFab', '#tbxPanel', '#inkTracePanel', '#grammarSugBox', '.sc-chat-float', '.snippet-panel'];
   var PLATES = ['.win-ctx-menu', '.ew'];
   var TOASTS = '#toastStack .toast';
   var FIT = [BOXES, BANNERS, TOASTS, '.expand-btn', '.sc-plate'].concat(FLOATS, PLATES).join(',');
@@ -87,6 +87,9 @@ window.SCModals = (function () {
       F + ':is(' + BANNERS + ',#_sc){-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5)}' +
       G + ':is(' + BANNERS + ',#_sc){margin:4px 8px 0;border-radius:16px;background-image:' + shine + '!important;background-color:hsl(var(--sc-h,210) calc(79% * var(--sc-s,1)) calc(36% + var(--sc-l,0%)) / .78)!important;box-shadow:' + rim.replace('0 18px 50px rgba(0,0,0,.35)', '0 6px 18px rgba(0,0,0,.22)') + '!important;-webkit-backdrop-filter:blur(8px) saturate(1.8);backdrop-filter:blur(8px) saturate(1.8) var(--sc-refract,)}' +
       floatCss(B, F, G, shine, rim) +
+      /* a section pulled out of the sidebar is a floating pane (FLOATS); its header stays part of it */
+      B + '.sidebar.sb-fw .aw-header{background:transparent!important;border-color:transparent!important;box-shadow:none!important}' +
+      B + '.sidebar.sb-fw .aw-header:hover{background:var(--sc-well,rgba(90,105,130,.10))!important}' +
       /* the Insert menu's sticky header and tabs are solid by default */
       B + '#insertDropdown :is(.ew-seg,.forms-dd-back,.dd-expand-sticky){background:var(--ui-card)!important;box-shadow:none!important;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}' +
       /* notifications keep their accent or danger colour, as tinted material */
