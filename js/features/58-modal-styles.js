@@ -457,12 +457,98 @@ window.SCModals = (function () {
     bars().forEach(function (b) { b.classList.remove('sc-chrome-bar', 'sc-plated', 'sc-first', 'sc-last'); if (b._scPlate) { b._scPlate.remove(); b._scPlate = null; } });
     document.body.style.removeProperty('--sc-chrome');
   }
+  /* ── everything else ──
+     No list to keep up to date: any solid surface that is not the document gets the chosen material, so
+     features added later follow the choice by themselves. The fill keeps its own colour, only see-through.
+     To keep something solid, give it (or a parent) data-sc-solid */
+  var KEEP = '#editorArea,#docTitle,.sc-page,[contenteditable="true"],.page-header,.page-footer,#slidesPageCanvas,#slidesCanvasWrap,.slides-thumb,.pgx-thumb,.c-page-thumb,.scf-thumb,.tbl-preview,.rdms-preview-canvas-wrap,.rdms-doc-preview,.rdms-preview-thumb,.link-preview-box,.olcust-preview-box,.fw-image-preview,.sm-preview-img,.smd-stage,.sc-plate,#toastStack,[data-sc-solid]';
+  var SKIP = /^(HTML|BODY|IMG|CANVAS|VIDEO|IFRAME|SVG|PATH|OPTION|OPTGROUP|SCRIPT|STYLE|LINK|BR|HR|PROGRESS)$/i;
+  var SMALL = /swatch|colou?r|knob|thumb|track|slider|switch|toggle|progress|(^|[-_ ])(dot|fill|sw)([-_ ]|$)/i;
+  var autoMo = null, dirty = [], autoQueued = 0;
+
+  function autoCss() {
+    if (document.getElementById('scAutoCss')) return;
+    var s = document.createElement('style'); s.id = 'scAutoCss';
+    s.textContent = 'body[data-sc-modal] [data-sc-auto][data-sc-auto]{background-color:var(--sc-auto)!important}' +
+      'body[data-sc-modal="blur"] [data-sc-auto="float"][data-sc-auto]{-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4)}' +
+      'body[data-sc-modal="glass"] [data-sc-auto="float"][data-sc-auto]{-webkit-backdrop-filter:blur(8px) saturate(1.8);backdrop-filter:blur(8px) saturate(1.8)}';
+    document.head.appendChild(s);
+  }
+  function seeThrough(e) {
+    if (SKIP.test(e.nodeName) || e.ownerSVGElement || e.closest(KEEP)) return null;
+    if (e.matches('input[type="checkbox"],input[type="radio"],input[type="range"],input[type="color"]')) return null;
+    if (e.style.backgroundColor && !e.firstElementChild && !e.textContent.trim()) return null;   // a colour swatch
+    var w = e.offsetWidth, h = e.offsetHeight;
+    if (w < 24 || h < 20 || SMALL.test((e.getAttribute('class') || '') + ' ' + e.id)) return null;
+    var cs = getComputedStyle(e);
+    if (cs.backgroundImage !== 'none') return null;
+    var m = /^rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)$/.exec(cs.backgroundColor);
+    if (!m || (m[4] !== undefined && +m[4] < .85)) return null;                     // already see-through
+    var lo = Math.min(m[1], m[2], m[3]), hi = Math.max(m[1], m[2], m[3]);
+    var tinted = hi - lo > 60;                                                      // accent and danger colours stay strong
+    var pos = cs.position, float = pos === 'fixed' || pos === 'absolute';
+    /* a blur would trap fixed menus inside the element, so only add it where there are none */
+    if (float && [].some.call(e.querySelectorAll('*'), function (c) { return getComputedStyle(c).position === 'fixed'; })) float = false;
+    var a = tinted ? .78 : float ? .68 : pos === 'sticky' ? .82 : document.body.classList.contains('dark') ? .3 : .4;
+    return { kind: float ? 'float' : 'flat', colour: 'rgba(' + m[1] + ',' + m[2] + ',' + m[3] + ',' + a + ')' };
+  }
+  function sweep() {
+    autoQueued = 0;
+    if (!autoMo) return;
+    var list = [], seen = new Set();
+    dirty.splice(0).forEach(function (d) {
+      if (!d.node.isConnected) return;
+      var add = function (e) { if (!seen.has(e)) { seen.add(e); list.push(e); } };
+      add(d.node);
+      if (d.deep) [].forEach.call(d.node.querySelectorAll('*'), add);
+    });
+    if (!list.length) return;
+    /* read the colours as they are without this pass, with transitions held still */
+    var still = document.createElement('style');
+    still.textContent = '*,*::before,*::after{transition:none!important}';
+    document.head.appendChild(still);
+    list.forEach(function (e) { if (e.hasAttribute('data-sc-auto')) e.removeAttribute('data-sc-auto'); });
+    var found = list.map(seeThrough);
+    list.forEach(function (e, i) {
+      var f = found[i];
+      if (!f) return;
+      e.style.setProperty('--sc-auto', f.colour);
+      e.setAttribute('data-sc-auto', f.kind);
+    });
+    void document.body.offsetWidth;
+    still.remove();
+    autoMo.takeRecords();   // our own style writes are not changes to react to
+  }
+  function mark(node, deep) {
+    if (node.nodeType !== 1 || (node !== document.body && node.closest(KEEP))) return;
+    dirty.push({ node: node, deep: deep });
+    if (!autoQueued) autoQueued = setTimeout(sweep, 60);
+  }
+  function autoStart() {
+    autoCss();
+    if (!autoMo) {
+      autoMo = new MutationObserver(function (ms) {
+        ms.forEach(function (m) {
+          if (m.type === 'childList') [].forEach.call(m.addedNodes, function (n) { mark(n, true); });
+          else mark(m.target, m.attributeName !== 'style');     // opening or selecting changes what is inside too
+        });
+      });
+      autoMo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'open', 'hidden'] });
+    }
+    mark(document.body, true);
+  }
+  function autoStop() {
+    if (autoMo) { autoMo.disconnect(); autoMo = null; }
+    dirty.length = 0;
+    document.querySelectorAll('[data-sc-auto]').forEach(function (e) { e.removeAttribute('data-sc-auto'); e.style.removeProperty('--sc-auto'); });
+  }
   function sync() {
     if (!document.body) return;
     var v = active();
     if (v === 'default') document.body.removeAttribute('data-sc-modal');
     else { style(); document.body.setAttribute('data-sc-modal', v); }
     if (v === 'default') dropBars(); else { watchBars(); layout(); }
+    if (v === 'default') autoStop(); else autoStart();
     if (v !== 'glass') { if (mo) { mo.disconnect(); mo = null; } document.querySelectorAll(FIT).forEach(fit); return; }
     refit();
     if (!mo) {
