@@ -426,6 +426,21 @@ window.SCModals = (function () {
   }
   document.addEventListener('pointermove', glint, { passive: true });
   document.addEventListener('pointerdown', glint, { passive: true });
+  /* tilting the device moves the reflection, like light staying put while the glass turns */
+  var tiltAt = 0, lastX = null, lastY = null;
+  function tilt(e) {
+    if (e.gamma == null || document.hidden || document.body.getAttribute('data-sc-modal') !== 'glass') return;
+    var now = Date.now();
+    if (now - tiltAt < 66) return;
+    var x = Math.max(0, Math.min(100, Math.round(50 + e.gamma * 1.6))), y = Math.max(0, Math.min(100, Math.round((e.beta - 40) * 1.6 + 25)));
+    if (lastX !== null && Math.abs(x - lastX) + Math.abs(y - lastY) < 3) return;
+    tiltAt = now; lastX = x; lastY = y;
+    document.querySelectorAll(FIT + ',.sc-plate').forEach(function (b) {
+      if (!b.offsetWidth) return;
+      b.style.setProperty('--gx', x + '%'); b.style.setProperty('--gy', y + '%');
+    });
+  }
+  window.addEventListener('deviceorientation', tilt, { passive: true });
   if (reduced.addEventListener) reduced.addEventListener('change', sync);
 
   function card(s) {
