@@ -283,6 +283,14 @@ window.SCModals = (function () {
       'body.dark[data-sc-modal="glass"] ' + items + ',body.dark[data-sc-modal="glass"] ' + tools + '{border-color:rgba(255,255,255,.26)!important}';
   }
 
+  /* how far a ray shifts through a rounded bevel of glass (index 1.5), t = 0 where the face turns
+     flat and 1 at the very rim. The slope of the bevel gives the angle of incidence, Snell's law the
+     angle inside, and the difference is the bend. Scaled so the rim is 1 */
+  function snell(t) {
+    var u = Math.min(.985, t), slope = Math.pow(u, 3) / Math.pow(1 - Math.pow(u, 4), .75);
+    var i = Math.atan(slope), bend = Math.tan(i - Math.asin(Math.sin(i) / 1.5));
+    return Math.min(1, bend / .85);
+  }
   /* displacement map for a rounded rectangle: flat in the middle, bending harder towards the rim */
   function mapFor(w, h, rt, rb) {
     var k = .5, cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
@@ -296,7 +304,7 @@ window.SCModals = (function () {
       if (qx > 0 && qy > 0) { var len = Math.hypot(qx, qy); nx = qx / len; ny = qy / len; inside = r - len; }
       else if (qx > qy) { nx = 1; inside = r - qx; }
       else { ny = 1; inside = r - qy; }
-      var t = 1 - Math.min(1, Math.max(0, inside) / bezel), m = .35 * t * t + .65 * (1 - Math.sqrt(Math.max(0, 1 - t * t * .985))), o = (j * cw + i) * 4;
+      var t = 1 - Math.min(1, Math.max(0, inside) / bezel), m = snell(t), o = (j * cw + i) * 4;
       d[o] = 128 - (px < 0 ? -nx : nx) * m * 127;
       d[o + 1] = 128 - (py < 0 ? -ny : ny) * m * 127;
       d[o + 2] = 128; d[o + 3] = 255;
