@@ -13,7 +13,7 @@ window.SCModals = (function () {
   var FLOATS = ['.wcm-submenu,.ctx-popup,#tableCtxMenu,#recCardDropdown,#recDocMenuSheet,:is(#hrNavMenu,#imgNavMenu,#tableNavMenu,#linkNavMenu,#textNavMenu,#bannerNavMenu,#formNavMenu,#latexNavMenu) .hrnav-panel', '.ew-pop', '#insertDropdown', '#formatBlockDropdown', '#pageIndicator', '.add-page-btn:not(.apb-open)', '#viewingFab', '#inkTraceFab', '#tbxPanel', '#inkTracePanel', '#grammarSugBox', '.sc-chat-float', '.snippet-panel'];
   var PLATES = ['.win-ctx-menu', '.ew'];
   var TOASTS = '#toastStack .toast';
-  var FIT = [BOXES, BANNERS, TOASTS].concat(FLOATS, PLATES).join(',');
+  var FIT = [BOXES, BANNERS, TOASTS, '.expand-btn'].concat(FLOATS, PLATES).join(',');
   var NS = 'http://www.w3.org/2000/svg';
   /* only Chromium runs an SVG filter inside backdrop-filter; others get the glass without the bending */
   var CAN_BEND = /Chrome|Chromium/.test(navigator.userAgent);
@@ -148,6 +148,8 @@ window.SCModals = (function () {
       /* unavailable buttons still read as glass, only dimmer */
       G + ':is(.mbtn,.sc-btn,#_sc#_sc):disabled{opacity:.6!important}' +
       buttonCss(G) +
+      /* buttons are cut from the same glass: the same lit corners and shaded thickness as the panes */
+      G + ':is(.mbtn,.sc-btn,.snippet-panel-btn,.expand-btn,.scf-btn,#_sc#_sc#_sc){box-shadow:inset 1.5px 1.5px 1px -.5px rgba(255,255,255,.95),inset -1.5px -1.5px 1px -.5px rgba(255,255,255,.6),inset -2px -3px 6px -3px rgba(20,35,70,.35),0 1px 1px rgba(0,0,0,.18),0 4px 12px rgba(0,0,0,.18)!important}' +
       stashCss(G) +
       /* a dialog condenses into place: slightly small and soft, then past full size and back */
       '@keyframes scGlassIn{0%{scale:.86;opacity:0;filter:blur(7px)}55%{scale:1.025;opacity:1;filter:blur(0)}78%{scale:.992}100%{scale:1}}' +
@@ -157,7 +159,7 @@ window.SCModals = (function () {
       G + ':is(.mbtn,.sc-btn,.action-btn,.snippet-panel-btn,.expand-btn,.collapse-btn,.scf-btn,.tbtn,#_sc#_sc):active:not(:disabled){scale:.94;filter:brightness(1.18) saturate(1.2);transition-duration:.08s}' +
       '@media (prefers-reduced-motion:reduce){' + G + ':is(.mbtn,.sc-btn,.action-btn,.expand-btn,.tbtn,#_sc#_sc):active{scale:none}}' +
       /* the sidebar's expand pill floats over the page, so it also blurs what is under it */
-      G + '.expand-btn{border:1px solid rgba(255,255,255,.45);border-radius:999px;-webkit-backdrop-filter:blur(8px) saturate(1.8);backdrop-filter:blur(8px) saturate(1.8)}' +
+      G + '.expand-btn{border:1px solid rgba(255,255,255,.45);border-radius:999px;-webkit-backdrop-filter:blur(4px) saturate(1.8);backdrop-filter:var(--sc-refract,) blur(2px) saturate(1.9) brightness(1.06)}' +
       modalFieldCss(G) +
       panelCss(G) +
       memberCss(G) +
