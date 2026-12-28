@@ -441,6 +441,22 @@ window.SCModals = (function () {
     });
   }
   window.addEventListener('deviceorientation', tilt, { passive: true });
+  /* a touch sends light spreading through the pane. It is drawn over the pane, never inside it */
+  function ripple(e) {
+    if (document.body.getAttribute('data-sc-modal') !== 'glass' || !e.target.closest) return;
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var bar = e.target.closest('.sc-plated');
+    var box = bar ? bar._scPlate : e.target.closest(FIT);
+    if (!box || !box.animate) return;
+    var r = box.getBoundingClientRect(), clip = document.createElement('div'), dot = document.createElement('div');
+    clip.setAttribute('data-undo-ignore', ''); clip.setAttribute('aria-hidden', 'true');
+    clip.style.cssText = 'position:fixed;overflow:hidden;pointer-events:none;z-index:2147483000;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;border-radius:' + getComputedStyle(box).borderRadius;
+    dot.style.cssText = 'position:absolute;width:220px;height:220px;border-radius:50%;left:' + (e.clientX - r.left - 110) + 'px;top:' + (e.clientY - r.top - 110) + 'px;background:radial-gradient(circle,rgba(255,255,255,.42),rgba(255,255,255,.16) 40%,transparent 70%)';
+    clip.appendChild(dot); document.body.appendChild(clip);
+    var a = dot.animate([{ transform: 'scale(.15)', opacity: 1 }, { transform: 'scale(1.5)', opacity: 0 }], { duration: 550, easing: 'cubic-bezier(.2,.7,.3,1)' });
+    a.onfinish = a.oncancel = function () { clip.remove(); };
+  }
+  document.addEventListener('pointerdown', ripple, { passive: true });
   if (reduced.addEventListener) reduced.addEventListener('change', sync);
 
   function card(s) {
