@@ -149,6 +149,7 @@ window.SCModals = (function () {
         'box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 2px 8px rgba(0,0,0,.28)!important;color:#eef1f6!important}' +
       /* unavailable buttons still read as glass, only dimmer */
       G + ':is(.mbtn,.sc-btn,#_sc#_sc):disabled{opacity:.6!important}' +
+      fieldCss(B) +
       blurControls([buttonCss, chatCss, memberCss, panelCss, modalFieldCss, stashCss], G) +
       F + '.expand-btn{-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4)}' +
       buttonCss(G) +
@@ -196,6 +197,15 @@ window.SCModals = (function () {
   }
 
   /* every other filled button, in the sidebar, bars, modals and panels. Colour swatches, menu rows and drop zones stay as they are */
+  /* anything you type into or open a list from is see-through in both styles. Only the fill and border
+     colour change, so arrows and icons drawn as background images stay. The document is left alone */
+  function fieldCss(B) {
+    var f = ':is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="color"],[type="file"],[type="button"],[type="submit"],[type="hidden"]),select,textarea,' +
+      '.font-chooser-btn,#formatBlockBtn,#fontSize,.aw-dropdown,.sc-part-search-wrap,#_sc#_sc#_sc#_sc):not(#editorArea *,#docTitle,.fp-hidden)';
+    return B + f + '{background-color:rgba(255,255,255,.34)!important;border-color:rgba(255,255,255,.65)!important}' +
+      'body.dark[data-sc-modal] ' + f + '{background-color:rgba(255,255,255,.09)!important;border-color:rgba(255,255,255,.22)!important}' +
+      'body.dark[data-sc-modal] :is(select option,select optgroup){background-color:#1c1f27}';
+  }
   /* Blur restyles the same controls as Glass, so the choice covers the whole editor either way. The
      rules are Glass's own, flattened to frost: no sheen, no rim, no shadow */
   function blurControls(fns, G) {
