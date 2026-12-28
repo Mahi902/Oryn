@@ -44,7 +44,7 @@ window.SCModals = (function () {
       G + veil + '{background:rgba(8,12,22,.14)!important}' +
       'body.dark[data-sc-modal="glass"] ' + veil + '{background:rgba(0,0,0,.3)!important}' +
       G + box + '{background:' + shine + ',rgba(255,255,255,.3)!important;border:1px solid rgba(255,255,255,.45)!important;box-shadow:' + rim + '!important;' +
-        '-webkit-backdrop-filter:blur(7px) saturate(1.8);backdrop-filter:var(--sc-refract,) blur(2px) saturate(1.9) brightness(1.06)}' +
+        '-webkit-backdrop-filter:blur(7px) saturate(1.8);backdrop-filter:blur(2px) saturate(1.9) brightness(1.06) var(--sc-refract,)}' +
       'body.dark[data-sc-modal="glass"] ' + box + '{background:' + shine + ',rgba(16,18,24,.54)!important;border-color:rgba(255,255,255,.22)!important;--ui-muted:#d3d8e2}' +
       /* inner surfaces let the material through */
       B + box + '{--ui-card:rgba(255,255,255,.45);--ui-chip:rgba(120,130,150,.18);--ui-card-g:rgba(255,255,255,.3);--ui-divider:rgba(60,70,90,.18)}' +
@@ -59,7 +59,7 @@ window.SCModals = (function () {
       'body.dark[data-sc-modal="blur"] #sidebar.sidebar{background:rgba(24,26,32,.62)!important}' +
       /* glass floats as its own pane, so the rim has edges to bend */
       G + '#sidebar.sidebar:not(.collapsed){margin:8px 0 8px 8px;width:247px;min-width:247px;border-radius:22px}' +
-      G + '#sidebar.sidebar:not(.collapsed){background:' + shine + ',rgba(255,255,255,.4)!important;border:1px solid rgba(255,255,255,.55)!important;box-shadow:' + rim + '!important;-webkit-backdrop-filter:blur(7px) saturate(1.8);backdrop-filter:var(--sc-refract,) blur(2px) saturate(1.9) brightness(1.06)}' +
+      G + '#sidebar.sidebar:not(.collapsed){background:' + shine + ',rgba(255,255,255,.4)!important;border:1px solid rgba(255,255,255,.55)!important;box-shadow:' + rim + '!important;-webkit-backdrop-filter:blur(7px) saturate(1.8);backdrop-filter:blur(2px) saturate(1.9) brightness(1.06) var(--sc-refract,)}' +
       'body.dark[data-sc-modal="glass"] #sidebar.sidebar:not(.collapsed){background:' + shine + ',rgba(16,18,24,.55)!important;border-color:rgba(255,255,255,.22)!important;--ui-muted:#d3d8e2}' +
       /* Top bar and toolbar: the material is a separate plate behind each bar. A backdrop-filter on the bar
          itself would trap and clip the fixed dropdowns inside it. --sc-chrome is the height of all the bars. */
@@ -73,7 +73,7 @@ window.SCModals = (function () {
       '.sc-plate{position:fixed;z-index:196;pointer-events:none;box-sizing:border-box}.sc-plate.sc-top{z-index:199}' +
       F + '.sc-plate{background:rgba(255,255,255,.62);border-bottom:1px solid rgba(120,130,150,.22);-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5)}' +
       'body.dark[data-sc-modal="blur"] .sc-plate{background:rgba(24,26,32,.62)}' +
-      G + '.sc-plate{border-radius:18px;background:' + shine + ',rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.55);box-shadow:' + rim.replace('0 18px 50px rgba(0,0,0,.35)', '0 6px 18px rgba(0,0,0,.22)') + ';-webkit-backdrop-filter:blur(7px) saturate(1.8);backdrop-filter:var(--sc-refract,) blur(9px) saturate(1.8) brightness(1.04)}' +
+      G + '.sc-plate{border-radius:18px;background:' + shine + ',rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.55);box-shadow:' + rim.replace('0 18px 50px rgba(0,0,0,.35)', '0 6px 18px rgba(0,0,0,.22)') + ';-webkit-backdrop-filter:blur(7px) saturate(1.8);backdrop-filter:blur(9px) saturate(1.8) brightness(1.04) var(--sc-refract,)}' +
       'body.dark[data-sc-modal="glass"] .sc-plate{background:' + shine + ',rgba(16,18,24,.68);border-color:rgba(255,255,255,.22)}' +
       /* the toolbar's scroll arrows fade into a solid colour that the plate no longer has */
       B + '.ew-tbarrow{z-index:198;background:linear-gradient(270deg,rgba(255,255,255,.92) 45%,transparent)!important;border-radius:0 18px 18px 0}' +
@@ -84,7 +84,7 @@ window.SCModals = (function () {
       /* banners keep their accent colour, as tinted material */
       B + ':is(' + BANNERS + ',#_sc){background:hsl(var(--sc-h,210) calc(79% * var(--sc-s,1)) calc(36% + var(--sc-l,0%)) / .84)!important}' +
       F + ':is(' + BANNERS + ',#_sc){-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5)}' +
-      G + ':is(' + BANNERS + ',#_sc){margin:4px 8px 0;border-radius:16px;background-image:' + shine + '!important;background-color:hsl(var(--sc-h,210) calc(79% * var(--sc-s,1)) calc(36% + var(--sc-l,0%)) / .78)!important;box-shadow:' + rim.replace('0 18px 50px rgba(0,0,0,.35)', '0 6px 18px rgba(0,0,0,.22)') + '!important;-webkit-backdrop-filter:blur(8px) saturate(1.8);backdrop-filter:var(--sc-refract,) blur(8px) saturate(1.8)}' +
+      G + ':is(' + BANNERS + ',#_sc){margin:4px 8px 0;border-radius:16px;background-image:' + shine + '!important;background-color:hsl(var(--sc-h,210) calc(79% * var(--sc-s,1)) calc(36% + var(--sc-l,0%)) / .78)!important;box-shadow:' + rim.replace('0 18px 50px rgba(0,0,0,.35)', '0 6px 18px rgba(0,0,0,.22)') + '!important;-webkit-backdrop-filter:blur(8px) saturate(1.8);backdrop-filter:blur(8px) saturate(1.8) var(--sc-refract,)}' +
       floatCss(B, F, G, shine, rim) +
       /* the Insert menu's sticky header and tabs are solid by default */
       B + '#insertDropdown :is(.ew-seg,.forms-dd-back,.dd-expand-sticky){background:var(--ui-card)!important;box-shadow:none!important;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}' +
@@ -92,7 +92,7 @@ window.SCModals = (function () {
       B + '#toastStack .toast{--tint:var(--ui-accent);background:color-mix(in srgb,var(--tint) 82%,transparent)!important;border:1px solid rgba(255,255,255,.28)}' +
       B + '#toastStack .toast.error{--tint:var(--ui-danger)}' +
       F + '#toastStack .toast{-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5)}' +
-      G + '#toastStack .toast{background-image:' + shine + '!important;background-color:color-mix(in srgb,var(--tint) 74%,transparent)!important;box-shadow:' + rim.replace('0 18px 50px rgba(0,0,0,.35)', '0 6px 18px rgba(0,0,0,.22)') + '!important;-webkit-backdrop-filter:blur(8px) saturate(1.8);backdrop-filter:var(--sc-refract,) blur(8px) saturate(1.8)}' +
+      G + '#toastStack .toast{background-image:' + shine + '!important;background-color:color-mix(in srgb,var(--tint) 74%,transparent)!important;box-shadow:' + rim.replace('0 18px 50px rgba(0,0,0,.35)', '0 6px 18px rgba(0,0,0,.22)') + '!important;-webkit-backdrop-filter:blur(8px) saturate(1.8);backdrop-filter:blur(8px) saturate(1.8) var(--sc-refract,)}' +
       /* Theme, Toggles and Modals panels: the parts that were still solid */
       B + ':is(#scThemePanel,#scTogglesPanel,#scModalsPanel) .stg-stage{background:var(--ui-card-g)!important}' +
       /* bars: fit inside their margins, and the top bar and toolbar read as one pane */
@@ -159,7 +159,7 @@ window.SCModals = (function () {
       G + ':is(.mbtn,.sc-btn,.action-btn,.snippet-panel-btn,.expand-btn,.collapse-btn,.scf-btn,.tbtn,#_sc#_sc):active:not(:disabled){scale:.94;filter:brightness(1.18) saturate(1.2);transition-duration:.08s}' +
       '@media (prefers-reduced-motion:reduce){' + G + ':is(.mbtn,.sc-btn,.action-btn,.expand-btn,.tbtn,#_sc#_sc):active{scale:none}}' +
       /* the sidebar's expand pill floats over the page, so it also blurs what is under it */
-      G + '.expand-btn{border:1px solid rgba(255,255,255,.45);border-radius:999px;-webkit-backdrop-filter:blur(4px) saturate(1.8);backdrop-filter:var(--sc-refract,) blur(2px) saturate(1.9) brightness(1.06)}' +
+      G + '.expand-btn{border:1px solid rgba(255,255,255,.45);border-radius:999px;-webkit-backdrop-filter:blur(4px) saturate(1.8);backdrop-filter:blur(2px) saturate(1.9) brightness(1.06) var(--sc-refract,)}' +
       modalFieldCss(G) +
       panelCss(G) +
       memberCss(G) +
@@ -169,7 +169,7 @@ window.SCModals = (function () {
       '.smd-pane{width:70%;height:56px;border-radius:18px;box-sizing:border-box}' +
       '.smd-default{background:var(--ui-shell);border:1px solid var(--ui-line)}' +
       '.smd-blur{background:rgba(255,255,255,.45);-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}' +
-      '.smd-glass{background:linear-gradient(135deg,rgba(255,255,255,.3),transparent 40%,rgba(255,255,255,.14));border:1px solid rgba(255,255,255,.55);box-shadow:' + rim + ';-webkit-backdrop-filter:blur(2px) saturate(1.6);backdrop-filter:var(--sc-refract,) blur(.5px) saturate(1.6)}';
+      '.smd-glass{background:linear-gradient(135deg,rgba(255,255,255,.3),transparent 40%,rgba(255,255,255,.14));border:1px solid rgba(255,255,255,.55);box-shadow:' + rim + ';-webkit-backdrop-filter:blur(2px) saturate(1.6);backdrop-filter:blur(.5px) saturate(1.6) var(--sc-refract,)}';
     document.head.appendChild(s);
   }
 
@@ -185,7 +185,7 @@ window.SCModals = (function () {
       B + plate + '::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;box-sizing:border-box}' +
       each(F, 'background:rgba(255,255,255,.7)!important;border:1px solid rgba(120,130,150,.22);box-shadow:0 10px 30px rgba(0,0,0,.24);-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4)') +
       each(D('blur'), 'background:rgba(24,26,32,.68)!important;border-color:rgba(255,255,255,.12)') +
-      each(G, 'background:' + shine + ',rgba(255,255,255,.56)!important;border:1px solid rgba(255,255,255,.55)!important;box-shadow:' + lift + '!important;-webkit-backdrop-filter:blur(9px) saturate(1.8);backdrop-filter:var(--sc-refract,) blur(8px) saturate(1.8) brightness(1.04)') +
+      each(G, 'background:' + shine + ',rgba(255,255,255,.56)!important;border:1px solid rgba(255,255,255,.55)!important;box-shadow:' + lift + '!important;-webkit-backdrop-filter:blur(9px) saturate(1.8);backdrop-filter:blur(8px) saturate(1.8) brightness(1.04) var(--sc-refract,)') +
       each(D('glass'), 'background:' + shine + ',rgba(16,18,24,.68)!important;border-color:rgba(255,255,255,.22)!important') +
       /* headers and rows inside these menus let the material through */
       B + all + ' :is(.hrnav-header,.hrnav-footer,.rdms-titlebar){background:transparent!important;border-color:var(--ui-divider)!important}';
@@ -302,7 +302,30 @@ window.SCModals = (function () {
       d[o + 2] = 128; d[o + 3] = 255;
     }
     x.putImageData(img, 0, 0);
-    return { url: c.toDataURL(), bezel: bezel };
+    var url = c.toDataURL();
+    return { url: url, spec: specFor(w, h, rt, rb), bezel: bezel };
+  }
+  /* light caught on the curved edge: strongest where the edge faces the light (top left) or faces
+     straight away from it, fading along the sides. Full resolution, so the line stays fine */
+  function specFor(w, h, rt, rb) {
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var x = c.getContext('2d'), img = x.createImageData(w, h), d = img.data;
+    for (var j = 0; j < h; j++) for (var i = 0; i < w; i++) {
+      var px = i + .5 - w / 2, py = j + .5 - h / 2;
+      var r = Math.min(py < 0 ? rt : rb, w / 2, h / 2);
+      var qx = Math.abs(px) - (w / 2 - r), qy = Math.abs(py) - (h / 2 - r), nx = 0, ny = 0, inside;
+      if (qx > 0 && qy > 0) { var len = Math.hypot(qx, qy); nx = qx / len; ny = qy / len; inside = r - len; }
+      else if (qx > qy) { nx = 1; inside = r - qx; }
+      else { ny = 1; inside = r - qy; }
+      if (inside < 0 || inside > 14) continue;
+      var lit = (px < 0 ? -nx : nx) * -.6 + (py < 0 ? -ny : ny) * -.8;
+      var face = Math.pow(Math.abs(lit), 3) * (lit > 0 ? 1 : .7);
+      var line = Math.max(0, 1 - inside / 2), glow = Math.pow(1 - inside / 14, 3), o = (j * w + i) * 4;
+      d[o] = d[o + 1] = d[o + 2] = 255;
+      d[o + 3] = 255 * Math.min(1, line * (.2 + .8 * face) + glow * face * .28);
+    }
+    x.putImageData(img, 0, 0);
+    return c.toDataURL();
   }
   function filterFor(w, h, rt, rb) {
     var key = [w, h, rt, rb].join('_');
@@ -324,7 +347,9 @@ window.SCModals = (function () {
       add('feColorMatrix', { in: 'd' + c[0], type: 'matrix', values: c[2], result: c[0] });
     });
     add('feBlend', { in: 'r', in2: 'g', mode: 'screen', result: 'rg' });
-    add('feBlend', { in: 'rg', in2: 'b', mode: 'screen' });
+    add('feBlend', { in: 'rg', in2: 'b', mode: 'screen', result: 'lens' });
+    add('feImage', { href: map.spec, x: 0, y: 0, width: w, height: h, preserveAspectRatio: 'none', result: 'spec' });
+    add('feBlend', { in: 'spec', in2: 'lens', mode: 'screen' });
     svg.appendChild(f);
     return (made[key] = 'url(#' + id + ')');
   }
