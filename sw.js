@@ -6,7 +6,7 @@
 //    NEVER_CACHE  → Network-only (live data endpoints)
 // ============================================================
 
-const SHELL_CACHE = 'dwp-shell-v5993';
+const SHELL_CACHE = 'dwp-shell-v5994';
 const LIB_CACHE   = 'dwp-libs-v5800';
 // On-device sentence-prediction runtime (vendor/ai/*, ~30 MB). Kept in its own cache that is NOT
 // versioned with the shell, so a shell version bump never forces users to re-download it.
@@ -393,7 +393,7 @@ const OFFLINE_ASSETS = [
   'js/features/20-editor-widgets.js',
   'js/features/21-admin-google-login.js',
   'js/features/22-accent-and-toggles.js?v=388',
-  'js/features/58-modal-styles.js?v=393',
+  'js/features/58-modal-styles.js?v=394',
   'js/features/59-loaders.js?v=388',
   'js/features/23-textbox-overlay.js',
   'js/features/24-insert-modal-shell.js',

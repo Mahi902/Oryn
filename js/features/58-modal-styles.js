@@ -149,6 +149,7 @@ window.SCModals = (function () {
       /* unavailable buttons still read as glass, only dimmer */
       G + ':is(.mbtn,.sc-btn,#_sc#_sc):disabled{opacity:.6!important}' +
       fieldCss(B) +
+      solidCss(B) +
       blurControls([buttonCss, chatCss, memberCss, panelCss, modalFieldCss, stashCss], G) +
       F + '.expand-btn{-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4)}' +
       buttonCss(G) +
@@ -204,6 +205,19 @@ window.SCModals = (function () {
     return B + f + '{background-color:rgba(255,255,255,.34)!important;border-color:rgba(255,255,255,.65)!important}' +
       'body.dark[data-sc-modal] ' + f + '{background-color:rgba(255,255,255,.09)!important;border-color:rgba(255,255,255,.22)!important}' +
       'body.dark[data-sc-modal] :is(select option,select optgroup){background-color:#1c1f27}';
+  }
+  /* sections that were still painted solid, for both styles. Cards turn translucent; parts that stay
+     put while the rest scrolls under them also blur it, so nothing reads through */
+  function solidCss(B) {
+    var D = 'body.dark[data-sc-modal] ';
+    var card = ':is(.scf-ed-frame,.scf-sec,.scf-seg,.scf-picked,.mm-tools,.gm-tip,.lz-card,.pgmgr-stat,.aw-row,.aw-header,.bnr-layout-chip,.tbl-preview-wrap,' +
+      '.mp-res,.btn-preset-item,.hf-toolbar,.ph-info-box,.ask-chat,.tr-usage-wrap,.esx-pad,.cert-mdl-icon,.cpp-size-row,#_sc#_sc#_sc#_sc)';
+    var bar = ':is(.scf-ed-view,.split-modal-header,.split-modal-footer,.fc-url-swipe-front,#_sc#_sc#_sc#_sc)';
+    var frost = ';-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5)}';
+    return B + card + '{background:rgba(255,255,255,.34)!important}' + D + card + '{background:rgba(255,255,255,.07)!important}' +
+      B + bar + '{background:rgba(255,255,255,.4)!important' + frost + D + bar + '{background:rgba(20,24,34,.34)!important}' +
+      /* the swipe actions under the font link field stay hidden until the field is pulled aside */
+      B + '.fc-url-swipe-wrap:not(:has(>.fc-url-swipe-front:is(.dragging,[style*="translateX(-"]))) .fc-url-swipe-reveal{visibility:hidden}';
   }
   /* Blur restyles the same controls as Glass, so the choice covers the whole editor either way. The
      rules are Glass's own, flattened to frost: no sheen, no rim, no shadow */
