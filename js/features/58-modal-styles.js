@@ -13,7 +13,7 @@ window.SCModals = (function () {
   var FLOATS = ['.wcm-submenu,.ctx-popup,#tableCtxMenu,#recCardDropdown,#recDocMenuSheet,:is(#hrNavMenu,#imgNavMenu,#tableNavMenu,#linkNavMenu,#textNavMenu,#bannerNavMenu,#formNavMenu,#latexNavMenu) .hrnav-panel', '.ew-pop', '#insertDropdown', '#formatBlockDropdown', '#pageIndicator', '.add-page-btn:not(.apb-open)', '#viewingFab', '#inkTraceFab', '#tbxPanel', '#inkTracePanel', '#grammarSugBox', '.sc-chat-float', '.snippet-panel'];
   var PLATES = ['.win-ctx-menu', '.ew'];
   var TOASTS = '#toastStack .toast';
-  var FIT = [BOXES, BANNERS, TOASTS, '.expand-btn'].concat(FLOATS, PLATES).join(',');
+  var FIT = [BOXES, BANNERS, TOASTS, '.expand-btn', '.sc-plate'].concat(FLOATS, PLATES).join(',');
   var NS = 'http://www.w3.org/2000/svg';
   /* only Chromium runs an SVG filter inside backdrop-filter; others get the glass without the bending */
   var CAN_BEND = /Chrome|Chromium/.test(navigator.userAgent);
@@ -75,7 +75,7 @@ window.SCModals = (function () {
       '.sc-plate{position:fixed;z-index:196;pointer-events:none;box-sizing:border-box}.sc-plate.sc-top{z-index:199}' +
       F + '.sc-plate{background:rgba(255,255,255,.62);border-bottom:1px solid rgba(120,130,150,.22);-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5)}' +
       'body.dark[data-sc-modal="blur"] .sc-plate{background:rgba(24,26,32,.62)}' +
-      G + '.sc-plate{border-radius:18px;background:' + shine + ',rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.55);box-shadow:' + rim.replace('0 18px 50px rgba(0,0,0,.35)', '0 6px 18px rgba(0,0,0,.22)') + ';-webkit-backdrop-filter:blur(7px) saturate(1.8);backdrop-filter:blur(9px) saturate(1.8) brightness(1.04) var(--sc-refract,)}' +
+      G + '.sc-plate{border-radius:18px;background:' + shine + ',rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.55);box-shadow:' + rim.replace('0 18px 50px rgba(0,0,0,.35)', '0 6px 18px rgba(0,0,0,.22)') + ';-webkit-backdrop-filter:blur(7px) saturate(1.8);backdrop-filter:blur(3px) saturate(1.8) brightness(1.04) var(--sc-refract,)}' +
       'body.dark[data-sc-modal="glass"] .sc-plate{background:' + shine + ',rgba(16,18,24,.68);border-color:rgba(255,255,255,.22)}' +
       /* the toolbar's scroll arrows fade into a solid colour that the plate no longer has */
       B + '.ew-tbarrow{z-index:198;background:linear-gradient(270deg,rgba(255,255,255,.92) 45%,transparent)!important;border-radius:0 18px 18px 0}' +
