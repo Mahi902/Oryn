@@ -298,7 +298,7 @@ window.SCModals = (function () {
     var k = w * h > 500000 ? .6 : 1, cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
     var c = document.createElement('canvas'); c.width = cw; c.height = ch;
     var x = c.getContext('2d'), img = x.createImageData(cw, ch), d = img.data;
-    var bezel = Math.min(34, w / 4, h / 4);
+    var bezel = Math.min(48, w / 3.2, h / 3.2);
     for (var j = 0; j < ch; j++) for (var i = 0; i < cw; i++) {
       var px = (i + .5) / k - w / 2, py = (j + .5) / k - h / 2;
       var r = Math.min(py < 0 ? rt : rb, w / 2, h / 2);
@@ -354,7 +354,7 @@ window.SCModals = (function () {
     f.appendChild(set(document.createElementNS(NS, 'feImage'), { href: map.url, x: 0, y: 0, width: w, height: h, preserveAspectRatio: 'none', result: 'map' }));
     /* dispersion: red, green and blue bend by slightly different amounts, so the rim splits light */
     var add = function (tag, a) { f.appendChild(set(document.createElementNS(NS, tag), a)); };
-    [['r', 2.5, '1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0'], ['g', 2.3, '0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0'], ['b', 2.1, '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0']].forEach(function (c) {
+    [['r', 3.3, '1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0'], ['g', 3, '0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0'], ['b', 2.7, '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0']].forEach(function (c) {
       add('feDisplacementMap', { in: 'SourceGraphic', in2: 'map', scale: Math.round(map.bezel * c[1]), xChannelSelector: 'R', yChannelSelector: 'G', result: 'd' + c[0] });
       add('feColorMatrix', { in: 'd' + c[0], type: 'matrix', values: c[2], result: c[0] });
     });
