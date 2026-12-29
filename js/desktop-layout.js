@@ -241,6 +241,24 @@ html.dk #tab-tools .tools-grid{grid-template-columns:repeat(auto-fill,minmax(190
 html.dk #tab-tools .tools-grid .tool-card{flex-direction:row;gap:10px;padding:6px 10px;min-height:44px;text-align:left}
 html.dk #tab-tools .tools-grid .tool-card svg.tool-icon-main,html.dk #tab-tools .tools-grid .tool-card span.tool-icon-main{width:28px;height:28px;margin:0;padding:0;font-size:22px;flex:none}
 </style>`));
+/* layout fixes: unclipped list, level cards, compact account card */
+document.head.appendChild(el(`<style>
+html.dk #app-container{padding-bottom:0!important}
+html.dk #dkHome>*{flex-shrink:0}
+html.dk .dk-cards{grid-template-columns:repeat(5,minmax(0,1fr));align-items:start}
+html.dk .dk-card{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}
+html.dk #settingsUserSection{margin:0 0 10px;padding:16px;border-radius:8px;border:1px solid var(--separator);box-shadow:none}
+html.dk #settingsLoggedIn[style*="block"]{display:grid!important;position:static;grid-template-columns:auto minmax(0,1fr) auto;column-gap:16px;align-items:center;text-align:left!important;padding:0!important}
+html.dk #settingsLoggedIn .settings-user-avatar{grid-column:1;grid-row:1/4;width:64px;height:64px;margin:0!important}
+html.dk #settingsLoggedIn .settings-user-name,html.dk #settingsLoggedIn .settings-user-email,html.dk #suRoleBadge{grid-column:2;text-align:left;margin:0;justify-content:flex-start;position:relative;z-index:1}
+html.dk #settingsLoggedIn .settings-user-name{grid-row:1;font-size:16px}
+html.dk #settingsLoggedIn .settings-user-email{grid-row:2;font-size:13px}
+html.dk #suRoleBadge{padding:0!important;grid-row:3;margin-top:6px;flex-wrap:wrap;gap:4px}
+html.dk #settingsLoggedIn .settings-user-avatar,html.dk #logoutMainBtn,html.dk #logoutConfirmWrap{position:relative;z-index:1}
+html.dk #logoutMainBtn{grid-column:3;grid-row:1/4;width:auto;margin:0;padding:6px 14px;font-size:13px;border:1px solid var(--separator);border-radius:6px;cursor:pointer}
+html.dk #logoutConfirmWrap{grid-column:1/-1}
+html.dk #tab-settings .setting-label,html.dk #tab-settings .setting-value{font-size:13px}
+</style>`));
 const sk=mac?'⌘K':'Ctrl K';
 const go=(k)=>()=>{leave();switchTab(k)};
 const MENUS={File:[['New document',()=>openNewDocFromFab(),'Alt N'],['All templates',()=>openTemplatesLink()],['Search…',()=>palette(),sk]],

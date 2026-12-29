@@ -1,3 +1,8 @@
+## 5.9.31
+
+* Fixed installed apps keeping an old copy of the Desktop layout.
+* Fixed the clipped document list, uneven template cards and the account card.
+
 ## 5.9.30
 
 * Desktop layout now looks and works like a desktop app: menu bar, toolbar, status bar and compact sidebar.
