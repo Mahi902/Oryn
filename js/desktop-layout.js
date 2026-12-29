@@ -1,0 +1,125 @@
+/* Desktop layout (Settings > Preferences > Layout). Active only at 900px and wider. */
+(function(){
+const $=s=>document.querySelector(s), mq=matchMedia('(min-width:900px)'), KEY='app_layout';
+const el=(h)=>{const t=document.createElement('template');t.innerHTML=h.trim();return t.content.firstChild};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const on=()=>localStorage.getItem(KEY)==='desktop'&&mq.matches;
+const css=`
+.dk-only{display:none}
+html.dk .dk-only{display:flex}
+html.dk #home-fab-wrap,html.dk #fab-goo-layer{display:none!important}
+html.dk .tab-view{margin-left:var(--dkw)!important;padding:28px 36px!important;box-sizing:border-box}
+html.dk #tab-recents{padding:0!important}
+html.dk{--dkw:240px}html.dk.dk-min{--dkw:76px}
+html.dk .bottom-nav{top:0;left:0;bottom:0;width:var(--dkw)!important;height:100%!important;flex-direction:column;justify-content:flex-start!important;align-items:stretch!important;gap:4px;padding:18px 12px!important;border-right:1px solid var(--separator);border-radius:0!important;transform:none!important;box-sizing:border-box;margin:0!important}
+html.dk .bottom-nav .nav-item{flex:0 0 46px!important;flex-direction:row!important;justify-content:flex-start!important;gap:12px;padding:0 12px!important;border-radius:10px;font-size:15px!important;cursor:pointer}
+html.dk .bottom-nav .nav-item.active{background:color-mix(in srgb,var(--primary-color) 14%,transparent)}
+html.dk .bottom-nav::before,html.dk .bottom-nav::after,html.dk .bottom-nav .nav-item::before,html.dk .bottom-nav .nav-item::after{display:none!important}
+html.dk .bottom-nav>:not(.nav-item):not(.dk-only){display:none!important}
+.dk-b{border:0;background:none;color:inherit;font:inherit;align-items:center;gap:12px;padding:0 12px;min-height:46px;border-radius:10px;cursor:pointer;text-align:left}
+.dk-b:hover{background:color-mix(in srgb,var(--primary-color) 8%,transparent)}
+.dk-logo{align-items:center;min-height:48px;padding:0 10px;margin-bottom:12px}.dk-logo img{height:34px}.dk-logo .m{display:none}
+html.dk-min .dk-logo .w,html.dk-min .dk-t,html.dk-min .bottom-nav .nav-item>span:last-child{display:none}html.dk-min .dk-logo .m{display:block}
+html.dk-min .bottom-nav .nav-item,html.dk-min .dk-b,html.dk-min .dk-logo{justify-content:center!important;padding:0!important}
+html.dk #tab-home>:not(#dkHome){display:none!important}
+#dkHome{flex-direction:column;gap:18px;max-width:1100px;width:100%}
+#dkHome h1{font-size:30px;margin:10px 0}#dkHome h3{margin:8px 0 0}
+.dk-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.dk-card{box-shadow:none!important;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0}
+.dk-page{display:flex;flex-direction:column;gap:8px;height:210px;padding:20px;border:1px solid var(--separator);border-radius:12px;background:var(--bg-card);margin-bottom:8px;box-sizing:border-box}
+.dk-card:hover .dk-page{border-color:var(--primary-color)}
+.dk-page i{display:block;height:6px;border-radius:3px;background:var(--separator)}.dk-page i:first-child{height:12px;width:60%;background:var(--primary-color)}
+.dk-plus{margin:auto;font-size:52px;font-weight:300;color:var(--primary-color)}
+.dk-list{background:var(--bg-card);border-radius:14px;overflow:hidden}
+.dk-row{display:flex;width:100%;gap:12px;min-height:56px;align-items:center;padding:0 18px;border:0;border-bottom:1px solid var(--separator);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;user-select:none;-webkit-touch-callout:none}
+.dk-row span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dk-row span+span{color:var(--text-secondary)}
+#dkInfo{position:fixed;inset:0;z-index:4000;background:rgba(0,0,0,.35);align-items:center;justify-content:center}
+#dkInfo>div{width:340px;padding:22px;border-radius:18px;background:var(--bg-card);color:var(--text-primary)}
+#dkInfo p{display:flex;justify-content:space-between;gap:12px}
+html.dk #tab-tools .tools-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+html.dk #tab-settings>*{max-width:900px}
+#dkTabs{flex-wrap:wrap;gap:4px;margin:0 16px 16px;border-bottom:1px solid var(--separator)}
+#dkTabs button{border:0;border-bottom:3px solid transparent;background:none;color:inherit;font:inherit;font-weight:600;min-height:46px;padding:0 12px;cursor:pointer}
+#dkTabs button.on{color:var(--primary-color);border-bottom-color:var(--primary-color)}
+html.dk .dk-off{display:none!important}
+#dkSplash{position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:var(--bg-body)}
+#dkSplash img{width:240px}#dkSplash div{width:360px;height:3px;overflow:hidden;background:var(--separator)}
+#dkSplash b{display:block;height:100%;background:linear-gradient(90deg,transparent,#2997ff,#0062ff,#2997ff,transparent);animation:dkSweep 1.6s cubic-bezier(.65,0,.35,1) infinite}
+@keyframes dkSweep{0%{transform:translateX(-100%) scaleX(.2)}50%{transform:none}100%{transform:translateX(100%) scaleX(.2)}}`;
+document.head.appendChild(el(`<style>${css}</style>`));
+
+const title=$('#home-app-title');
+const word=((title&&title.getAttribute('style')||'').match(/--bn:url\(['"]?(data:[^'")]+)/)||[])[1]||'img/1024appicon.png';
+const mark=($('.fab-logo')||{}).src||'img/1024appicon.png';
+if(on()){const s=el(`<div id="dkSplash"><img src="${word}" alt="Oryn"><div><b></b></div></div>`);document.body.appendChild(s);setTimeout(()=>s.remove(),1400)}
+
+/* sidebar */
+const nav=$('.bottom-nav');
+nav.prepend(el(`<div class="dk-only dk-logo"><img class="w" src="${word}" alt="Oryn"><img class="m" src="${mark}" alt="Oryn"></div>`));
+const icon=d=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const tg=el(`<button class="dk-only dk-b" style="margin-top:auto"></button>`);
+const acc=el(`<button class="dk-only dk-b"></button>`);
+nav.append(tg,acc);
+function paintToggle(){const min=document.documentElement.classList.contains('dk-min');tg.innerHTML=icon(min?'M4 5h16v14H4zM10 5v14M14 9l3 3-3 3':'M4 5h16v14H4zM10 5v14M17 9l-3 3 3 3')+'<span class="dk-t">Collapse</span>';tg.setAttribute('aria-label',min?'Expand sidebar':'Collapse sidebar')}
+tg.onclick=()=>{const m=document.documentElement.classList.toggle('dk-min');localStorage.setItem('dk_min',m?'1':'0');paintToggle()};
+const uname=()=>($('#settingsLoggedIn').style.display!=='none'&&($('.settings-user-name')||{}).textContent||'').trim();
+function paintAcc(){const n=uname();acc.innerHTML=icon('M12 4a4 4 0 100 8 4 4 0 000-8zM5 20a7 7 0 0114 0')+`<span class="dk-t">${esc(n||'Sign in')}</span>`}
+acc.onclick=()=>switchTab('settings');
+
+/* home */
+const home=el('<div id="dkHome" class="dk-only"><h1></h1><h3>Start something new</h3><div class="dk-cards"></div><h3>Recent documents</h3><div class="dk-list"></div></div>');
+$('#tab-home').appendChild(home);
+function greet(){const h=new Date().getHours(),n=uname().split(' ')[0];
+ const t=h<12?['Good morning','Morning. Fresh page?','What are we writing this morning?','Early start today']:h<17?['Good afternoon','How’s the day going?','Pick up where you left off?','Back at it']:['Good evening','Winding down or warming up?','What’s on your mind tonight?','One more page?'];
+ const g=['Welcome back','What will you make today?','A blank page is waiting','Ready when you are','Nice to see you again','Let’s get it written','Got an idea? Start here','Where were we?','Make something good'];
+ const all=t.concat(g);let p=all[Math.floor(Math.random()*all.length)];
+ if(n&&Math.random()<.6&&!p.endsWith('?'))p+=', '+n;home.querySelector('h1').textContent=p}
+const cards=home.querySelector('.dk-cards');
+function card(name,art,fn){const c=el(`<button class="dk-card"><span class="dk-page">${art}</span><b>${esc(name)}</b></button>`);c.onclick=fn;cards.appendChild(c)}
+const lines='<i></i><i></i><i style="width:80%"></i><i></i><i style="width:90%"></i><i style="width:50%"></i>';
+card('New document','<span class="dk-plus">+</span>',()=>openNewDocFromFab());
+fetch('archive/templates.txt').then(r=>r.ok?r.text():'').catch(()=>'').then(t=>{(t.match(/^title=.*$/gm)||[]).slice(0,4).forEach(l=>card(l.slice(6).trim(),lines,()=>openTemplatesLink()));card('All templates','<span class="dk-plus">→</span>',()=>openTemplatesLink())});
+
+/* documents saved by the editor */
+function docs(){return new Promise(res=>{const q=indexedDB.open('SCEditorDB');
+ q.onupgradeneeded=()=>q.transaction.abort(); /* never create the editor's database here */
+ q.onerror=e=>{e.preventDefault();res([])};
+ q.onsuccess=()=>{const db=q.result;if(!db.objectStoreNames.contains('documents')){db.close();return res([])}
+  const r=db.transaction('documents').objectStore('documents').getAll();r.onsuccess=()=>{db.close();res(r.result)};r.onerror=()=>{db.close();res([])}}})}
+const date=t=>t?new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'—';
+function openDoc(id){openTool('https://mahi902.github.io/Oryn/sceditor.html','Editor');
+ let n=0;const iv=setInterval(()=>{const f=[...document.querySelectorAll('#tool-iframe-container iframe')].pop(),w=f&&f.contentWindow;
+  try{if(w&&w.recOpenDoc&&w.document.readyState==='complete'){clearInterval(iv);setTimeout(()=>w.recOpenDoc(id),500)}}catch(e){}
+  if(++n>60)clearInterval(iv)},250)}
+function info(d){let size=0;try{size=new Blob([JSON.stringify(d.data||'')]).size}catch(e){}
+ const rows=[['Modified',date(d.modified)],['Last opened',date(d.lastOpened)],['Size',size>1048576?(size/1048576).toFixed(1)+' MB':Math.ceil(size/1024)+' KB'],['Location','This device']];
+ const m=el(`<div id="dkInfo" style="display:flex"><div role="dialog" aria-label="Document info"><h3>${esc(d.title||'Untitled')}</h3>${rows.map(r=>`<p><span>${r[0]}</span><b>${r[1]}</b></p>`).join('')}<button class="dk-b" data-o>Open</button> <button class="dk-b" data-c>Close</button></div></div>`);
+ m.onclick=e=>{if(e.target===m||e.target.closest('[data-c]'))m.remove();else if(e.target.closest('[data-o]')){m.remove();openDoc(d.id)}};document.body.appendChild(m)}
+async function paintDocs(){const list=home.querySelector('.dk-list'),all=(await docs()).sort((a,b)=>(b.lastOpened||b.modified||0)-(a.lastOpened||a.modified||0));
+ list.innerHTML=all.length?'':'<p style="padding:0 18px">No documents yet. Create one above.</p>';
+ all.forEach(d=>{const r=el(`<button class="dk-row"><span>${esc(d.title||'Untitled')}</span><span>${date(d.modified)}</span></button>`);let t,held=false;
+  const stop=()=>clearTimeout(t);
+  r.onpointerdown=e=>{held=false;if(e.button===0)t=setTimeout(()=>{held=true;info(d)},500)};r.onpointerup=r.onpointerleave=r.onpointercancel=stop;
+  r.oncontextmenu=e=>{e.preventDefault();stop();if(!held)info(d)};r.onclick=()=>{if(!held)openDoc(d.id)};list.appendChild(r)})}
+
+/* settings: category tabs along the top */
+const set=$('#tab-settings'),tabs=el('<div id="dkTabs" class="dk-only" role="tablist"></div>');let cur='account';
+set.querySelector('h2').after(tabs);
+function pick(k){cur=k;let sec=null;[...set.children].forEach(c=>{if(c.dataset.sec)sec=c.dataset.sec;if(sec&&c!==tabs){c.classList.toggle('dk-off',sec!==k)}});
+ [...tabs.children].forEach(b=>{b.classList.toggle('on',b.dataset.k===k);b.setAttribute('aria-selected',b.dataset.k===k)})}
+set.querySelectorAll(':scope>[data-sec]').forEach(t=>{const k=t.dataset.sec,b=el(`<button role="tab" data-k="${k}">${k==='ai'?'AI':k==='addons'?'Add-ons':k[0].toUpperCase()+k.slice(1)}</button>`);b.onclick=()=>pick(k);tabs.appendChild(b)});
+
+/* Layout preference row */
+const view=$('#display-view-mode').closest('.setting-row');
+const row=el('<div class="setting-row"><span class="setting-label">Layout</span><div class="setting-value-container"><span class="setting-value"></span><span style="margin-left:8px">›</span></div></div>');
+view.after(row);
+const val=()=>localStorage.getItem(KEY)==='desktop'?'desktop':'mobile';
+function label(){row.querySelector('.setting-value').textContent=val()==='desktop'?'Desktop':'Mobile'}
+row.onclick=()=>openPicker('Layout',[{label:'Mobile',value:'mobile'},{label:'Desktop',value:'desktop'}],val(),v=>{localStorage.setItem(KEY,v);apply()});
+
+function apply(){const r=document.documentElement;r.classList.toggle('dk',on());r.classList.toggle('dk-min',on()&&localStorage.getItem('dk_min')==='1');label();paintToggle();paintAcc();pick(cur);if(on()){greet();paintDocs()}}
+const st=window.switchTab;window.switchTab=function(id){st(id);if(on()){paintAcc();if(id==='home')paintDocs();if(id==='settings')pick(cur)}};
+const ct=window.closeTool;window.closeTool=function(){ct.apply(this,arguments);if(on())setTimeout(paintDocs,300)};
+new MutationObserver(paintAcc).observe($('#settingsLoggedIn'),{attributes:true,subtree:true,childList:true,characterData:true});
+mq.addEventListener('change',apply);apply();
+})();
