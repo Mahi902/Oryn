@@ -3,7 +3,9 @@
 const $=s=>document.querySelector(s), mq=matchMedia('(min-width:900px)'), KEY='app_layout';
 const el=(h)=>{const t=document.createElement('template');t.innerHTML=h.trim();return t.content.firstChild};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const on=()=>localStorage.getItem(KEY)==='desktop'&&mq.matches;
+/* a saved choice wins; otherwise mouse/trackpad devices get Desktop */
+const val=()=>localStorage.getItem(KEY)||(matchMedia('(hover:hover) and (pointer:fine)').matches?'desktop':'mobile');
+const on=()=>val()==='desktop'&&mq.matches;
 const css=`
 .dk-only{display:none}
 html.dk .dk-only{display:flex}
@@ -45,7 +47,22 @@ html.dk .dk-off{display:none!important}
 #dkSplash{position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:var(--bg-body)}
 #dkSplash img{width:240px}#dkSplash div{width:360px;height:3px;overflow:hidden;background:var(--separator)}
 #dkSplash b{display:block;height:100%;background:linear-gradient(90deg,transparent,#2997ff,#0062ff,#2997ff,transparent);animation:dkSweep 1.6s cubic-bezier(.65,0,.35,1) infinite}
-@keyframes dkSweep{0%{transform:translateX(-100%) scaleX(.2)}50%{transform:none}100%{transform:translateX(100%) scaleX(.2)}}`;
+@keyframes dkSweep{0%{transform:translateX(-100%) scaleX(.2)}50%{transform:none}100%{transform:translateX(100%) scaleX(.2)}}
+/* page column */
+html.dk .tab-view:not(#tab-recents){padding-left:max(36px,calc((100% - var(--dkw) - 1100px)/2))!important;padding-right:max(36px,calc((100% - var(--dkw) - 1100px)/2))!important}
+html.dk #tab-settings>*{margin-left:auto;margin-right:auto;width:100%}
+html.dk .dk-cards{box-shadow:none;background:none}
+/* dialogs instead of bottom sheets */
+html.dk #picker-overlay{justify-content:center;align-items:center}
+html.dk #picker-sheet{width:420px;max-width:90vw;border-radius:14px;padding:16px;transform:scale(.97);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+html.dk #picker-overlay.open #picker-sheet{transform:none}
+/* pointer feedback */
+html.dk [onclick]:not(#picker-overlay,#picker-sheet),html.dk .tool-card,html.dk .setting-row,html.dk .picker-option{cursor:pointer}
+html.dk .tool-card:hover{outline:1px solid var(--primary-color);outline-offset:-1px}
+html.dk .setting-row:hover,html.dk .picker-option:hover,html.dk .dk-row:hover,html.dk .bottom-nav .nav-item:not(.active):hover{background:color-mix(in srgb,var(--primary-color) 8%,var(--bg-card))}
+html.dk .tool-card:active{transform:none}
+html.dk :focus-visible{outline:2px solid var(--primary-color)!important;outline-offset:2px}
+html.dk *{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--text-secondary) 45%,transparent) transparent}`;
 document.head.appendChild(el(`<style>${css}</style>`));
 
 const title=$('#home-app-title');
@@ -116,7 +133,6 @@ const row=el('<div class="setting-row"><span class="setting-label">Layout</span>
 row.appendChild(view.querySelector('.setting-value-container').cloneNode(true));
 row.querySelector('.setting-value').removeAttribute('id');
 view.after(row);
-const val=()=>localStorage.getItem(KEY)==='desktop'?'desktop':'mobile';
 function label(){row.querySelector('.setting-value').textContent=val()==='desktop'?'Desktop':'Mobile'}
 row.onclick=()=>openPicker('Layout',[{label:'Mobile',value:'mobile'},{label:'Desktop',value:'desktop'}],val(),v=>{localStorage.setItem(KEY,v);apply()});
 
@@ -124,5 +140,19 @@ function apply(){const r=document.documentElement;r.classList.toggle('dk',on());
 const st=window.switchTab;window.switchTab=function(id){st(id);if(on()){paintAcc();if(id==='home')paintDocs();if(id==='settings')pick(cur)}};
 const ct=window.closeTool;window.closeTool=function(){ct.apply(this,arguments);if(on())setTimeout(paintDocs,300)};
 new MutationObserver(paintAcc).observe($('#settingsLoggedIn'),{attributes:true,subtree:true,childList:true,characterData:true});
-mq.addEventListener('change',apply);apply();
+/* keyboard: clickable divs can be tabbed to and pressed; Esc closes; / searches */
+const CLICK='.nav-item,.tool-card,.setting-row,.picker-option,.picker-btn,div[onclick]:not(#picker-overlay,#picker-sheet)';
+function focusable(){const d=on();document.querySelectorAll(CLICK).forEach(e=>{
+ const n=e.querySelector('.tool-name');if(n){if(d)e.title=n.textContent;else e.removeAttribute('title')}
+ if(d&&!e.hasAttribute('tabindex')){e.tabIndex=0;e.setAttribute('role','button');e.dataset.dkKey='1'}
+ else if(!d&&e.dataset.dkKey){e.removeAttribute('tabindex');e.removeAttribute('role');delete e.dataset.dkKey}})}
+let queued=false;
+new MutationObserver(()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;focusable()})}).observe(document.body,{childList:true,subtree:true});
+document.addEventListener('keydown',e=>{if(!on()||e.defaultPrevented)return;const t=e.target;
+ if((e.key==='Enter'||e.key===' ')&&t.dataset&&t.dataset.dkKey){e.preventDefault();t.click()}
+ else if(e.key==='Escape'){const i=$('#dkInfo');if(i)i.remove();else if($('#picker-overlay.open'))closePicker()}
+ else if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!t.closest('input,textarea,select,[contenteditable]')){
+  const box=[...document.querySelectorAll('.tab-view.active input')].find(i=>/search/i.test(i.placeholder)&&i.offsetParent);
+  if(box){e.preventDefault();box.focus()}}});
+mq.addEventListener('change',()=>{apply();focusable()});apply();focusable();
 })();
