@@ -1,3 +1,11 @@
+## 5.9.30
+
+* Desktop layout now looks and works like a desktop app: menu bar, toolbar, status bar and compact sidebar.
+* Search documents, tools and commands with Ctrl+K, plus keyboard shortcuts and right-click menus.
+* Tools open inside the window, beside the sidebar.
+* Mouse and trackpad devices get Desktop layout by default. You can change it in Settings > Preferences > Layout.
+* Fixed the sidebar showing "Not Signed In" after signing in.
+
 ## 5.9.28
 
 * Watermark page: add, change or remove watermarks page by page, then export the .scd.
