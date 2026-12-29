@@ -111,7 +111,10 @@ set.querySelectorAll(':scope>[data-sec]').forEach(t=>{const k=t.dataset.sec,b=el
 
 /* Layout preference row */
 const view=$('#display-view-mode').closest('.setting-row');
-const row=el('<div class="setting-row"><span class="setting-label">Layout</span><div class="setting-value-container"><span class="setting-value"></span><span style="margin-left:8px">›</span></div></div>');
+const row=el('<div class="setting-row"><span class="setting-label">Layout</span></div>');
+/* same value and arrow markup as the Tool View row, so the icon always matches */
+row.appendChild(view.querySelector('.setting-value-container').cloneNode(true));
+row.querySelector('.setting-value').removeAttribute('id');
 view.after(row);
 const val=()=>localStorage.getItem(KEY)==='desktop'?'desktop':'mobile';
 function label(){row.querySelector('.setting-value').textContent=val()==='desktop'?'Desktop':'Mobile'}
