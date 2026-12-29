@@ -241,7 +241,7 @@ html.dk #tab-tools .tools-grid .tool-card{flex-direction:row;gap:10px;padding:6p
 html.dk #tab-tools .tools-grid .tool-card svg.tool-icon-main,html.dk #tab-tools .tools-grid .tool-card span.tool-icon-main{width:28px;height:28px;margin:0;padding:0;font-size:22px;flex:none}
 </style>`));
 const sk=mac?'⌘K':'Ctrl K';
-const go=(k)=>()=>switchTab(k);
+const go=(k)=>()=>{leave();switchTab(k)};
 const MENUS={File:[['New document',()=>openNewDocFromFab(),'Alt N'],['All templates',()=>openTemplatesLink()],['Search…',()=>palette(),sk]],
  View:[['Toggle sidebar',()=>tg.click(),'Alt B'],['Full screen',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()]],
  Go:pages.map(([k,t],n)=>[t,go(k),'Alt '+(n+1)])};
@@ -261,6 +261,20 @@ async function paintStat(){const n=(await docs()).length;stat.firstChild.textCon
 ['online','offline','focus'].forEach(t=>addEventListener(t,paintStat));
 new MutationObserver(paintStat).observe($('#tab-home').parentNode,{attributes:true,subtree:true,attributeFilter:['class']});
 paintStat();
+/* tools open inside the window, beside the sidebar */
+document.head.appendChild(el(`<style>
+html.dk #tool-iframe-container{left:var(--dkw)!important;width:calc(100% - var(--dkw))!important;z-index:1100;transform:none!important;box-shadow:none!important;transition:none!important}
+html.dk #tool-iframe-container .iframe-header{height:44px;min-height:44px;padding:0;box-sizing:border-box;align-items:center}
+html.dk #tool-iframe-container .iframe-title{font-size:14px}
+html.dk #tool-iframe-container .close-tool-btn{left:auto;right:8px;bottom:8px;padding:5px 12px;border:1px solid var(--separator);border-radius:6px;cursor:pointer}
+html.dk #tool-iframe-container .close-tool-btn::before{display:none}
+html.dk #tool-iframe-container .close-tool-btn::after{content:"Close";font-size:13px}
+html.dk #o-scrim,html.dk #o-edge{display:none}
+html.dk body.o-pushed .tab-view,html.dk body.o-pushed .bottom-nav{transform:none}
+</style>`));
+const leave=()=>{if($('#tool-iframe-container.visible'))closeTool()};
+nav.addEventListener('click',e=>{if(on()&&e.target.closest('.nav-item'))leave()},true);
+acc.addEventListener('click',leave,true);
 paintBar();
 const cmd=el('<dialog id="dkCmd" aria-label="Search and commands"><input placeholder="Search documents, tools and commands" aria-label="Search"><ul role="listbox"></ul></dialog>');
 document.body.appendChild(cmd);
@@ -270,7 +284,7 @@ function draw(){const q=inp.value.trim().toLowerCase();shown=items.filter(i=>i[0
  ul.children[at]?.scrollIntoView({block:'nearest'})}
 function run(i){if(!i)return;cmd.close();if(!locked())i[1]()}
 async function palette(){if(!on()||locked()||cmd.open)return;
- items=[['New document',()=>openNewDocFromFab(),'Alt N'],...pages.map(([k,t],n)=>[t,()=>switchTab(k),'Alt '+(n+1)]),['Toggle sidebar',()=>tg.click(),'Alt B']];
+ items=[['New document',()=>openNewDocFromFab(),'Alt N'],...pages.map(([k,t],n)=>[t,()=>{leave();switchTab(k)},'Alt '+(n+1)]),['Toggle sidebar',()=>tg.click(),'Alt B']];
  document.querySelectorAll('#tab-tools .tool-card').forEach(c=>{const n=c.querySelector('.tool-name')?.textContent.trim();if(n&&!items.some(i=>i[0]===n))items.push([n,()=>c.click(),'Tool'])});
  inp.value='';at=0;cmd.showModal();draw();
  (await docs()).forEach(d=>items.push([d.title||'Untitled',()=>openDoc(d.id),'Document']));draw()}
@@ -286,6 +300,6 @@ document.addEventListener('keydown',e=>{if(!on()||locked())return;
  if((e.ctrlKey||e.metaKey)&&e.code==='KeyK'){e.preventDefault();palette()}
  else if(e.key==='Escape')document.querySelector('#dkMenu')?.remove();
  else if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!cmd.open){const n=+e.code.replace('Digit','')-1;
-  if(e.code==='KeyN'){e.preventDefault();openNewDocFromFab()}else if(e.code==='KeyB'){e.preventDefault();tg.click()}else if(pages[n]){e.preventDefault();switchTab(pages[n][0])}}});
+  if(e.code==='KeyN'){e.preventDefault();openNewDocFromFab()}else if(e.code==='KeyB'){e.preventDefault();tg.click()}else if(pages[n]){e.preventDefault();leave();switchTab(pages[n][0])}}});
 mq.addEventListener('change',()=>{apply();focusable()});apply();focusable();
 })();
