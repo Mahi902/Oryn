@@ -227,6 +227,40 @@ new MutationObserver(paintBar).observe($('#tab-home').parentNode,{attributes:tru
 const locked=()=>localStorage.getItem('app_setup_done')!=='true'||!!$('.fullscreen-overlay.active');
 const mac=/Mac|iPad/.test(navigator.platform);
 const pages=[['home','Home'],['recents','Recents'],['tools','Tools'],['settings','Settings']];
+/* menu bar and status bar */
+document.head.appendChild(el(`<style>
+#dkStat{display:none}
+html.dk #dkStat{display:flex;position:fixed;left:var(--dkw);right:0;bottom:0;height:24px;z-index:900;align-items:center;justify-content:space-between;padding:0 12px;border-top:1px solid var(--separator);background:var(--bg-card);color:var(--text-secondary);font-size:12px;user-select:none}
+html.dk .tab-view:not(#tab-recents){padding-bottom:44px!important}html.dk #tab-recents{padding-bottom:24px!important}
+html.dk #dkBar nav{display:flex;gap:2px;margin-right:auto}
+html.dk #dkBar nav button{width:auto;border:0;background:none;color:var(--text-primary);cursor:default;padding:4px 9px}
+html.dk #dkBar nav button:hover{background:color-mix(in srgb,var(--primary-color) 14%,transparent)}
+#dkMenu kbd{padding-left:24px}#dkMenu button:hover kbd,#dkMenu button:focus kbd{color:#fff}
+html.dk #tab-tools .tools-grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))!important;gap:6px}
+html.dk #tab-tools .tools-grid .tool-card{flex-direction:row;gap:10px;padding:6px 10px;min-height:44px;text-align:left}
+html.dk #tab-tools .tools-grid .tool-card svg.tool-icon-main,html.dk #tab-tools .tools-grid .tool-card span.tool-icon-main{width:28px;height:28px;margin:0;padding:0;font-size:22px;flex:none}
+</style>`));
+const sk=mac?'⌘K':'Ctrl K';
+const go=(k)=>()=>switchTab(k);
+const MENUS={File:[['New document',()=>openNewDocFromFab(),'Alt N'],['All templates',()=>openTemplatesLink()],['Search…',()=>palette(),sk]],
+ View:[['Toggle sidebar',()=>tg.click(),'Alt B'],['Full screen',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()]],
+ Go:pages.map(([k,t],n)=>[t,go(k),'Alt '+(n+1)])};
+const menus=el('<nav aria-label="Menu bar"></nav>');
+function drop(btn){const b=btn.getBoundingClientRect();document.querySelector('#dkMenu')?.remove();
+ const m=el('<div id="dkMenu" role="menu"></div>');
+ MENUS[btn.textContent].forEach(([t,fn,k])=>{const i=el(`<button role="menuitem">${t}<kbd>${k||''}</kbd></button>`);i.onclick=()=>{if(!locked())fn()};
+  m.appendChild(i)});
+ m.onkeydown=e=>{const x=document.activeElement,n=e.key==='ArrowDown'?x.nextElementSibling||m.firstChild:e.key==='ArrowUp'?x.previousElementSibling||m.lastChild:null;if(n){e.preventDefault();n.focus()}else if(e.key==='Escape')btn.focus()};
+ document.body.appendChild(m);m.style.left=b.left+'px';m.style.top=b.bottom+2+'px';m.firstChild.focus()}
+Object.keys(MENUS).forEach(n=>{const b=el(`<button type="button" aria-haspopup="menu">${n}</button>`);
+ b.onclick=e=>{e.stopPropagation();if(!locked())drop(b)};b.onmouseenter=()=>{if(document.querySelector('#dkMenu')&&!locked())drop(b)};menus.appendChild(b)});
+bar.querySelector('b').after(menus);
+bar.querySelector('b').style.minWidth='64px';
+const stat=el('<footer id="dkStat"><span></span><span></span></footer>');document.body.appendChild(stat);
+async function paintStat(){const n=(await docs()).length;stat.firstChild.textContent=n+(n===1?' document':' documents')+' on this device';stat.lastChild.textContent=navigator.onLine?'Online':'Offline'}
+['online','offline','focus'].forEach(t=>addEventListener(t,paintStat));
+new MutationObserver(paintStat).observe($('#tab-home').parentNode,{attributes:true,subtree:true,attributeFilter:['class']});
+paintStat();
 paintBar();
 const cmd=el('<dialog id="dkCmd" aria-label="Search and commands"><input placeholder="Search documents, tools and commands" aria-label="Search"><ul role="listbox"></ul></dialog>');
 document.body.appendChild(cmd);
