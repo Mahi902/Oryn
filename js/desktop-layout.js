@@ -187,10 +187,47 @@ kbd{margin-left:auto;white-space:nowrap;font-family:inherit;font-size:11px;color
 #dkCmd input{width:100%;box-sizing:border-box;border:0;border-bottom:1px solid var(--separator);background:none;color:inherit;font:inherit;font-size:16px;padding:10px;outline:0!important}
 #dkCmd ul{list-style:none;margin:6px 0 0;padding:0;max-height:46vh;overflow:auto}
 </style>`));
-/* nothing may run while the welcome or a PIN screen is up */
+/* window look: toolbar, compact sidebar, flat panels, two-pane settings */
+document.head.appendChild(el(`<style>
+#dkBar{display:none}
+html.dk #dkBar{display:flex;position:fixed;top:0;left:var(--dkw);right:0;height:44px;z-index:900;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;border-bottom:1px solid var(--separator);background:var(--bg-card);user-select:none}
+#dkBar b{font-size:14px}
+#dkBar button{font:inherit;font-size:13px;color:var(--text-secondary);width:300px;text-align:left;padding:5px 10px;border:1px solid var(--separator);border-radius:6px;background:var(--bg-body);cursor:text}
+html.dk .tab-view:not(#tab-recents){padding-top:64px!important}
+html.dk #tab-recents{padding-top:44px!important;box-sizing:border-box}
+html.dk{--dkw:216px}html.dk.dk-min{--dkw:60px}
+html.dk .bottom-nav{padding:10px 8px!important;gap:1px;background:var(--bg-body)!important;backdrop-filter:none!important}
+html.dk .bottom-nav .nav-item,html.dk .bottom-nav .dk-b{flex:0 0 30px!important;min-height:30px;height:30px;font-size:13px!important;border-radius:6px;gap:9px}
+html.dk .bottom-nav .nav-item svg,html.dk .bottom-nav .dk-b svg{width:17px;height:17px}
+html.dk .bottom-nav .nav-item.active{background:var(--primary-color);color:#fff!important}
+html.dk .bottom-nav .nav-item.active *{color:#fff!important}
+html.dk .bottom-nav .nav-item.active svg{filter:brightness(0) invert(1)}
+html.dk .dk-logo{min-height:34px;margin-bottom:6px}html.dk .dk-logo img{height:22px}
+html.dk #nav-home{margin-top:12px}
+html.dk #dkHome h1,html.dk #tab-settings>h2,html.dk .scr-banner{display:none!important}
+html.dk .dk-page{height:118px;border-radius:6px}html.dk .dk-cards{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}
+html.dk .dk-card b{font-size:12px;font-weight:500}
+html.dk .dk-list{border:1px solid var(--separator);border-radius:6px}
+html.dk .tool-card{border-radius:6px;box-shadow:none;border:1px solid var(--separator)}
+html.dk #tab-settings .setting-group,html.dk #tab-settings .settings-group{border-radius:8px;box-shadow:none;border:1px solid var(--separator)}
+html.dk #tab-settings .setting-row{padding:9px 14px;font-size:13px}
+html.dk #tab-settings.tab-view{position:relative;padding-left:220px!important;padding-right:24px!important}
+html.dk #tab-settings>*{max-width:720px;margin-left:0}
+html.dk #dkTabs{position:absolute;left:16px;top:64px;width:180px;margin:0;flex-direction:column;flex-wrap:nowrap;gap:1px;border:0}
+html.dk #dkTabs button{border:0;text-align:left;min-height:30px;padding:0 10px;border-radius:6px;font-size:13px;font-weight:500}
+html.dk #dkTabs button.on{background:var(--primary-color);color:#fff}
+</style>`));
+const bar=el('<header id="dkBar"><b></b><button type="button">Search documents, tools and commands</button></header>');
+document.body.appendChild(bar);
+bar.querySelector('button').onclick=e=>{e.stopPropagation();palette()};
+const paintBar=()=>{const t=document.querySelector('.tab-view.active'),k=t?t.id.slice(4):'home';bar.firstChild.textContent=(pages.find(x=>x[0]===k)||['',''])[1]};
+new MutationObserver(paintBar).observe($('#tab-home').parentNode,{attributes:true,subtree:true,attributeFilter:['class']});
+
+
 const locked=()=>localStorage.getItem('app_setup_done')!=='true'||!!$('.fullscreen-overlay.active');
 const mac=/Mac|iPad/.test(navigator.platform);
 const pages=[['home','Home'],['recents','Recents'],['tools','Tools'],['settings','Settings']];
+paintBar();
 const cmd=el('<dialog id="dkCmd" aria-label="Search and commands"><input placeholder="Search documents, tools and commands" aria-label="Search"><ul role="listbox"></ul></dialog>');
 document.body.appendChild(cmd);
 const inp=cmd.querySelector('input'),ul=cmd.querySelector('ul');let items=[],shown=[],at=0;
