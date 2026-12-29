@@ -79,8 +79,9 @@ const acc=el(`<button class="dk-only dk-b"></button>`);
 nav.append(tg,acc);
 function paintToggle(){const min=document.documentElement.classList.contains('dk-min');tg.innerHTML=icon(min?'M4 5h16v14H4zM10 5v14M14 9l3 3-3 3':'M4 5h16v14H4zM10 5v14M17 9l-3 3 3 3')+'<span class="dk-t">Collapse</span>';tg.setAttribute('aria-label',min?'Expand sidebar':'Collapse sidebar')}
 tg.onclick=()=>{const m=document.documentElement.classList.toggle('dk-min');localStorage.setItem('dk_min',m?'1':'0');paintToggle()};
-const uname=()=>($('#settingsLoggedIn').style.display!=='none'&&($('.settings-user-name')||{}).textContent||'').trim();
-function paintAcc(){const n=uname();acc.innerHTML=icon('M12 4a4 4 0 100 8 4 4 0 000-8zM5 20a7 7 0 0114 0')+`<span class="dk-t">${esc(n||'Sign in')}</span>`}
+const signedIn=()=>$('#settingsLoggedIn').style.display!=='none';
+const uname=()=>signedIn()?$('#settingsUserName').textContent.trim():'';
+function paintAcc(){const n=uname();acc.innerHTML=icon('M12 4a4 4 0 100 8 4 4 0 000-8zM5 20a7 7 0 0114 0')+`<span class="dk-t">${esc(n||(signedIn()?'Account':'Sign in'))}</span>`;acc.title=n||(signedIn()?'Account':'Sign in')}
 acc.onclick=()=>switchTab('settings');
 
 /* home */
