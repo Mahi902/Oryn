@@ -18,7 +18,7 @@ html.dk .bottom-nav .nav-item{flex:0 0 46px!important;flex-direction:row!importa
 html.dk .bottom-nav .nav-item.active{background:color-mix(in srgb,var(--primary-color) 14%,transparent)}
 html.dk .bottom-nav::before,html.dk .bottom-nav::after,html.dk .bottom-nav .nav-item::before,html.dk .bottom-nav .nav-item::after{display:none!important}
 html.dk .bottom-nav>:not(.nav-item):not(.dk-only){display:none!important}
-.dk-b{border:0;background:none;color:inherit;font:inherit;align-items:center;gap:12px;padding:0 12px;min-height:46px;border-radius:10px;cursor:pointer;text-align:left}
+.dk-b{white-space:nowrap;border:0;background:none;color:inherit;font:inherit;align-items:center;gap:12px;padding:0 12px;min-height:46px;border-radius:10px;cursor:pointer;text-align:left}
 .dk-b:hover{background:color-mix(in srgb,var(--primary-color) 8%,transparent)}
 .dk-logo{align-items:center;min-height:48px;padding:0 10px;margin-bottom:12px}.dk-logo img{height:34px}.dk-logo .m{display:none}
 html.dk-min .dk-logo .w,html.dk-min .dk-t,html.dk-min .bottom-nav .nav-item>span:last-child{display:none}html.dk-min .dk-logo .m{display:block}
@@ -112,12 +112,28 @@ function info(d){let size=0;try{size=new Blob([JSON.stringify(d.data||'')]).size
  const rows=[['Modified',date(d.modified)],['Last opened',date(d.lastOpened)],['Size',size>1048576?(size/1048576).toFixed(1)+' MB':Math.ceil(size/1024)+' KB'],['Location','This device']];
  const m=el(`<div id="dkInfo" style="display:flex"><div role="dialog" aria-label="Document info"><h3>${esc(d.title||'Untitled')}</h3>${rows.map(r=>`<p><span>${r[0]}</span><b>${r[1]}</b></p>`).join('')}<button class="dk-b" data-o>Open</button> <button class="dk-b" data-c>Close</button></div></div>`);
  m.onclick=e=>{if(e.target===m||e.target.closest('[data-c]'))m.remove();else if(e.target.closest('[data-o]')){m.remove();openDoc(d.id)}};document.body.appendChild(m)}
-async function paintDocs(){const list=home.querySelector('.dk-list'),all=(await docs()).sort((a,b)=>(b.lastOpened||b.modified||0)-(a.lastOpened||a.modified||0));
- list.innerHTML=all.length?'':'<p style="padding:0 18px">No documents yet. Create one above.</p>';
- all.forEach(d=>{const r=el(`<button class="dk-row"><span>${esc(d.title||'Untitled')}</span><span>${date(d.modified)}</span></button>`);let t,held=false;
-  const stop=()=>clearTimeout(t);
-  r.onpointerdown=e=>{held=false;if(e.button===0)t=setTimeout(()=>{held=true;info(d)},500)};r.onpointerup=r.onpointerleave=r.onpointercancel=stop;
-  r.oncontextmenu=e=>{e.preventDefault();stop();if(!held)info(d)};r.onclick=()=>{if(!held)openDoc(d.id)};list.appendChild(r)})}
+const size=d=>{let n=0;try{n=new Blob([JSON.stringify(d.data||'')]).size}catch(e){}return n};
+const kb=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.ceil(n/1024)+' KB';
+let sortKey='used',sortDir=-1;
+const sortVal={used:d=>d.lastOpened||d.modified||0,title:d=>(d.title||'Untitled').toLowerCase(),modified:d=>d.modified||0,size:d=>d.size};
+function menu(x,y,d){document.querySelector('#dkMenu')?.remove();
+ const m=el('<div id="dkMenu" role="menu"><button role="menuitem">Open</button><button role="menuitem">Get info</button></div>');
+ const [o,i]=m.children;o.onclick=()=>openDoc(d.id);i.onclick=()=>info(d);document.body.appendChild(m);
+ m.style.left=Math.min(x,innerWidth-m.offsetWidth-8)+'px';m.style.top=Math.min(y,innerHeight-m.offsetHeight-8)+'px';o.focus()}
+['click','resize','blur'].forEach(t=>addEventListener(t,()=>document.querySelector('#dkMenu')?.remove()));
+async function paintDocs(){const list=home.querySelector('.dk-list'),all=await docs();all.forEach(d=>d.size=size(d));
+ const v=sortVal[sortKey];all.sort((a,b)=>(v(a)>v(b)?1:v(a)<v(b)?-1:0)*sortDir);
+ list.innerHTML='';
+ if(!all.length){list.innerHTML='<p style="padding:0 18px">No documents yet. Create one above.</p>';return}
+ const head=el('<div class="dk-row dk-head"></div>');
+ [['title','Name'],['modified','Modified'],['size','Size']].forEach(([k,t])=>{const h=el(`<button>${t}${sortKey===k?(sortDir>0?' ↑':' ↓'):''}</button>`);
+  h.onclick=()=>{sortDir=sortKey===k?-sortDir:(k==='title'?1:-1);sortKey=k;paintDocs()};head.appendChild(h)});
+ list.appendChild(head);
+ all.forEach(d=>{const r=el(`<button class="dk-row"><span>${esc(d.title||'Untitled')}</span><span>${date(d.modified)}</span><span>${kb(d.size)}</span></button>`);
+  r.onclick=()=>openDoc(d.id);
+  r.oncontextmenu=e=>{e.preventDefault();const b=r.getBoundingClientRect();menu(e.clientX||b.left+24,e.clientY||b.bottom,d)};
+  r.onkeydown=e=>{const n=e.key==='ArrowDown'?r.nextElementSibling:e.key==='ArrowUp'?r.previousElementSibling:null;if(n&&!n.classList.contains('dk-head')){e.preventDefault();n.focus()}};
+  list.appendChild(r)})}
 
 /* settings: category tabs along the top */
 const set=$('#tab-settings'),tabs=el('<div id="dkTabs" class="dk-only" role="tablist"></div>');let cur='account';
@@ -154,5 +170,51 @@ document.addEventListener('keydown',e=>{if(!on()||e.defaultPrevented)return;cons
  else if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!t.closest('input,textarea,select,[contenteditable]')){
   const box=[...document.querySelectorAll('.tab-view.active input')].find(i=>/search/i.test(i.placeholder)&&i.offsetParent);
   if(box){e.preventDefault();box.focus()}}});
+/* desktop app chrome: command bar (Ctrl/Cmd+K), shortcuts */
+document.head.appendChild(el(`<style>
+html.dk .bottom-nav,html.dk #dkHome h1,html.dk #dkHome h3,html.dk .dk-head{user-select:none}
+html.dk #dkHome h1{font-size:22px}html.dk #dkHome h3{font-size:14px}
+html.dk .dk-page{height:150px;padding:14px}
+html.dk .dk-row{min-height:36px;font-size:13px;padding:0 14px}
+.dk-row>:nth-child(1){flex:1;min-width:0;text-align:left}.dk-row>:nth-child(n+2){width:120px;text-align:left}
+.dk-head button{border:0;background:none;color:var(--text-secondary);font:inherit;font-weight:600;padding:0;cursor:pointer}
+kbd{margin-left:auto;white-space:nowrap;font-family:inherit;font-size:11px;color:var(--text-secondary)}html.dk-min .dk-b kbd{display:none}
+#dkMenu{position:fixed;z-index:4500;min-width:180px;padding:5px;background:var(--bg-card);border:1px solid var(--separator);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+#dkMenu button,#dkCmd li{display:flex;width:100%;box-sizing:border-box;border:0;background:none;color:var(--text-primary);font:inherit;font-size:14px;text-align:left;padding:8px 10px;border-radius:6px;cursor:pointer}
+#dkMenu button:hover,#dkMenu button:focus,#dkCmd li[aria-selected=true]{background:var(--primary-color);color:#fff}
+#dkCmd{width:560px;max-width:90vw;margin-top:14vh;padding:8px;border:1px solid var(--separator);border-radius:12px;background:var(--bg-card);color:var(--text-primary);box-shadow:0 24px 70px rgba(0,0,0,.3)}
+#dkCmd::backdrop{background:rgba(0,0,0,.3)}
+#dkCmd input{width:100%;box-sizing:border-box;border:0;border-bottom:1px solid var(--separator);background:none;color:inherit;font:inherit;font-size:16px;padding:10px;outline:0!important}
+#dkCmd ul{list-style:none;margin:6px 0 0;padding:0;max-height:46vh;overflow:auto}
+</style>`));
+/* nothing may run while the welcome or a PIN screen is up */
+const locked=()=>localStorage.getItem('app_setup_done')!=='true'||!!$('.fullscreen-overlay.active');
+const mac=/Mac|iPad/.test(navigator.platform);
+const pages=[['home','Home'],['recents','Recents'],['tools','Tools'],['settings','Settings']];
+const cmd=el('<dialog id="dkCmd" aria-label="Search and commands"><input placeholder="Search documents, tools and commands" aria-label="Search"><ul role="listbox"></ul></dialog>');
+document.body.appendChild(cmd);
+const inp=cmd.querySelector('input'),ul=cmd.querySelector('ul');let items=[],shown=[],at=0;
+function draw(){const q=inp.value.trim().toLowerCase();shown=items.filter(i=>i[0].toLowerCase().includes(q)).slice(0,30);at=Math.max(0,Math.min(at,shown.length-1));
+ ul.innerHTML=shown.length?shown.map((i,n)=>`<li role="option" data-n="${n}" aria-selected="${n===at}">${esc(i[0])}<kbd>${i[2]||''}</kbd></li>`).join(''):'<li>No matches</li>';
+ ul.children[at]?.scrollIntoView({block:'nearest'})}
+function run(i){if(!i)return;cmd.close();if(!locked())i[1]()}
+async function palette(){if(!on()||locked()||cmd.open)return;
+ items=[['New document',()=>openNewDocFromFab(),'Alt N'],...pages.map(([k,t],n)=>[t,()=>switchTab(k),'Alt '+(n+1)]),['Toggle sidebar',()=>tg.click(),'Alt B']];
+ document.querySelectorAll('#tab-tools .tool-card').forEach(c=>{const n=c.querySelector('.tool-name')?.textContent.trim();if(n&&!items.some(i=>i[0]===n))items.push([n,()=>c.click(),'Tool'])});
+ inp.value='';at=0;cmd.showModal();draw();
+ (await docs()).forEach(d=>items.push([d.title||'Untitled',()=>openDoc(d.id),'Document']));draw()}
+inp.oninput=()=>{at=0;draw()};
+inp.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();at+=e.key==='ArrowDown'?1:-1;draw()}else if(e.key==='Enter'){e.preventDefault();run(shown[at])}};
+ul.onclick=e=>{const li=e.target.closest('[data-n]');if(li)run(shown[li.dataset.n])};
+cmd.onclick=e=>{if(e.target===cmd)cmd.close()};
+const find=el(`<button class="dk-only dk-b">${icon('M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4')}<span class="dk-t">Search</span><kbd>${mac?'⌘K':'Ctrl K'}</kbd></button>`);
+const add=el(`<button class="dk-only dk-b">${icon('M12 5v14M5 12h14')}<span class="dk-t">New document</span><kbd>Alt N</kbd></button>`);
+find.title='Search';add.title='New document';find.onclick=e=>{e.stopPropagation();palette()};add.onclick=()=>{if(!locked())openNewDocFromFab()};
+nav.querySelector('.dk-logo').after(add,find);
+document.addEventListener('keydown',e=>{if(!on()||locked())return;
+ if((e.ctrlKey||e.metaKey)&&e.code==='KeyK'){e.preventDefault();palette()}
+ else if(e.key==='Escape')document.querySelector('#dkMenu')?.remove();
+ else if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!cmd.open){const n=+e.code.replace('Digit','')-1;
+  if(e.code==='KeyN'){e.preventDefault();openNewDocFromFab()}else if(e.code==='KeyB'){e.preventDefault();tg.click()}else if(pages[n]){e.preventDefault();switchTab(pages[n][0])}}});
 mq.addEventListener('change',()=>{apply();focusable()});apply();focusable();
 })();
