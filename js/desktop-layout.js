@@ -118,9 +118,21 @@ const kb=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.ceil(n/1024)+' KB';
 let sortKey='used',sortDir=-1;
 const sortVal={used:d=>d.lastOpened||d.modified||0,title:d=>(d.title||'Untitled').toLowerCase(),modified:d=>d.modified||0,size:d=>d.size};
 function menu(x,y,d){document.querySelector('#dkMenu')?.remove();
- const m=el('<div id="dkMenu" role="menu"><button role="menuitem">Open</button><button role="menuitem">Get info</button></div>');
- const [o,i]=m.children;o.onclick=()=>openDoc(d.id);i.onclick=()=>info(d);document.body.appendChild(m);
- m.style.left=Math.min(x,innerWidth-m.offsetWidth-8)+'px';m.style.top=Math.min(y,innerHeight-m.offsetHeight-8)+'px';o.focus()}
+ const m=el('<div id="dkMenu" class="tp" role="menu" aria-label="Document actions"><div class="tp-row"><button role="menuitem"><s style="--ic:var(--i-description)"></s>Open</button><button role="menuitem"><s class="inf"></s>Details</button></div><div class="tp-name"></div></div>');
+ const [o,i]=m.querySelectorAll('button');m.querySelector('.tp-name').textContent=d.title||'Untitled';
+ o.onclick=()=>openDoc(d.id);i.onclick=()=>info(d);document.body.appendChild(m);
+ m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px';o.focus()}
+/* document menu: same cards and tiles as the editor's text selection popup */
+document.head.appendChild(el(`<style>
+#dkMenu.tp{width:260px;padding:8px;border-radius:16px;border:1px solid rgba(15,28,42,.1);background:var(--bg-card);box-shadow:0 12px 36px rgba(15,28,42,.2),0 2px 6px rgba(15,28,42,.1)}
+#dkMenu.tp .tp-row{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:4px;border-radius:11px;background:color-mix(in srgb,var(--bg-card) 95%,#5b7fa6)}
+#dkMenu.tp button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:7px 2px 5px;font-size:10.5px;border-radius:8px;color:var(--text-primary);background:none;text-align:center}
+#dkMenu.tp button:hover,#dkMenu.tp button:focus-visible{background:var(--bg-card);color:var(--text-primary);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+#dkMenu.tp s{width:18px;height:18px;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+#dkMenu.tp s.inf{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='13' cy='13' r='9' fill-opacity='.28'/%3E%3Cpath d='M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 11v6M12 7.5v.1' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E")}
+#dkMenu.tp .tp-name{padding:7px 8px 1px;font-size:11px;font-weight:600;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.dk .dk-row.sel{background:color-mix(in srgb,#1976d2 14%,transparent)}
+</style>`));
 ['click','resize','blur'].forEach(t=>addEventListener(t,()=>document.querySelector('#dkMenu')?.remove()));
 async function paintDocs(){const list=home.querySelector('.dk-list'),all=await docs();all.forEach(d=>d.size=size(d));
  const v=sortVal[sortKey];all.sort((a,b)=>(v(a)>v(b)?1:v(a)<v(b)?-1:0)*sortDir);
@@ -131,8 +143,9 @@ async function paintDocs(){const list=home.querySelector('.dk-list'),all=await d
   h.onclick=()=>{sortDir=sortKey===k?-sortDir:(k==='title'?1:-1);sortKey=k;paintDocs()};head.appendChild(h)});
  list.appendChild(head);
  all.forEach(d=>{const r=el(`<button class="dk-row"><span>${esc(d.title||'Untitled')}</span><span>${date(d.modified)}</span><span>${kb(d.size)}</span></button>`);
-  r.onclick=()=>openDoc(d.id);
-  r.oncontextmenu=e=>{e.preventDefault();const b=r.getBoundingClientRect();menu(e.clientX||b.left+24,e.clientY||b.bottom,d)};
+  const show=e=>{e.preventDefault();e.stopPropagation();list.querySelector('.sel')?.classList.remove('sel');r.classList.add('sel');const b=r.getBoundingClientRect();menu(e.clientX?e.clientX+12:b.left+24,e.clientY?e.clientY+12:b.bottom,d)};
+  r.onclick=show;r.ondblclick=()=>{document.querySelector('#dkMenu')?.remove();openDoc(d.id)};
+  r.oncontextmenu=show;
   r.onkeydown=e=>{const n=e.key==='ArrowDown'?r.nextElementSibling:e.key==='ArrowUp'?r.previousElementSibling:null;if(n&&!n.classList.contains('dk-head')){e.preventDefault();n.focus()}};
   list.appendChild(r)})}
 
