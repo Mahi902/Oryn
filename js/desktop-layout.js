@@ -220,6 +220,7 @@ html.dk #dkTabs button.on{background:var(--primary-color);color:#fff}
 </style>`));
 const bar=el('<header id="dkBar"><b></b><button type="button">Search documents, tools and commands</button></header>');
 document.body.appendChild(bar);
+bar.querySelector('button').onclick=e=>{e.stopPropagation();palette()};
 const paintBar=()=>{const t=document.querySelector('.tab-view.active'),k=t?t.id.slice(4):'home';bar.firstChild.textContent=(pages.find(x=>x[0]===k)||['',''])[1]};
 new MutationObserver(paintBar).observe($('#tab-home').parentNode,{attributes:true,subtree:true,attributeFilter:['class']});
 
@@ -302,7 +303,7 @@ function draw(){const q=inp.value.trim().toLowerCase();shown=items.filter(i=>i[0
  ul.children[at]?.scrollIntoView({block:'nearest'})}
 function run(i){if(!i)return;cmd.close();if(!locked())i[1]()}
 async function palette(){if(!on()||locked()||cmd.open)return;
- items=[['New document',()=>openNewDocFromFab(),'Alt N'],...pages.map(([k,t],n)=>[t,()=>{leave();switchTab(k)},'Alt '+(n+1)]),['Toggle sidebar',()=>tg.click(),'Alt B']];
+ items=[['New document',()=>openNewDocFromFab(),'Alt N'],...pages.map(([k,t],n)=>[t,()=>{leave();switchTab(k)},'Alt '+(n+1)])];
  document.querySelectorAll('#tab-tools .tool-card').forEach(c=>{const n=c.querySelector('.tool-name')?.textContent.trim();if(n&&!items.some(i=>i[0]===n))items.push([n,()=>c.click(),'Tool'])});
  inp.value='';at=0;cmd.showModal();draw();
  (await docs()).forEach(d=>items.push([d.title||'Untitled',()=>openDoc(d.id),'Document']));draw()}
@@ -319,70 +320,32 @@ document.addEventListener('keydown',e=>{if(!on()||locked())return;
  else if(e.key==='Escape')document.querySelector('#dkMenu')?.remove();
  else if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!cmd.open){const n=+e.code.replace('Digit','')-1;
   if(e.code==='KeyN'){e.preventDefault();openNewDocFromFab()}else if(e.code==='KeyB'){e.preventDefault();tg.click()}else if(pages[n]){e.preventDefault();leave();switchTab(pages[n][0])}}});
-/* editor frame, matching sceditor.html: header, toolbar row, card sidebar, canvas */
+/* one icon rail on the left, nothing on top or bottom; icons are the editor's Material Symbols */
 document.head.appendChild(el(`<style>
-html.dk{--dkw:256px;--dktop:104px;--dkblue:#1976d2}
-html.dk #dkBar{left:0;height:var(--dktop);display:grid;grid-template-columns:1fr auto;grid-template-rows:60px 43px;gap:0;padding:0;z-index:1200;box-shadow:0 1px 6px rgba(0,0,0,.05)}
-html.dk #dkBar b{font-size:18px;padding-left:26px;align-self:center}
-html.dk #dkBar nav{grid-row:2;grid-column:1/-1;align-items:center;align-self:stretch;margin:0;padding:0 14px;border-top:1px solid var(--separator)}
-html.dk #dkBar nav button{padding:6px 12px;border-radius:8px}
-#dkActs{display:flex;gap:10px;align-items:center;padding-right:16px;grid-row:1;grid-column:2}
-html.dk #dkBar #dkActs button{width:auto;height:40px;display:flex;align-items:center;gap:8px;padding:0 10px;border:0;border-radius:20px;background:none;color:var(--dkblue);font-weight:600;cursor:pointer}
-html.dk #dkBar #dkActs .go{padding:0 20px;color:#fff;background:linear-gradient(135deg,#2b8ae8,#1565c0)}
-html.dk .bottom-nav{top:var(--dktop);height:calc(100% - var(--dktop))!important;padding:14px!important;gap:12px;background:var(--bg-card)!important}
-html.dk .dk-logo{display:none!important}
-html.dk #nav-home{margin-top:0}
-html.dk .bottom-nav .nav-item,html.dk .bottom-nav .dk-b{flex:0 0 34px!important;height:34px;min-height:34px;border-radius:8px;border:1px solid color-mix(in srgb,var(--dkblue) 14%,transparent);background:color-mix(in srgb,var(--dkblue) 6%,var(--bg-card));font-weight:600}
-html.dk .bottom-nav .nav-item.active{background:var(--dkblue)}
-html.dk-min{--dkw:64px}html.dk-min .bottom-nav{padding:14px 8px!important}
-html.dk body,html.dk .tab-view{background:linear-gradient(color-mix(in srgb,var(--dkblue) 4%,var(--bg-body)),color-mix(in srgb,var(--dkblue) 9%,var(--bg-body)))}
-html.dk .tab-view:not(#tab-recents){padding-top:calc(var(--dktop) + 32px)!important;padding-bottom:32px!important}
-html.dk #tab-recents{padding:var(--dktop) 0 0!important}
-html.dk .dk-list{border-radius:4px;box-shadow:0 4px 18px rgba(0,0,0,.08);flex:1 0 auto;min-height:240px}
-html.dk #dkStat{display:none}
-html.dk #tool-iframe-container{top:var(--dktop)!important;height:calc(100% - var(--dktop))!important}
+@font-face{font-family:'OrynSym';font-display:block;src:url('vendor/fonts/MaterialSymbolsOutlined%5BFILL%2CGRAD%2Copsz%2Cwght%5D.woff2') format('woff2')}
+html.dk,html.dk.dk-min{--dkw:60px}
+html.dk #dkBar,html.dk #dkStat,html.dk .dk-logo,html.dk .bottom-nav .dk-tg{display:none!important}
+html.dk .bottom-nav{padding:12px 0!important;gap:8px;align-items:center!important;background:var(--bg-card)!important;box-shadow:1px 0 8px rgba(15,23,42,.06)}
+html.dk .bottom-nav .nav-item,html.dk .bottom-nav .dk-b{flex:0 0 40px!important;width:40px;height:40px;min-height:40px;margin:0!important;padding:0!important;gap:0;justify-content:center!important;align-items:center;border:0;border-radius:10px;background:none;color:#1976d2!important}
+html.dk .bottom-nav .nav-item>*,html.dk .bottom-nav .dk-b>*{display:none!important}
+html.dk .bottom-nav [data-ic]::before{content:attr(data-ic)!important;display:block!important;position:static;margin:0!important;width:auto;height:auto;background:none;transform:none;opacity:1;font:400 24px/1 "OrynSym";font-feature-settings:"liga";white-space:nowrap;color:inherit}
+html.dk .bottom-nav [data-ic]::after{display:none!important}
+html.dk .bottom-nav [data-ic]:hover{background:color-mix(in srgb,#1976d2 9%,transparent)}
+html.dk .bottom-nav .nav-item.active{background:color-mix(in srgb,#1976d2 15%,transparent)!important}
+html.dk #nav-home{margin-top:8px!important}
+html.dk .bottom-nav .nav-item.active.active{color:#1976d2!important}
+html.dk .bottom-nav .dk-low{margin-top:auto!important}
+html.dk .tab-view:not(#tab-recents){padding-top:32px!important;padding-bottom:32px!important}
+html.dk #tab-recents{padding:0!important}
 </style>`));
+const rail=(b,ic,label)=>{b.dataset.ic=ic;b.title=label;b.setAttribute('aria-label',label);return b};
+const btn=(ic,label,fn)=>{const b=rail(el('<button type="button" class="dk-only dk-b"></button>'),ic,label);b.onclick=()=>{if(!locked()){leave();fn()}};return b};
+rail(add,'add','New document (Alt N)');rail(find,'search','Search ('+sk+')');
+[['home','home','Home'],['recents','history','Recents'],['tools','apps','Tools'],['settings','settings','Settings']].forEach(([k,ic,t])=>rail($('#nav-'+k),ic,t));
+tg.classList.add('dk-tg');
 const dark=()=>{const t=document.documentElement.getAttribute('data-theme');return t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches)};
-const acts=el(`<div id="dkActs"><button type="button" title="Search (${sk})" aria-label="Search">${icon('M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4')}</button><button type="button" title="Light or dark" aria-label="Light or dark">${icon('M20 14.5A8 8 0 019.5 4a8 8 0 1010.500 10.500z')}</button><button type="button" class="go">${icon('M12 5v14M5 12h14')}New document</button></div>`);
-const [aFind,aTheme,aNew]=acts.children;
-aFind.onclick=e=>{e.stopPropagation();palette()};
-aTheme.onclick=()=>{const v=dark()?'light':'dark';if(window.setThemeCookie)setThemeCookie(v);applyTheme(v)};
-aNew.onclick=()=>{if(!locked()){leave();openNewDocFromFab()}};
-add.remove();find.remove();bar.querySelector(':scope>button').remove();bar.appendChild(acts);
-/* exact values taken from sceditor.html: .top-bar .toolbar .tbtn .action-btn .sidebar .aw-header .page */
-document.head.appendChild(el(`<style>
-html.dk{--sc-top:linear-gradient(#fff,#f8fafc);--sc-tool:linear-gradient(#f8fafc,#fff);--sc-ink:#263238;--sc-hbg:#f0f7ff;--sc-hbd:#dceeff;--sc-hink:#555;--sc-paper:#fff;--sc-2bg:#eef1f5;--sc-2ink:#546e7a;--sc-line:0 1px 0 rgba(15,23,42,.1),0 2px 8px rgba(15,23,42,.04)}
-html.dk.dk-dark{--sc-top:var(--bg-card);--sc-tool:var(--bg-card);--sc-ink:var(--text-primary);--sc-hbg:var(--bg-body);--sc-hbd:var(--separator);--sc-hink:var(--text-secondary);--sc-paper:var(--bg-card);--sc-2bg:var(--bg-body);--sc-2ink:var(--text-primary)}
-html.dk body,html.dk #dkBar,html.dk .bottom-nav,html.dk #dkHome,html.dk #dkHome button,html.dk .bottom-nav button{font-family:"Segoe UI",Arial,sans-serif!important}
-html.dk #dkBar{background:var(--sc-top);box-shadow:var(--sc-line);border:0;grid-template-columns:auto 1fr;color:var(--sc-ink)}
-html.dk #dkBar b{font-size:17px;font-weight:600}
-html.dk #dkBar nav{background:var(--sc-tool);padding:0 12px;border:0;box-shadow:var(--sc-line);gap:0}
-html.dk #dkBar nav button{font-size:13px;color:var(--sc-ink);height:31px;padding:6px 10px;border-radius:8px;display:flex;align-items:center;cursor:pointer}
-html.dk #dkBar nav button.tb{width:33px;padding:6px 7px}html.dk #dkBar nav button svg{width:19px;height:19px}
-#dkBar nav i{width:1px;height:26px;margin:0 8px;background:var(--separator)}
-#dkActs{justify-self:end}
-html.dk #dkBar #dkActs button{border-radius:999px;font-size:13px;color:var(--dkblue)}
-html.dk #dkBar #dkActs button:not(.go):not(.sec){width:38px;height:38px;padding:7px;border-radius:10px;justify-content:center}
-html.dk #dkBar #dkActs .sec{background:var(--sc-2bg);color:var(--sc-2ink);padding:8px 18px}
-html.dk #dkBar #dkActs .go{color:#fff;padding:8px 18px;box-shadow:0 2px 8px rgba(25,118,210,.3)}
-html.dk .bottom-nav{background:var(--sc-top)!important;box-shadow:1px 0 0 rgba(15,23,42,.1),2px 0 8px rgba(15,23,42,.04);border:0!important;gap:18px}
-html.dk .bottom-nav .nav-item,html.dk .bottom-nav .dk-b{background:var(--sc-hbg);border:1px solid var(--sc-hbd);color:var(--sc-hink)!important;padding:8px 10px!important;font-size:12px!important;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
-html.dk .bottom-nav .nav-item *{color:inherit!important;font-size:inherit!important}
-html.dk .bottom-nav .nav-item>svg,html.dk .bottom-nav .nav-item>:first-child,html.dk:not(.dk-min) .bottom-nav .dk-b svg{display:none!important}
-html.dk.dk-min .bottom-nav .nav-item>:first-child{display:block!important}
-html.dk:not(.dk-min) .bottom-nav .nav-item::after{display:block!important;content:""!important;position:static;margin-left:auto;width:6px;height:6px;border:solid var(--dkblue);border-width:0 2px 2px 0;transform:rotate(45deg);background:none;opacity:1}
-html.dk .bottom-nav .nav-item.active{background:var(--sc-hbg);color:var(--dkblue)!important;text-transform:none;letter-spacing:0;font-size:13px!important}
-html.dk .bottom-nav .nav-item.active svg{filter:none}
-html.dk .bottom-nav .nav-item.active.active,html.dk .bottom-nav .nav-item.active.active *{color:var(--dkblue)!important}
-html.dk #dkHome{max-width:794px;margin:0 auto;box-sizing:border-box;min-height:1000px;padding:56px 64px;background:var(--sc-paper);box-shadow:0 4px 16px rgba(0,0,0,.12);color:var(--sc-ink)}
-html.dk .dk-cards{grid-template-columns:repeat(auto-fill,minmax(116px,1fr))}
-html.dk .dk-list{box-shadow:none;background:none;min-height:0;flex:none;border:1px solid var(--separator);border-radius:8px}
-</style>`));
-const paintDark=()=>document.documentElement.classList.toggle('dk-dark',dark());
-new MutationObserver(paintDark).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change',paintDark);paintDark();
-const tmpl=el('<button type="button" class="sec">Templates</button>');tmpl.onclick=()=>{if(!locked()){leave();openTemplatesLink()}};aNew.before(tmpl);
-menus.appendChild(el('<i></i>'));
-[['New document','M12 5v14M5 12h14',()=>openNewDocFromFab()],['Home','M4 11l8-7 8 7v9H4z',go('home')],['Recents','M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v4l3 2',go('recents')],['Tools','M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',go('tools')],['Toggle sidebar','M4 5h16v14H4zM10 5v14',()=>tg.click()]].forEach(([t,d,fn])=>{const b=el(`<button type="button" class="tb" title="${t}" aria-label="${t}">${icon(d)}</button>`);b.onclick=()=>{if(!locked())fn()};menus.appendChild(b)});
+const theme=btn('dark_mode','Light or dark',()=>{const v=dark()?'light':'dark';if(window.setThemeCookie)setThemeCookie(v);applyTheme(v)});
+theme.classList.add('dk-low');
+nav.append(btn('description','Templates',()=>openTemplatesLink()),theme,btn('fullscreen','Full screen',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()),rail(acc,'person','Account'));
 mq.addEventListener('change',()=>{apply();focusable()});apply();focusable();
 })();
