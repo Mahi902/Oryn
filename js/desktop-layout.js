@@ -347,5 +347,30 @@ const dark=()=>{const t=document.documentElement.getAttribute('data-theme');retu
 const theme=btn('dark_mode','Light or dark',()=>{const v=dark()?'light':'dark';if(window.setThemeCookie)setThemeCookie(v);applyTheme(v)});
 theme.classList.add('dk-low');
 nav.append(btn('description','Templates',()=>openTemplatesLink()),theme,btn('fullscreen','Full screen',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()),rail(acc,'person','Account'));
+/* start screen: Word/Docs structure (greeting, templates, searchable file table) on folded-corner paper */
+document.head.appendChild(el(`<style>
+html.dk #dkHome{max-width:960px;margin:0 auto;gap:16px}
+html.dk #dkHome h1{display:block!important;font-size:28px!important;margin:8px 0 12px}
+html.dk .dk-cards{grid-template-columns:repeat(5,minmax(0,1fr));gap:20px}
+html.dk .dk-card b{font-size:13px;font-weight:600}
+html.dk .dk-page{position:relative;height:auto;aspect-ratio:3/4;padding:18px 14px;border-radius:4px 22px 4px 4px;box-shadow:0 2px 8px rgba(15,23,42,.08);transition:transform .15s,box-shadow .15s}
+html.dk .dk-page::after{content:"";position:absolute;top:-1px;right:-1px;width:22px;height:22px;border-radius:0 0 0 6px;background:linear-gradient(45deg,color-mix(in srgb,#1976d2 22%,var(--bg-card)) 50%,var(--bg-body) 50%)}
+html.dk .dk-card:hover .dk-page,html.dk .dk-card:focus-visible .dk-page{transform:translateY(-4px);box-shadow:0 10px 22px rgba(25,118,210,.2)}
+html.dk .dk-card:first-child .dk-page{background:linear-gradient(150deg,#2b8ae8,#1565c0);border-color:transparent}
+html.dk .dk-card:first-child .dk-plus{color:#fff}
+html.dk .dk-card:nth-child(3) .dk-page{align-items:center}
+html.dk .dk-card:nth-child(4) .dk-page i:nth-child(2){height:42%;border-radius:4px;background:color-mix(in srgb,#1976d2 18%,transparent)}
+html.dk .dk-card:nth-child(4) .dk-page i:nth-child(n+5){display:none}
+#dkFind{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:20px}
+#dkFind input{width:260px;padding:8px 16px;border:1px solid var(--separator);border-radius:999px;background:var(--bg-card);color:inherit;font:inherit;font-size:13px}
+html.dk .dk-list{background:none;border:0;border-radius:0;min-height:0}
+html.dk .dk-row{min-height:46px;border-radius:8px}
+html.dk .dk-row:not(.dk-head)>:first-child::before{content:"description";font:400 20px/1 "OrynSym";color:#1976d2;vertical-align:-4px;margin-right:12px}
+</style>`));
+const h3=home.querySelectorAll('h3')[1],findRow=el('<div id="dkFind"><input type="search" placeholder="Search your documents" aria-label="Search your documents"></div>');
+h3.style.margin='0';h3.before(findRow);findRow.prepend(h3);
+const q=findRow.querySelector('input'),dlist=home.querySelector('.dk-list');
+const filter=()=>{const v=q.value.trim().toLowerCase();dlist.querySelectorAll('.dk-row:not(.dk-head)').forEach(r=>r.style.display=r.firstChild.textContent.toLowerCase().includes(v)?'':'none')};
+q.addEventListener('input',filter);new MutationObserver(filter).observe(dlist,{childList:true});
 mq.addEventListener('change',()=>{apply();focusable()});apply();focusable();
 })();
