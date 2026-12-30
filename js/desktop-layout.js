@@ -109,10 +109,34 @@ function openDoc(id){openTool('https://mahi902.github.io/Oryn/sceditor.html','Ed
  let n=0;const iv=setInterval(()=>{const f=[...document.querySelectorAll('#tool-iframe-container iframe')].pop(),w=f&&f.contentWindow;
   try{if(w&&w.recOpenDoc&&w.document.readyState==='complete'){clearInterval(iv);setTimeout(()=>w.recOpenDoc(id),500)}}catch(e){}
   if(++n>60)clearInterval(iv)},250)}
-function info(d){let size=0;try{size=new Blob([JSON.stringify(d.data||'')]).size}catch(e){}
- const rows=[['Modified',date(d.modified)],['Last opened',date(d.lastOpened)],['Size',size>1048576?(size/1048576).toFixed(1)+' MB':Math.ceil(size/1024)+' KB'],['Location','This device']];
- const m=el(`<div id="dkInfo" style="display:flex"><div role="dialog" aria-label="Document info"><h3>${esc(d.title||'Untitled')}</h3>${rows.map(r=>`<p><span>${r[0]}</span><b>${r[1]}</b></p>`).join('')}<button class="dk-b" data-o>Open</button> <button class="dk-b" data-c>Close</button></div></div>`);
- m.onclick=e=>{if(e.target===m||e.target.closest('[data-c]'))m.remove();else if(e.target.closest('[data-o]')){m.remove();openDoc(d.id)}};document.body.appendChild(m)}
+function info(d){document.querySelector('#dkInfo')?.remove();
+ let pages=[];try{const j=typeof d.data==='string'?JSON.parse(d.data):d.data;pages=(j&&j.pages)||[]}catch(e){}
+ const text=h=>(new DOMParser().parseFromString(String(h),'text/html').body.textContent||'').trim();
+ const words=pages.reduce((n,h)=>n+text(h).split(/\s+/).filter(Boolean).length,0);
+ let n=0;try{n=new Blob([JSON.stringify(d.data||'')]).size}catch(e){}
+ const rows=[['Modified',date(d.modified)],['Created',date(d.created||d.modified)],['Last opened',date(d.lastOpened)],['Size',kb(n)],['Pages',pages.length||1],['Words',words],['Location','On this device']];
+ const m=el(`<div id="dkInfo"><div class="sheet" role="dialog" aria-modal="true" aria-label="Details"><div class="tb"><b>Details</b><button type="button" data-c aria-label="Close">×</button></div><div class="ct">
+  <div class="grp"><h4>${esc(d.title||'Untitled')}</h4><div class="pgs">${pages.length?pages.map((h,i)=>{const t=text(h);return `<div class="pg"><small>Page ${i+1}</small><p>${esc(t.slice(0,200))||'Empty page'}${t.length>200?'…':''}</p></div>`}).join(''):'<p class="none">Open document to preview pages</p>'}</div></div>
+  <div class="grp">${rows.map(r=>`<div class="rw"><span>${r[0]}</span><b>${esc(r[1])}</b></div>`).join('')}</div>
+  <div class="grp"><button type="button" class="rw" data-o>Open document</button></div></div></div></div>`);
+ m.onclick=e=>{if(e.target===m||e.target.closest('[data-c]'))m.remove();else if(e.target.closest('[data-o]')){m.remove();openDoc(d.id)}};
+ document.body.appendChild(m);m.querySelector('[data-c]').focus()}
+/* details: same sheet, groups and rows as the editor's document Details */
+document.head.appendChild(el(`<style>
+#dkInfo{display:flex;backdrop-filter:blur(3px)}
+#dkInfo .sheet{width:min(420px,92vw);max-height:85vh;display:flex;flex-direction:column;border-radius:22px;overflow:hidden;background:color-mix(in srgb,var(--bg-body) 96%,#5b7fa6);color:var(--text-primary);box-shadow:0 24px 70px rgba(0,0,0,.3)}
+#dkInfo .tb{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 12px;font-size:16px}
+#dkInfo .tb button{width:30px;height:30px;border:0;border-radius:50%;background:var(--chip,var(--bg-card));color:var(--text-secondary);font-size:18px;cursor:pointer}
+#dkInfo .ct{overflow:auto;padding:0 16px 16px}
+#dkInfo .grp{background:var(--bg-card);border-radius:14px;overflow:hidden;margin-bottom:10px}
+#dkInfo h4{margin:0;padding:12px 16px 10px;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dkInfo .pgs{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:0 12px 12px}
+#dkInfo .pg{flex:none;border:1px solid var(--separator);border-radius:8px;overflow:hidden}
+#dkInfo .pg small{display:block;padding:6px 10px;border-bottom:1px solid var(--separator);color:var(--text-secondary);font-weight:600}
+#dkInfo .pg p,#dkInfo .none{margin:0;padding:8px 10px;font-size:12px;overflow-wrap:anywhere}
+#dkInfo .rw{display:flex;width:100%;box-sizing:border-box;justify-content:space-between;gap:12px;padding:11px 16px;font:inherit;font-size:14px;color:inherit;background:none;border:0;border-bottom:1px solid var(--separator);text-align:left}
+#dkInfo .rw:last-child{border:0}#dkInfo button.rw{cursor:pointer;color:#1976d2;font-weight:600}
+</style>`));
 const size=d=>{let n=0;try{n=new Blob([JSON.stringify(d.data||'')]).size}catch(e){}return n};
 const kb=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.ceil(n/1024)+' KB';
 let sortKey='used',sortDir=-1;
