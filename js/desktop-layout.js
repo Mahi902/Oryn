@@ -220,7 +220,6 @@ html.dk #dkTabs button.on{background:var(--primary-color);color:#fff}
 </style>`));
 const bar=el('<header id="dkBar"><b></b><button type="button">Search documents, tools and commands</button></header>');
 document.body.appendChild(bar);
-bar.querySelector('button').onclick=e=>{e.stopPropagation();palette()};
 const paintBar=()=>{const t=document.querySelector('.tab-view.active'),k=t?t.id.slice(4):'home';bar.firstChild.textContent=(pages.find(x=>x[0]===k)||['',''])[1]};
 new MutationObserver(paintBar).observe($('#tab-home').parentNode,{attributes:true,subtree:true,attributeFilter:['class']});
 
@@ -320,5 +319,35 @@ document.addEventListener('keydown',e=>{if(!on()||locked())return;
  else if(e.key==='Escape')document.querySelector('#dkMenu')?.remove();
  else if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!cmd.open){const n=+e.code.replace('Digit','')-1;
   if(e.code==='KeyN'){e.preventDefault();openNewDocFromFab()}else if(e.code==='KeyB'){e.preventDefault();tg.click()}else if(pages[n]){e.preventDefault();leave();switchTab(pages[n][0])}}});
+/* editor frame, matching sceditor.html: header, toolbar row, card sidebar, canvas */
+document.head.appendChild(el(`<style>
+html.dk{--dkw:256px;--dktop:104px;--dkblue:#1976d2}
+html.dk #dkBar{left:0;height:var(--dktop);display:grid;grid-template-columns:1fr auto;grid-template-rows:60px 43px;gap:0;padding:0;z-index:1200;box-shadow:0 1px 6px rgba(0,0,0,.05)}
+html.dk #dkBar b{font-size:18px;padding-left:26px;align-self:center}
+html.dk #dkBar nav{grid-row:2;grid-column:1/-1;align-items:center;align-self:stretch;margin:0;padding:0 14px;border-top:1px solid var(--separator)}
+html.dk #dkBar nav button{padding:6px 12px;border-radius:8px}
+#dkActs{display:flex;gap:10px;align-items:center;padding-right:16px;grid-row:1;grid-column:2}
+html.dk #dkBar #dkActs button{width:auto;height:40px;display:flex;align-items:center;gap:8px;padding:0 10px;border:0;border-radius:20px;background:none;color:var(--dkblue);font-weight:600;cursor:pointer}
+html.dk #dkBar #dkActs .go{padding:0 20px;color:#fff;background:linear-gradient(135deg,#2b8ae8,#1565c0)}
+html.dk .bottom-nav{top:var(--dktop);height:calc(100% - var(--dktop))!important;padding:14px!important;gap:12px;background:var(--bg-card)!important}
+html.dk .dk-logo{display:none!important}
+html.dk #nav-home{margin-top:0}
+html.dk .bottom-nav .nav-item,html.dk .bottom-nav .dk-b{flex:0 0 34px!important;height:34px;min-height:34px;border-radius:8px;border:1px solid color-mix(in srgb,var(--dkblue) 14%,transparent);background:color-mix(in srgb,var(--dkblue) 6%,var(--bg-card));font-weight:600}
+html.dk .bottom-nav .nav-item.active{background:var(--dkblue)}
+html.dk-min{--dkw:64px}html.dk-min .bottom-nav{padding:14px 8px!important}
+html.dk body,html.dk .tab-view{background:linear-gradient(color-mix(in srgb,var(--dkblue) 4%,var(--bg-body)),color-mix(in srgb,var(--dkblue) 9%,var(--bg-body)))}
+html.dk .tab-view:not(#tab-recents){padding-top:calc(var(--dktop) + 32px)!important;padding-bottom:32px!important}
+html.dk #tab-recents{padding:var(--dktop) 0 0!important}
+html.dk .dk-list{border-radius:4px;box-shadow:0 4px 18px rgba(0,0,0,.08);flex:1 0 auto;min-height:240px}
+html.dk #dkStat{display:none}
+html.dk #tool-iframe-container{top:var(--dktop)!important;height:calc(100% - var(--dktop))!important}
+</style>`));
+const dark=()=>{const t=document.documentElement.getAttribute('data-theme');return t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches)};
+const acts=el(`<div id="dkActs"><button type="button" title="Search (${sk})" aria-label="Search">${icon('M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4')}</button><button type="button" title="Light or dark" aria-label="Light or dark">${icon('M20 14.5A8 8 0 019.5 4a8 8 0 1010.500 10.500z')}</button><button type="button" class="go">${icon('M12 5v14M5 12h14')}New document</button></div>`);
+const [aFind,aTheme,aNew]=acts.children;
+aFind.onclick=e=>{e.stopPropagation();palette()};
+aTheme.onclick=()=>{const v=dark()?'light':'dark';if(window.setThemeCookie)setThemeCookie(v);applyTheme(v)};
+aNew.onclick=()=>{if(!locked()){leave();openNewDocFromFab()}};
+add.remove();find.remove();bar.querySelector(':scope>button').remove();bar.appendChild(acts);
 mq.addEventListener('change',()=>{apply();focusable()});apply();focusable();
 })();
