@@ -344,9 +344,8 @@ rail(add,'add','New document (Alt N)');rail(find,'search','Search ('+sk+')');
 [['home','home','Home'],['recents','history','Recents'],['tools','apps','Tools'],['settings','settings','Settings']].forEach(([k,ic,t])=>rail($('#nav-'+k),ic,t));
 tg.classList.add('dk-tg');
 const dark=()=>{const t=document.documentElement.getAttribute('data-theme');return t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches)};
-const theme=btn('dark_mode','Light or dark',()=>{const v=dark()?'light':'dark';if(window.setThemeCookie)setThemeCookie(v);applyTheme(v)});
-theme.classList.add('dk-low');
-nav.append(btn('description','Templates',()=>openTemplatesLink()),theme,btn('fullscreen','Full screen',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()),rail(acc,'person','Account'));
+const full=btn('fullscreen','Full screen',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.());
+full.classList.add('dk-low');nav.append(full,rail(acc,'person','Account'));
 /* start screen: Word/Docs structure (greeting, templates, searchable file table) on folded-corner paper */
 document.head.appendChild(el(`<style>
 html.dk #dkHome{max-width:960px;margin:0 auto;gap:16px}
@@ -372,5 +371,32 @@ h3.style.margin='0';h3.before(findRow);findRow.prepend(h3);
 const q=findRow.querySelector('input'),dlist=home.querySelector('.dk-list');
 const filter=()=>{const v=q.value.trim().toLowerCase();dlist.querySelectorAll('.dk-row:not(.dk-head)').forEach(r=>r.style.display=r.firstChild.textContent.toLowerCase().includes(v)?'':'none')};
 q.addEventListener('input',filter);new MutationObserver(filter).observe(dlist,{childList:true});
+/* rail: Oryn mark for new document, grey icons with only the open tab blue, profile photo when signed in */
+document.head.appendChild(el(`<style>
+html.dk .bottom-nav .nav-item,html.dk .bottom-nav .dk-b{color:var(--text-secondary)!important}
+html.dk .bottom-nav .nav-item.active.active{color:#1976d2!important}
+html.dk .bottom-nav [data-ic="add"]::before{content:""!important;width:30px!important;height:30px!important;background:var(--mark) center/contain no-repeat}
+html.dk .bottom-nav .has-pfp::before{content:""!important;width:30px!important;height:30px!important;border-radius:50%;background:var(--pfp) center/cover}
+html.dk{background:var(--bg-body)!important}
+html.dk body,html.dk .tab-view,html.dk #app-container{background:transparent!important}
+html.dk .dk-list{background:var(--bg-card);border-radius:12px;padding:4px 6px}
+#dkDots{display:none}html.dk #dkDots{display:block;position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+</style>`));
+add.style.setProperty('--mark',`url("${new URL(mark,location.href).href}")`);
+const pic=$('#settingsUserPic');
+const paintPfp=()=>{const src=signedIn()&&pic.getAttribute('src');acc.classList.toggle('has-pfp',!!src);if(src)acc.style.setProperty('--pfp',`url(${JSON.stringify(src)})`)};
+new MutationObserver(paintPfp).observe($('#settingsLoggedIn'),{attributes:true,subtree:true});paintPfp();
+/* calm dot matrix: a slow swell drifts across the grid, like light moving over paper */
+const cv=el('<canvas id="dkDots" aria-hidden="true"></canvas>'),cx=cv.getContext('2d'),still=matchMedia('(prefers-reduced-motion: reduce)');
+document.body.appendChild(cv);
+let last=0;
+function dots(ms){const w=innerWidth,h=innerHeight,d=devicePixelRatio||1,t=still.matches?0:ms/1000;
+ if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}
+ cx.setTransform(d,0,0,d,0,0);cx.clearRect(0,0,w,h);cx.fillStyle='#1976d2';
+ for(let y=12;y<h;y+=24)for(let x=72;x<w;x+=24){
+  const k=(Math.sin(x*.008+y*.004-t*.45)+Math.sin(y*.011-x*.003+t*.3)+2)/4,v=k*k;
+  cx.globalAlpha=.08+v*.3;cx.beginPath();cx.arc(x,y,.9+v*1.1,0,7);cx.fill()}}
+function tick(ms){if(on()&&!document.hidden&&ms-last>50){last=ms;dots(ms)}requestAnimationFrame(tick)}
+requestAnimationFrame(tick);
 mq.addEventListener('change',()=>{apply();focusable()});apply();focusable();
 })();
