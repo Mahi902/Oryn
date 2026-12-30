@@ -6,7 +6,7 @@
 //    NEVER_CACHE  → Network-only (live data endpoints)
 // ============================================================
 
-const SHELL_CACHE = 'dwp-shell-v6012';
+const SHELL_CACHE = 'dwp-shell-v6013';
 const LIB_CACHE   = 'dwp-libs-v5800';
 // On-device sentence-prediction runtime (vendor/ai/*, ~30 MB). Kept in its own cache that is NOT
 // versioned with the shell, so a shell version bump never forces users to re-download it.
@@ -650,6 +650,16 @@ self.addEventListener('fetch', event => {
   // ── Own origin, immutable assets: cache-first, no bg refresh ─
   if (url.startsWith(OWN_ORIGIN) && IMMUTABLE_RE.test(url)) {
     event.respondWith(cacheOnly(request, SHELL_CACHE));
+    return;
+  }
+
+  // app.html: network first, so a new version shows at once; cached copy when offline
+  if (url.startsWith(OWN_ORIGIN + BASE_PATH + 'app.html')) {
+    event.respondWith(fetch(url, { cache: 'no-cache' }).then(async res => {
+      if (!res.ok) throw new Error(res.status);
+      await (await caches.open(SHELL_CACHE)).put(OWN_ORIGIN + BASE_PATH + 'app.html', res.clone());
+      return res;
+    }).catch(() => cacheFirst(request, SHELL_CACHE)));
     return;
   }
 
