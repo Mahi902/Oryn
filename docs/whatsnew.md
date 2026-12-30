@@ -1,3 +1,9 @@
+## 5.9.42
+
+* Desktop view: single icon rail, start screen, search and keyboard shortcuts.
+* The document menu and details now match the editor.
+* Version number is the same everywhere in the app.
+
 ## 5.9.31
 
 * Fixed installed apps keeping an old copy of the Desktop layout.
