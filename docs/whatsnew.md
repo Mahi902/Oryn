@@ -1,3 +1,8 @@
+## 5.9.46
+
+* The tab menu shows screen previews instead of text.
+* Simpler sliders in desktop settings.
+
 ## 5.9.45
 
 * Redesigned the add-on Store and Library with a card grid and filters.

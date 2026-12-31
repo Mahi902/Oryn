@@ -517,26 +517,42 @@ function activate(t){active=t;const ls=leaves(tree);
 function close(t){tree=drop_(tree,t);t.f.remove();t.b.remove();open_=open_.filter(x=>x!==t);
  if(active===t){const l=leaves(tree).find(l=>l.n.tab);active=l?l.n.tab:null}
  if(!leaves(tree).some(l=>l.n.tab))hide();else paint()}
-function place(t,hole,half){const onlyOther=active&&active!==t?active:null;tree=drop_(tree,t);
- let ls=leaves(tree),target=hole&&ls.find(l=>where(l.r)===hole&&!l.n.tab);
- if(!target)target=ls.find(l=>!l.n.tab);
- if(!target)target=ls.find(l=>l.n.tab===onlyOther)||ls[0];
- const n=target.n,old=n.tab;delete n.tab;
+const copy=n=>n.dir?{dir:n.dir,a:copy(n.a),b:copy(n.b)}:{tab:n.tab};
+/* the layout as it would be after placing t; used both to apply a choice and to draw its preview */
+function plan(t,hole,half){const other=active&&active!==t?active:null,next=drop_(copy(tree),t),ls=leaves(next);
+ const n=((hole&&ls.find(l=>where(l.r)===hole&&!l.n.tab))||ls.find(l=>!l.n.tab)||ls.find(l=>l.n.tab===other)||ls[0]).n,old=n.tab;delete n.tab;
  if(!half)n.tab=t;else{const first=half==='Left'||half==='Top';n.dir=half==='Left'||half==='Right'?'v':'h';n.a={tab:first?t:old};n.b={tab:first?old:t}}
- active=t;open_.forEach(x=>x.last=x===t);show()}
+ return next}
+function commit(t,next){tree=next;active=t;open_.forEach(x=>x.last=x===t);show()}
+const preview=(t,next)=>'<svg viewBox="0 0 48 32" aria-hidden="true">'+leaves(next).map(({n,r:[x,y,w,h]})=>
+ `<rect x="${x*.48+1}" y="${y*.32+1}" width="${w*.48-2}" height="${h*.32-2}" rx="2.5" class="${n.tab===t?'me':n.tab?'used':'free'}"/>`).join('')+'</svg>';
+const TRASH='<svg viewBox="0 0 24 24" aria-hidden="true"><path class="soft" d="M7 8h10l-.8 11.2a2 2 0 01-2 1.8H9.8a2 2 0 01-2-1.8z"/><path class="line" d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 12.200a2 2 0 002 1.800h5a2 2 0 002-1.800l1-12.200M10 11v6M14 11v6"/></svg>';
 function tabMenu(t,x,y){document.querySelector('#dkMenu')?.remove();
- const m=el('<div id="dkMenu" class="tp tabm" role="menu" aria-label="Tab actions"><div class="tp-name"></div></div>');
- m.querySelector('.tp-name').textContent=t.title;
- const row=(label,items)=>{if(label){const n=el('<div class="tp-name"></div>');n.textContent=label;m.appendChild(n)}
-  const r=el('<div class="tp-row"></div>');items.forEach(([text,fn])=>{const b=el(`<button type="button" role="menuitem">${text}</button>`);b.onclick=()=>fn();r.appendChild(b)});m.appendChild(r)};
- row('',[['Open',()=>{tree={tab:t};activate(t)}],['Delete tab',()=>close(t)]]);
- /* offer the empty parts, as they will be once this tab has left its own place */
- const copy=n=>n.dir?{dir:n.dir,a:copy(n.a),b:copy(n.b)}:{tab:n.tab};
- let holes=leaves(drop_(copy(tree),t)).filter(l=>!l.n.tab);
- const halves=(h,fill)=>[...(fill?[['Fill',()=>place(t,h,'')]]:[]),...['Left','Right','Top','Bottom'].map(s=>[s+' half',()=>place(t,h,s)])];
- if(holes.length)holes.forEach(l=>{const w=where(l.r);row(w?w+' is empty':'Screen',halves(w,true))});
- else row('Split screen',halves('',false));
- document.body.appendChild(m);m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px';m.querySelector('button').focus()}
+ const m=el('<div id="dkMenu" class="tp tabm" role="menu" aria-label="Tab actions"><div class="tp-name"></div><div class="tp-row"></div></div>');
+ m.querySelector('.tp-name').textContent=t.title;const r=m.querySelector('.tp-row');
+ const tile=(label,art,fn,cls)=>{const b=el(`<button type="button" role="menuitem" class="${cls||''}">${art}</button>`);b.title=label;b.setAttribute('aria-label',label);b.onclick=fn;r.appendChild(b)};
+ const option=(label,next)=>tile(label,preview(t,next),()=>commit(t,next));
+ option('Open full screen',{tab:t});
+ const holes=leaves(drop_(copy(tree),t)).filter(l=>!l.n.tab),sides=['Left','Right','Top','Bottom'];
+ if(holes.length)holes.forEach(l=>{const w=where(l.r),at=w?' of the '+w.toLowerCase()+' space':'';
+  if(w)option('Fill the '+w.toLowerCase()+' space',plan(t,w,''));
+  sides.forEach(h=>option(h+' half'+at,plan(t,w,h)))});
+ else sides.forEach(h=>option(h+' half',plan(t,'',h)));
+ tile('Delete tab',TRASH,()=>close(t),'del');
+ document.body.appendChild(m);m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px';r.firstChild.focus()}
+document.head.appendChild(el(`<style>
+#dkMenu.tp.tabm{width:232px}#dkMenu.tp.tabm .tp-name{padding:2px 6px 8px}
+#dkMenu.tp.tabm .tp-row{grid-template-columns:repeat(3,1fr);gap:4px;margin:0}
+#dkMenu.tp.tabm button{padding:8px 6px;min-height:46px}
+#dkMenu.tp.tabm button:hover,#dkMenu.tp.tabm button:focus{background:color-mix(in srgb,#1976d2 12%,var(--bg-card))}
+#dkMenu.tp.tabm svg{width:48px;height:32px;display:block}
+#dkMenu.tabm rect{stroke-width:1;stroke:var(--text-secondary);fill:none}
+#dkMenu.tabm rect.me{fill:#1976d2;stroke:#1976d2}
+#dkMenu.tabm rect.used{fill:color-mix(in srgb,var(--text-secondary) 35%,transparent);stroke:none}
+#dkMenu.tabm rect.free{stroke-dasharray:2.5 2;opacity:.6}
+#dkMenu.tabm .del svg{width:24px;height:24px;color:#d93025}
+#dkMenu.tabm .soft{fill:currentColor;opacity:.25}#dkMenu.tabm .line{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+</style>`));
 function newTab(url,title,key,kind){
  let t=key&&open_.find(x=>x.key===key);if(t){activate(t);return t}
  if(open_.length>=MAX){alert('You have '+MAX+' tabs open. Delete one first.');return null}
@@ -562,9 +578,11 @@ window.openTool=single(window.openTool);window.openToolWithCat=single(window.ope
 /* settings: a choice is a dot on a track instead of a modal. Options are read from each row's own picker call */
 document.head.appendChild(el(`<style>
 .dk-slide{display:none}
-html.dk .dk-slide{display:block;-webkit-appearance:none;appearance:none;width:var(--w);height:22px;margin:0 0 0 12px;padding:0 3px;box-sizing:border-box;border:0;border-radius:11px;cursor:pointer;background:color-mix(in srgb,var(--text-secondary) 22%,transparent)}
-.dk-slide::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;border:0;background:#1976d2;box-shadow:0 1px 4px rgba(0,0,0,.3)}
-.dk-slide::-moz-range-thumb{width:16px;height:16px;border-radius:50%;border:0;background:#1976d2;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+html.dk .dk-slide{display:block;-webkit-appearance:none;appearance:none;width:var(--w);height:20px;margin:0 0 0 14px;padding:0;border:0;cursor:pointer;background:transparent}
+.dk-slide::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--ticks),linear-gradient(90deg,#1976d2 var(--p),color-mix(in srgb,var(--text-secondary) 22%,transparent) var(--p))}
+.dk-slide::-moz-range-track{height:6px;border-radius:3px;background:var(--ticks),linear-gradient(90deg,#1976d2 var(--p),color-mix(in srgb,var(--text-secondary) 22%,transparent) var(--p))}
+.dk-slide::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;border:1px solid rgba(0,0,0,.14);background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.22)}
+.dk-slide::-moz-range-thumb{width:16px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.14);background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.22)}
 html.dk .setting-row.slid{cursor:default}html.dk .setting-row.slid .setting-chevron{display:none}
 html.dk .setting-row.slid .setting-value{min-width:64px;text-align:right}
 </style>`));
@@ -573,6 +591,11 @@ function choices(row){const real=window.openPicker;let got=null;
  try{row.onclick&&row.onclick.call(row)}catch(e){}finally{window.openPicker=real}
  if(got&&got.options[0]?.value==='true')got.options.reverse(); /* right means on */
  return got&&got.options.length>1?got:null}
+/* filled track up to the thumb, one small dot per stop, lined up with the thumb's centre */
+function paintSlide(s,n){const w=n*24+72;s.style.setProperty('--w',w+'px');
+ s.style.setProperty('--p',`calc(9px + ${s.value/(n-1)} * (100% - 18px))`);
+ s.style.setProperty('--ticks',Array.from({length:n},(_,i)=>`radial-gradient(circle at ${9+i*(w-18)/(n-1)}px 50%,rgba(255,255,255,.95) 1.5px,transparent 2px)`).join(','));
+ s.oninput=()=>s.style.setProperty('--p',`calc(9px + ${s.value/(n-1)} * (100% - 18px))`)}
 function sliders(){if(!on())return;document.querySelectorAll('.setting-row[onclick*="Picker("],.setting-row.dk-pick').forEach(row=>{
  const c=choices(row);let s=row.querySelector('.dk-slide');
  if(!c){s?.remove();row.classList.remove('slid');return}
@@ -580,7 +603,7 @@ function sliders(){if(!on())return;document.querySelectorAll('.setting-row[oncli
   s.onclick=e=>e.stopPropagation();
   s.onchange=()=>{const now=choices(row),o=now?.options[s.value];if(o)now.pick(o.value,o.label);setTimeout(sliders,150)}}
  row.classList.add('slid');s.max=c.options.length-1;s.value=Math.max(0,c.options.findIndex(o=>o.value===c.value));
- s.style.setProperty('--w',(c.options.length*26+8)+'px');s.setAttribute('aria-label',c.title);s.setAttribute('aria-valuetext',c.options[s.value].label)})}
+ paintSlide(s,c.options.length);s.setAttribute('aria-label',c.title);s.setAttribute('aria-valuetext',c.options[s.value].label)})}
 /* a row that has a slider no longer opens the modal */
 document.addEventListener('click',e=>{if(on()&&e.target.closest('.setting-row.slid')){e.stopPropagation();e.preventDefault()}},true);
 row.classList.add('dk-pick');
