@@ -333,7 +333,7 @@ html.dk #tool-iframe-container .close-tool-btn::after{content:"Close";font-size:
 html.dk #o-scrim,html.dk #o-edge{display:none}
 html.dk body.o-pushed .tab-view,html.dk body.o-pushed .bottom-nav{transform:none}
 </style>`));
-const leave=()=>{hide();if($('#tool-iframe-container.visible'))closeTool()};
+const leave=()=>{const o=$('#dkOverview');if(o)o.hidden=true;hide();if($('#tool-iframe-container.visible'))closeTool()};
 nav.addEventListener('click',e=>{if(on()&&e.target.closest('.nav-item'))leave()},true);
 acc.addEventListener('click',leave,true);
 paintBar();
@@ -509,14 +509,14 @@ function paint(){const ls=leaves(tree),split=ls.length>1;
  ls.forEach(({n,r})=>{if(n.tab){put(n.tab.f,r);n.tab.f.toggleAttribute('data-split',split)}else{const h=el('<div class="hole">Right-click or hold a tab to place it here</div>');put(h,r);h.style.display='flex';panes.appendChild(h)}});
  open_.forEach(t=>{const on_=panes.classList.contains('show')&&t===active;t.b.classList.toggle('on',on_);t.b.setAttribute('aria-pressed',on_)});
  if(panes.classList.contains('show'))nav.querySelectorAll('.nav-item.active').forEach(i=>i.classList.remove('active'))}
-function show(){panes.classList.add('show');paint()}
+function show(){over.hidden=true;panes.classList.add('show');paint()}
 function hide(){if(!panes.classList.contains('show'))return;panes.classList.remove('show');paint();
  const v=$('.tab-view.active');if(v)$('#nav-'+v.id.slice(4))?.classList.add('active')}
 function activate(t){active=t;const ls=leaves(tree);
  if(!ls.some(l=>l.n.tab===t))(ls.find(l=>!l.n.tab)||ls.find(l=>l.n.tab&&l.n.tab.last)||ls[0]).n.tab=t;
  open_.forEach(x=>x.last=x===t);show()}
 function close(t){tree=drop_(tree,t);
- if(t.home){t.f.classList.remove('slide-open');t.f.removeAttribute('style');t.f.removeAttribute('data-split');t.home.appendChild(t.f)}else t.f.remove();leave_(t.b);open_=open_.filter(x=>x!==t);
+ if(t.home){t.f.classList.remove('slide-open');t.f.removeAttribute('style');t.f.removeAttribute('data-split');t.home.appendChild(t.f)}else t.f.remove();leave_(t.b);open_=open_.filter(x=>x!==t);count();
  if(active===t){const l=leaves(tree).find(l=>l.n.tab);active=l?l.n.tab:null}
  if(!leaves(tree).some(l=>l.n.tab))hide();else paint()}
 const copy=n=>n.dir?{dir:n.dir,a:copy(n.a),b:copy(n.b)}:{tab:n.tab};
@@ -587,7 +587,7 @@ function newTab(url,title,key,kind){
  b.onpointerdown=e=>{held=false;if(e.button)return;timer=setTimeout(()=>{held=true;tabMenu(t,e.clientX,e.clientY)},500)};
  b.onpointerup=b.onpointerleave=b.onpointercancel=()=>clearTimeout(timer);
  if(page)f.addEventListener('pointerdown',()=>{active=t;open_.forEach(x=>x.last=x===t);paint()});
- open_.push(t);list.appendChild(b);activate(t);b.scrollIntoView({block:'nearest'});return t}
+ open_.push(t);count();list.appendChild(b);activate(t);b.scrollIntoView({block:'nearest'});return t}
 addEventListener('blur',()=>setTimeout(()=>{const t=open_.find(x=>x.f===document.activeElement);if(t){active=t;open_.forEach(x=>x.last=x===t);paint()}}));
 /* take over the app's single tool frame: keep its URL and name, show them in a tab instead */
 let want=null;
@@ -665,6 +665,39 @@ html.dk-anim .addon-card{animation:dkFade .12s ease-out}
 html.dk-anim .dk-slide::-webkit-slider-thumb{transition:transform .1s}
 html.dk-anim .dk-slide:active::-webkit-slider-thumb{transform:scale(1.08)}
 </style>`));
-calm.addEventListener('change',paintMotion);mq.addEventListener('change',paintMotion);setInterval(paintMotion,800);paintMotion();
+calm.addEventListener('change',paintMotion);/* tabs button on the home screen, and a page listing every open tab */
+document.head.appendChild(el(`<style>
+#dkCount{display:none}html.dk #dkCount{display:block;position:fixed;top:16px;right:20px;width:40px;height:40px;padding:6px;border:0;border-radius:10px;background:none;color:var(--text-primary);cursor:pointer;z-index:5}
+#dkCount:hover{background:color-mix(in srgb,#1976d2 10%,transparent)}#dkCount svg{display:block;width:28px;height:28px}
+#dkOverview{position:fixed;top:0;right:0;bottom:0;left:var(--dkw);z-index:1150;overflow:auto;box-sizing:border-box;padding:28px 36px;background:var(--bg-body);color:var(--text-primary)}
+#dkOverview[hidden],html:not(.dk) #dkOverview{display:none}
+#dkOverview header{display:flex;justify-content:space-between;align-items:center;max-width:960px;margin:0 auto 18px}#dkOverview h2{margin:0;font-size:22px}
+#dkOverview .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;max-width:960px;margin:0 auto}
+#dkOverview .card{position:relative;border:1px solid var(--separator);border-radius:12px;background:var(--bg-card)}
+#dkOverview .card:hover{border-color:#1976d2}
+#dkOverview .go{display:flex;width:100%;flex-direction:column;align-items:flex-start;gap:14px;padding:18px;border:0;background:none;color:inherit;font:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer}
+#dkOverview .go s{width:28px;height:28px;background:#1976d2;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+#dkOverview .go span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dkOverview .x,#dkOverview header button{width:30px;height:30px;padding:6px;border:0;border-radius:50%;background:none;color:var(--text-secondary);cursor:pointer}
+#dkOverview .x{position:absolute;top:8px;right:8px}#dkOverview .x:hover{background:color-mix(in srgb,#d93025 14%,transparent);color:#d93025}
+#dkOverview svg{display:block;width:18px;height:18px}#dkOverview .none{grid-column:1/-1;text-align:center;color:var(--text-secondary)}
+html.dk-anim #dkOverview:not([hidden]){animation:dkFade .12s ease-out}
+</style>`));
+const CROSS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const counter=el('<button type="button" id="dkCount"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3" y="3" width="22" height="22" rx="6" fill="currentColor" fill-opacity=".1" stroke="currentColor" stroke-width="2.2"/><text x="14" y="18.2" text-anchor="middle" font-size="11.5" font-weight="700" fill="currentColor"></text></svg></button>');
+const over=el('<section id="dkOverview" aria-label="Open tabs" hidden><header><h2></h2><button type="button"></button></header><div class="grid"></div></section>');
+home.appendChild(counter);document.body.appendChild(over);
+const shut=over.querySelector('header button');shut.innerHTML=CROSS;shut.setAttribute('aria-label','Close tabs page');shut.onclick=()=>{over.hidden=true;counter.focus()};
+function count(){const n=open_.length;counter.querySelector('text').textContent=n;counter.title=n+(n===1?' open tab':' open tabs');counter.setAttribute('aria-label',counter.title);if(!over.hidden)cards_()}
+function cards_(){over.querySelector('h2').textContent='Tabs ('+open_.length+')';const g=over.querySelector('.grid');g.textContent='';
+ if(!open_.length)g.appendChild(el('<p class="none">No open tabs.</p>'));
+ open_.forEach(t=>{const c=el('<div class="card"><button type="button" class="go"><s></s><span></span></button><button type="button" class="x"></button></div>'),[go_,x]=c.querySelectorAll('button');
+  c.querySelector('s').style.setProperty('--ic',`var(--i-${t.b.dataset.ic==='tabdoc'?'description':t.b.dataset.ic==='tabpage'?'settings':'apps'})`);
+  c.querySelector('span').textContent=go_.title=t.title;go_.onclick=()=>activate(t);
+  x.innerHTML=CROSS;x.setAttribute('aria-label','Close '+t.title);x.onclick=()=>close(t);g.appendChild(c)})}
+counter.onclick=()=>{if(locked())return;over.hidden=false;cards_();shut.focus()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!over.hidden&&!$('#dkCmd[open]'))over.hidden=true});
+count();
+mq.addEventListener('change',paintMotion);setInterval(paintMotion,800);paintMotion();
 mq.addEventListener('change',()=>{apply();focusable();sliders()});apply();focusable();setTimeout(sliders,600);
 })();

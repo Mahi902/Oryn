@@ -1,3 +1,7 @@
+## 5.9.51
+
+* Desktop: a tab count button on Home opens a page where you can close tabs.
+
 ## 5.9.50
 
 * Desktop: subtle animations for the sidebar, tabs, menus and dialogs.
