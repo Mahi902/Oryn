@@ -15,7 +15,7 @@ body.dark .oc{--line:#2e2e2e;--sel:hsl(var(--sc-h,210) calc(50% * var(--sc-s,1))
 .oc button:hover{border-color:var(--ac)}
 .oc :focus-visible{outline:2px solid var(--ac);outline-offset:1px}
 .oc .oc-main{width:100%;display:flex;align-items:center;gap:8px;text-align:left}
-.oc-main span:first-of-type{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oc-main>span:not(.oc-thumb){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .oc-pop{border:1px solid var(--ln);border-radius:8px;background:var(--bg);margin-top:4px;padding:6px}
 .oc .oc-pop[popover]{position:fixed;inset:auto;margin:0;color:var(--tx);box-sizing:border-box;overflow:auto;min-width:220px;max-height:min(360px,90vh)}
 .oc-src{display:none!important}
@@ -82,12 +82,17 @@ addEventListener('pointerdown',e=>open.forEach(u=>{if(!u.wrap.contains(e.target)
 addEventListener('scroll',()=>open.forEach(u=>u.place()),true);
 addEventListener('resize',()=>open.forEach(u=>u.place()));
 
+/* The most recognisable letter of each language's script or alphabet. */
+const LETTER={English:'A',Bengali:'অ',Spanish:'Ñ',French:'Ç',German:'ß',Arabic:'ع',Hindi:'अ',Chinese:'中',Japanese:'あ',Portuguese:'Ã',Russian:'Я',Turkish:'Ğ',Korean:'한',Italian:'È',Dutch:'Ĳ',Swedish:'Å'};
+const GLOBE='<svg viewBox="0 0 24 24" style="width:18px;height:18px" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18"/></svg>';
+
 /* Library rows: thumbnail, name, caption (<option data-sub="…">, else the value).
-   <select data-oc-preview="font|size|line|position"> draws the choice in its thumbnail. */
+   <select data-oc-preview="font|size|line|position|lang"> draws the choice in its thumbnail. */
 function thumb(s,o){
   const t=el('span','oc-thumb'),k=s.dataset.ocPreview,v=o&&o.value;
   const page=d=>t.innerHTML=`<svg viewBox="0 0 28 36" aria-hidden="true">${d}</svg>`;
-  if(k==='font'){t.textContent='Aa';if(v)t.style.fontFamily=`"${v.replace(/["\\]/g,'')}"`}
+  if(k==='lang'){if(LETTER[v]){t.textContent=LETTER[v];t.style.fontSize='17px';t.style.fontWeight=600}else t.innerHTML=GLOBE}
+  else if(k==='font'){t.textContent='Aa';if(v)t.style.fontFamily=`"${v.replace(/["\\]/g,'')}"`}
   else if(k==='size'&&v){t.textContent='A';t.style.fontSize=Math.min(parseFloat(v)||12,26)+'px'}
   else if(k==='line'&&v){const gap=Math.min(+v*5,13);let d='';for(let y=7;y<31;y+=gap)d+=`<path d="M6 ${y}h16" stroke="#456" stroke-width="1.5"/>`;page(d)}
   else if(k==='position'&&v){
