@@ -106,7 +106,8 @@ function docs(){return new Promise(res=>{const q=indexedDB.open('SCEditorDB');
   const r=db.transaction('documents').objectStore('documents').getAll();r.onsuccess=()=>{db.close();res(r.result)};r.onerror=()=>{db.close();res([])}}})}
 const date=t=>t?new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'—';
 function openDoc(id,title){
-  const had=open_.find(x=>x.key==='doc:'+id);if(had){activate(had);return}
+  /* also finds a tab whose editor has this document open, e.g. a new one saved since */
+  const had=open_.find(x=>{if(x.key==='doc:'+id)return true;try{return x.f.contentWindow.eval('_currentDocId')===id}catch(e){return false}});if(had){activate(had);return}
   if(open_.length>=MAX){alert('You have '+MAX+' tabs open. Delete one first.');return}
   want={id,title:title||'Untitled'};openTool('https://mahi902.github.io/Oryn/sceditor.html','Editor');want=null;
   const f=open_.find(x=>x.key==='doc:'+id)?.f;if(!f)return;
@@ -523,6 +524,15 @@ function plan(t,hole,half){const other=active&&active!==t?active:null,next=drop_
  const n=((hole&&ls.find(l=>where(l.r)===hole&&!l.n.tab))||ls.find(l=>!l.n.tab)||ls.find(l=>l.n.tab===other)||ls[0]).n,old=n.tab;delete n.tab;
  if(!half)n.tab=t;else{const first=half==='Left'||half==='Top';n.dir=half==='Left'||half==='Right'?'v':'h';n.a={tab:first?t:old};n.b={tab:first?old:t}}
  return next}
+/* quiet limit on splitting: no pane may get too small to read */
+const MINW=360,MINH=280;
+const fits=next=>{const ls=leaves(next),W=innerWidth-nav.offsetWidth;return ls.length<2||ls.every(({r})=>r[2]*W/100>=MINW&&r[3]*innerHeight/100>=MINH)};
+new ResizeObserver(()=>{if(panes.offsetWidth&&!fits(tree)){tree=active?{tab:active}:{};paint()}}).observe(panes);
+/* each tab is named after what is open in it */
+function retitle(){open_.forEach(t=>{let n='';try{const d=t.f.contentDocument,i=d.getElementById('docTitle');
+  n=((i&&i.value)||d.title||'').replace(/\s*[-–—|·]\s*Oryn\s*$/i,'').trim()}catch(e){}
+ if(n&&n!==t.title){t.title=t.b.title=t.f.title=n;t.b.setAttribute('aria-label',n)}})}
+setInterval(()=>{if(on()&&!document.hidden)retitle()},800);
 function commit(t,next){tree=next;active=t;open_.forEach(x=>x.last=x===t);show()}
 const preview=(t,next)=>'<svg viewBox="0 0 48 32" aria-hidden="true">'+leaves(next).map(({n,r:[x,y,w,h]})=>
  `<rect x="${x*.48+1}" y="${y*.32+1}" width="${w*.48-2}" height="${h*.32-2}" rx="2.5" class="${n.tab===t?'me':n.tab?'used':'free'}"/>`).join('')+'</svg>';
@@ -531,7 +541,7 @@ function tabMenu(t,x,y){document.querySelector('#dkMenu')?.remove();
  const m=el('<div id="dkMenu" class="tp tabm" role="menu" aria-label="Tab actions"><div class="tp-name"></div><div class="tp-row"></div></div>');
  m.querySelector('.tp-name').textContent=t.title;const r=m.querySelector('.tp-row');
  const tile=(label,art,fn,cls)=>{const b=el(`<button type="button" role="menuitem" class="${cls||''}">${art}</button>`);b.title=label;b.setAttribute('aria-label',label);b.onclick=fn;r.appendChild(b)};
- const option=(label,next)=>tile(label,preview(t,next),()=>commit(t,next));
+ const option=(label,next)=>{if(fits(next))tile(label,preview(t,next),()=>commit(t,next))};
  option('Open full screen',{tab:t});
  const holes=leaves(drop_(copy(tree),t)).filter(l=>!l.n.tab),sides=['Left','Right','Top','Bottom'];
  if(holes.length)holes.forEach(l=>{const w=where(l.r),at=w?' of the '+w.toLowerCase()+' space':'';
@@ -573,7 +583,7 @@ const single=fn=>function(url,name,...more){fn.call(this,url,name,...more);if(!o
  const fr=$('#app-frame'),src=fr.getAttribute('src'),box=$('#tool-iframe-container');
  fr.src='about:blank';box.classList.remove('visible');
  const title=want?want.title:name||'Tool';
- newTab(src,title,want?'doc:'+want.id:(name==='Editor'?null:src),want||name==='Editor'?'tabdoc':'tabtool')};
+ newTab(src,title,want?'doc:'+want.id:null,want||name==='Editor'?'tabdoc':'tabtool')};
 window.openTool=single(window.openTool);window.openToolWithCat=single(window.openToolWithCat);
 /* settings: a choice is a dot on a track instead of a modal. Options are read from each row's own picker call */
 document.head.appendChild(el(`<style>

@@ -1,3 +1,8 @@
+## 5.9.47
+
+* Open the same tool in several tabs.
+* Tabs are named after the open document.
+
 ## 5.9.46
 
 * The tab menu shows screen previews instead of text.
