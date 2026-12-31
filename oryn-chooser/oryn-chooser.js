@@ -8,7 +8,7 @@
 'use strict';
 const AC='hsl(var(--sc-h,210) calc(78.7% * var(--sc-s,1)) 46.1%)';
 const CSS=`
-.oc{--ac:${AC};--tint:hsl(var(--sc-h,210) calc(86% * var(--sc-s,1)) 94.5%);--bg:#fff;--soft:#fafafa;--ln:#e0e0e0;--line:#eee;--sel:hsl(var(--sc-h,210) calc(88% * var(--sc-s,1)) 86%);--tx:#333;--mu:#888;position:relative;font:12px/1.35 inherit;font-family:inherit;color:var(--tx)}
+.oc{--ac:${AC};--tint:hsl(var(--sc-h,210) calc(86% * var(--sc-s,1)) 94.5%);--bg:#fff;--soft:#fafafa;--ln:#e0e0e0;--line:#eee;--sel:hsl(var(--sc-h,210) calc(88% * var(--sc-s,1)) 86%);--tx:#333;--mu:#888;position:relative;font-size:12px;font-family:inherit;color:var(--tx)}
 body.dark .oc{--line:#2e2e2e;--sel:hsl(var(--sc-h,210) calc(50% * var(--sc-s,1)) 24%);--tint:hsl(var(--sc-h,210) calc(38% * var(--sc-s,1)) 18%);--bg:#1a1a1a;--soft:#252525;--ln:#333;--tx:#ddd;--mu:#888}
 .oc button,.oc input{font:inherit;color:inherit;box-sizing:border-box}
 .oc button{cursor:pointer;background:var(--soft);border:1px solid var(--ln);border-radius:8px;padding:8px 10px}
@@ -27,9 +27,12 @@ body.dark .oc{--line:#2e2e2e;--sel:hsl(var(--sc-h,210) calc(50% * var(--sc-s,1))
 .oc .oc-item:hover{background:var(--tint)}
 .oc .oc-item[aria-pressed=true]{background:var(--sel)}
 .oc-info{flex:1;min-width:0}
-.oc-name,.oc-sub{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oc-name,.oc-sub{display:block}
+.oc-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .oc-name{font-weight:600}
 .oc-sub{font-size:10px;color:var(--mu)}
+.oc-check{width:18px;height:18px;flex-shrink:0;color:var(--ac);opacity:0}
+.oc-item[aria-pressed=true] .oc-check{opacity:1}
 .oc-none{padding:14px;text-align:center;color:var(--mu)}
 .oc-seg{display:flex;gap:5px}
 .oc .oc-seg button{flex:1;border-width:2px;font-weight:600}
@@ -52,6 +55,8 @@ body[data-sc-modal=glass] .oc>button,body[data-sc-modal=glass] .oc-seg button{bo
 }`;
 const svg=d=>`<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const DOWN=svg('m6 9 6 6 6-6'),UP=svg('M12 16V4m-5 5 5-5 5 5M5 20h14'),PREV=svg('m15 6-6 6 6 6'),NEXT=svg('m9 6 6 6-6 6');
+/* same check mark as the editor's margin library */
+const CHECK='<svg class="oc-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" transform="translate(1.4 1.4)" fill="currentColor" fill-opacity=".28" stroke="none"/><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.5"/></svg>';
 const el=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(t==='button')e.type='button';if(txt!=null)e.textContent=txt;return e};
 const emit=s=>['input','change'].forEach(n=>s.dispatchEvent(new Event(n,{bubbles:true})));
 const press=(b,on)=>b.setAttribute('aria-pressed',on);
@@ -95,7 +100,8 @@ function thumb(s,o){
 function row(s,o){
   const b=el('button','oc-item'),info=el('span','oc-info'),sub=o.dataset.sub??(o.value&&o.value!==o.text?o.value:'');
   info.append(el('span','oc-name',o.text));if(sub)info.append(el('span','oc-sub',sub));
-  b.append(thumb(s,o),info);b.disabled=s.disabled||o.disabled;press(b,o.selected);
+  b.append(thumb(s,o),info);
+  b.insertAdjacentHTML('beforeend',CHECK);b.disabled=s.disabled||o.disabled;press(b,o.selected);
   return b;
 }
 function library(s,box,done){
