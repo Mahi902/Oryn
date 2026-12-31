@@ -31,6 +31,8 @@ body.dark .oc{--tint:hsl(var(--sc-h,210) calc(38% * var(--sc-s,1)) 18%);--bg:#1a
 .oc .oc-grid button{padding:0;height:26px}
 .oc .oc-grid button[aria-pressed=true]{outline:2px solid var(--ac);font-weight:700}
 .oc-sw{width:18px;height:18px;border-radius:50%;border:1px solid var(--ln)}
+.oc-thumb{width:22px;height:28px;object-fit:cover;vertical-align:middle;margin-right:8px;flex-shrink:0}
+.oc-aa{float:right;margin-left:8px;color:var(--mu)}
 .oc-nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 body[data-sc-modal] .oc{--soft:rgba(255,255,255,.45);--ln:rgba(60,70,90,.18)}
 body.dark[data-sc-modal] .oc{--soft:rgba(255,255,255,.08);--ln:rgba(255,255,255,.14);--mu:#d3d8e2}
@@ -68,6 +70,21 @@ addEventListener('pointerdown',e=>open.forEach(u=>{if(!u.wrap.contains(e.target)
 addEventListener('scroll',()=>open.forEach(u=>u.place()),true);
 addEventListener('resize',()=>open.forEach(u=>u.place()));
 
+/* <select data-oc-preview="font|size|line|position">: show what each choice looks like. */
+const thumb=d=>`<svg class="oc-thumb" viewBox="0 0 28 36" aria-hidden="true"><rect x="1" y="1" width="26" height="34" rx="3" fill="#fff" stroke="#8aa4bd"/>${d}</svg>`;
+function paint(node,s,o){
+  node.textContent=o?o.text:'Choose';
+  const k=s.dataset.ocPreview,v=o&&o.value;
+  if(!k||!v)return;
+  if(k==='font'){node.style.fontFamily=`"${v.replace(/["\\]/g,'')}"`;const a=el('span','oc-aa','Aa');node.append(a)}
+  if(k==='size')node.style.fontSize=Math.min(parseFloat(v)||12,22)+'px';
+  if(k==='line'){const gap=Math.min(+v*5,13);let d='';for(let y=7;y<31;y+=gap)d+=`<path d="M6 ${y}h16" stroke="#456" stroke-width="1.5"/>`;node.insertAdjacentHTML('afterbegin',thumb(d))}
+  if(k==='position'){
+    const x=v.includes('left')?8:v.includes('right')?20:14,y=v.startsWith('top')?7:v.startsWith('bottom')?29:18;
+    node.insertAdjacentHTML('afterbegin',thumb(`<path d="${v==='center'?'M8 27 20 9':`M${x-4} ${y}h8`}" stroke="#1976d2" stroke-width="3" stroke-linecap="round"/>`));
+  }
+}
+
 const make={
   segmented(s,w){
     const row=el('div','oc-seg');w.append(row);
@@ -78,13 +95,13 @@ const make={
     const ui=popup(w,(pop,close)=>{
       const list=el('div','oc-list');
       const fill=q=>list.replaceChildren(...[...s.options].filter(o=>o.text.toLowerCase().includes(q)).map(o=>{
-        const b=el('button','',o.text);b.disabled=o.disabled;press(b,o.selected);
+        const b=el('button');paint(b,s,o);b.disabled=o.disabled;press(b,o.selected);
         b.onclick=()=>{s.value=o.value;s.ocSync();emit(s);close()};return b}));
       pop.replaceChildren();
       if(s.dataset.oc==='list'||s.options.length>8){const q=el('input');q.type='search';q.placeholder='Search';q.setAttribute('aria-label','Search');q.oninput=()=>fill(q.value.toLowerCase());pop.append(q)}
       pop.append(list);fill('');
     });
-    return ()=>ui.label.textContent=s.selectedOptions[0]?.text||'Choose';
+    return ()=>{ui.label.removeAttribute('style');paint(ui.label,s,s.selectedOptions[0])};
   },
   color(s,w){
     const SW=['#000000','#444444','#888888','#cccccc','#ffffff','#d32f2f','#f57c00','#fbc02d','#ffff00','#388e3c','#00897b','#1976d2','#303f9f','#7b1fa2'];
@@ -105,7 +122,14 @@ const make={
     b.ondragover=e=>e.preventDefault();
     b.ondrop=e=>{e.preventDefault();const d=new DataTransfer();[...e.dataTransfer.files].slice(0,s.multiple?undefined:1).forEach(f=>d.items.add(f));if(d.files.length){s.files=d.files;emit(s)}};
     s.addEventListener('change',()=>s.ocSync());
-    return ()=>t.textContent=[...s.files].map(f=>f.name).join(', ')||'Choose or drop a file';
+    let url;
+    return ()=>{
+      t.textContent=[...s.files].map(f=>f.name).join(', ')||'Choose or drop a file';
+      if(url){URL.revokeObjectURL(url);url=null}
+      b.querySelector('img')?.remove();
+      const f=s.files[0];
+      if(f&&f.type.startsWith('image/')){const i=el('img','oc-thumb');i.alt='';i.src=url=URL.createObjectURL(f);b.prepend(i)}
+    };
   },
   time(s,w){
     const i=el('input');i.type='text';i.placeholder='HH:MM';i.maxLength=5;i.style.margin='0';w.append(i);
