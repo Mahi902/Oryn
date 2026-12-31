@@ -1,3 +1,9 @@
+## 5.9.43
+
+* Desktop: tools and documents open as tabs in the sidebar, up to 20.
+* Split the screen from a tab's right-click or hold menu.
+* The expanded sidebar shows the full Oryn logo.
+
 ## 5.9.42
 
 * Desktop view: single icon rail, start screen, search and keyboard shortcuts.

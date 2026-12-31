@@ -105,10 +105,14 @@ function docs(){return new Promise(res=>{const q=indexedDB.open('SCEditorDB');
  q.onsuccess=()=>{const db=q.result;if(!db.objectStoreNames.contains('documents')){db.close();return res([])}
   const r=db.transaction('documents').objectStore('documents').getAll();r.onsuccess=()=>{db.close();res(r.result)};r.onerror=()=>{db.close();res([])}}})}
 const date=t=>t?new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'—';
-function openDoc(id){openTool('https://mahi902.github.io/Oryn/sceditor.html','Editor');
- let n=0;const iv=setInterval(()=>{const f=[...document.querySelectorAll('#tool-iframe-container iframe')].pop(),w=f&&f.contentWindow;
-  try{if(w&&w.recOpenDoc&&w.document.readyState==='complete'){clearInterval(iv);setTimeout(()=>w.recOpenDoc(id),500)}}catch(e){}
-  if(++n>60)clearInterval(iv)},250)}
+function openDoc(id,title){
+  const had=open_.find(x=>x.key==='doc:'+id);if(had){activate(had);return}
+  if(open_.length>=MAX){alert('You have '+MAX+' tabs open. Delete one first.');return}
+  want={id,title:title||'Untitled'};openTool('https://mahi902.github.io/Oryn/sceditor.html','Editor');want=null;
+  const f=open_.find(x=>x.key==='doc:'+id)?.f;if(!f)return;
+  let n=0;const iv=setInterval(()=>{const w=f.contentWindow;
+   try{if(w&&w.recOpenDoc&&w.document.readyState==='complete'){clearInterval(iv);setTimeout(()=>w.recOpenDoc(id),500)}}catch(e){}
+   if(++n>60||!f.isConnected)clearInterval(iv)},250)}
 function info(d){document.querySelector('#dkInfo')?.remove();
  let pages=[];try{const j=typeof d.data==='string'?JSON.parse(d.data):d.data;pages=(j&&j.pages)||[]}catch(e){}
  const text=h=>(new DOMParser().parseFromString(String(h),'text/html').body.textContent||'').trim();
@@ -119,7 +123,7 @@ function info(d){document.querySelector('#dkInfo')?.remove();
   <div class="grp"><h4>${esc(d.title||'Untitled')}</h4><div class="pgs">${pages.length?pages.map((h,i)=>{const t=text(h);return `<div class="pg"><small>Page ${i+1}</small><p>${esc(t.slice(0,200))||'Empty page'}${t.length>200?'…':''}</p></div>`}).join(''):'<p class="none">Open document to preview pages</p>'}</div></div>
   <div class="grp">${rows.map(r=>`<div class="rw"><span>${r[0]}</span><b>${esc(r[1])}</b></div>`).join('')}</div>
   <div class="grp"><button type="button" class="rw" data-o>Open document</button></div></div></div></div>`);
- m.onclick=e=>{if(e.target===m||e.target.closest('[data-c]'))m.remove();else if(e.target.closest('[data-o]')){m.remove();openDoc(d.id)}};
+ m.onclick=e=>{if(e.target===m||e.target.closest('[data-c]'))m.remove();else if(e.target.closest('[data-o]')){m.remove();openDoc(d.id,d.title)}};
  document.body.appendChild(m);m.querySelector('[data-c]').focus()}
 /* details: same sheet, groups and rows as the editor's document Details */
 document.head.appendChild(el(`<style>
@@ -144,7 +148,7 @@ const sortVal={used:d=>d.lastOpened||d.modified||0,title:d=>(d.title||'Untitled'
 function menu(x,y,d){document.querySelector('#dkMenu')?.remove();
  const m=el('<div id="dkMenu" class="tp" role="menu" aria-label="Document actions"><div class="tp-row"><button role="menuitem"><s style="--ic:var(--i-description)"></s>Open</button><button role="menuitem"><s class="inf"></s>Details</button></div><div class="tp-name"></div></div>');
  const [o,i]=m.querySelectorAll('button');m.querySelector('.tp-name').textContent=d.title||'Untitled';
- o.onclick=()=>openDoc(d.id);i.onclick=()=>info(d);document.body.appendChild(m);
+ o.onclick=()=>openDoc(d.id,d.title);i.onclick=()=>info(d);document.body.appendChild(m);
  m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px';o.focus()}
 /* document menu: same cards and tiles as the editor's text selection popup */
 document.head.appendChild(el(`<style>
@@ -168,7 +172,7 @@ async function paintDocs(){const list=home.querySelector('.dk-list'),all=await d
  list.appendChild(head);
  all.forEach(d=>{const r=el(`<button class="dk-row"><span>${esc(d.title||'Untitled')}</span><span>${date(d.modified)}</span><span>${kb(d.size)}</span></button>`);
   const show=e=>{e.preventDefault();e.stopPropagation();list.querySelector('.sel')?.classList.remove('sel');r.classList.add('sel');const b=r.getBoundingClientRect();menu(e.clientX?e.clientX+12:b.left+24,e.clientY?e.clientY+12:b.bottom,d)};
-  r.onclick=show;r.ondblclick=()=>{document.querySelector('#dkMenu')?.remove();openDoc(d.id)};
+  r.onclick=show;r.ondblclick=()=>{document.querySelector('#dkMenu')?.remove();openDoc(d.id,d.title)};
   r.oncontextmenu=show;
   r.onkeydown=e=>{const n=e.key==='ArrowDown'?r.nextElementSibling:e.key==='ArrowUp'?r.previousElementSibling:null;if(n&&!n.classList.contains('dk-head')){e.preventDefault();n.focus()}};
   list.appendChild(r)})}
@@ -328,7 +332,7 @@ html.dk #tool-iframe-container .close-tool-btn::after{content:"Close";font-size:
 html.dk #o-scrim,html.dk #o-edge{display:none}
 html.dk body.o-pushed .tab-view,html.dk body.o-pushed .bottom-nav{transform:none}
 </style>`));
-const leave=()=>{if($('#tool-iframe-container.visible'))closeTool()};
+const leave=()=>{hide();if($('#tool-iframe-container.visible'))closeTool()};
 nav.addEventListener('click',e=>{if(on()&&e.target.closest('.nav-item'))leave()},true);
 acc.addEventListener('click',leave,true);
 paintBar();
@@ -345,7 +349,7 @@ async function palette(){if(!on()||locked()||cmd.open)return;
  try{renderTools()}catch(e){}
  document.querySelectorAll('#tab-tools .tool-card').forEach(c=>{const n=c.querySelector('.tool-name')?.textContent.trim();if(n&&!items.some(i=>i[0]===n))items.push([n,()=>c.click(),'Tool'])});
  inp.value='';at=0;cmd.showModal();draw();
- (await docs()).forEach(d=>items.push([d.title||'Untitled',()=>openDoc(d.id),'Document']));draw()}
+ (await docs()).forEach(d=>items.push([d.title||'Untitled',()=>openDoc(d.id,d.title),'Document']));draw()}
 inp.oninput=()=>{at=0;draw()};
 inp.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();at+=e.key==='ArrowDown'?1:-1;draw()}else if(e.key==='Enter'){e.preventDefault();run(shown[at])}};
 ul.onclick=e=>{const li=e.target.closest('[data-n]');if(li)run(shown[li.dataset.n])};
@@ -473,5 +477,87 @@ add.dataset.label='';
 const open=v=>{document.documentElement.classList.toggle('dk-open',v);localStorage.setItem('dk_open',v?'1':'0');const t=v?'Collapse':'Expand';add.title=t+' sidebar';add.setAttribute('aria-label',v?'Oryn':'Expand sidebar');add.setAttribute('aria-expanded',v)};
 add.onclick=()=>open(!document.documentElement.classList.contains('dk-open'));
 open(localStorage.getItem('dk_open')==='1');
+/* tabs: every tool or document stays open in its own frame, listed in the rail; panes split like a tree */
+document.head.appendChild(el(`<style>
+#dkTabList{display:none}html.dk #dkTabList{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1 1 0;min-height:0;overflow-y:auto;scrollbar-width:none!important;margin-top:4px;padding-top:6px;border-top:1px solid var(--separator)}
+html.dk.dk-open #dkTabList{align-items:stretch}
+html.dk [data-ic="tabdoc"]{--ic:var(--i-description)}html.dk [data-ic="tabtool"]{--ic:var(--i-apps)}
+html.dk .bottom-nav #dkTabList [data-ic].on{background:color-mix(in srgb,#1976d2 15%,transparent);color:#1976d2!important}
+html.dk.dk-open .bottom-nav #dkTabList [data-ic][data-ic]::after{min-width:0;overflow:hidden;text-overflow:ellipsis}
+html.dk.dk-open .bottom-nav [data-ic="add"][data-ic]::after{display:none!important}
+html.dk.dk-open .bottom-nav [data-ic="add"]::before{width:92px!important;height:34px!important;background-image:var(--word)}
+#dkPanes{display:none;position:fixed;top:0;right:0;bottom:0;left:var(--dkw);z-index:1100;background:var(--bg-body)}
+html.dk #dkPanes.show{display:block}
+#dkPanes iframe,#dkPanes .hole{position:absolute;border:0;box-sizing:border-box;background:var(--bg-card)}
+#dkPanes iframe.split{border:1px solid var(--separator)}
+#dkPanes .hole{display:flex;align-items:center;justify-content:center;border:2px dashed var(--separator);background:none;color:var(--text-secondary);font-size:13px;text-align:center;padding:12px}
+#dkMenu.tp.tabm .tp-row{grid-template-columns:repeat(2,1fr);margin-bottom:6px}
+#dkMenu.tp.tabm{max-height:80vh;overflow:auto}
+</style>`));
+add.style.setProperty('--word',`url("${new URL(word,location.href).href}")`);
+const MAX=20,list=el('<div id="dkTabList" class="dk-only" aria-label="Open tabs"></div>'),panes=el('<div id="dkPanes"></div>');
+full.before(list);document.body.appendChild(panes);
+let open_=[],tree={},active=null,uid=0;
+const leaves=(n,r=[0,0,100,100],out=[])=>{if(!n.dir)out.push({n,r});else{const[x,y,w,h]=r,v=n.dir==='v';
+ leaves(n.a,v?[x,y,w/2,h]:[x,y,w,h/2],out);leaves(n.b,v?[x+w/2,y,w/2,h]:[x,y+h/2,w,h/2],out)}return out};
+const drop_=(n,t)=>{if(!n.dir){if(n.tab===t)delete n.tab;return n}n.a=drop_(n.a,t);n.b=drop_(n.b,t);return !n.a.dir&&!n.a.tab&&!n.b.dir&&!n.b.tab?{}:n};
+const where=([x,y,w,h])=>w===100&&h===100?'':[h<100?(y+h/2<50?'Top':'Bottom'):'',w<100?(x+w/2<50?'left':'right'):''].join(' ').trim();
+function paint(){const ls=leaves(tree),split=ls.length>1;
+ panes.querySelectorAll('.hole').forEach(h=>h.remove());open_.forEach(t=>t.f.style.display='none');
+ const put=(e,[x,y,w,h])=>Object.assign(e.style,{left:x+'%',top:y+'%',width:w+'%',height:h+'%',display:''});
+ ls.forEach(({n,r})=>{if(n.tab){put(n.tab.f,r);n.tab.f.classList.toggle('split',split)}else{const h=el('<div class="hole">Right-click or hold a tab to place it here</div>');put(h,r);h.style.display='flex';panes.appendChild(h)}});
+ open_.forEach(t=>{const on_=panes.classList.contains('show')&&t===active;t.b.classList.toggle('on',on_);t.b.setAttribute('aria-pressed',on_)});
+ if(panes.classList.contains('show'))nav.querySelectorAll('.nav-item.active').forEach(i=>i.classList.remove('active'))}
+function show(){panes.classList.add('show');paint()}
+function hide(){if(!panes.classList.contains('show'))return;panes.classList.remove('show');paint();
+ const v=$('.tab-view.active');if(v)$('#nav-'+v.id.slice(4))?.classList.add('active')}
+function activate(t){active=t;const ls=leaves(tree);
+ if(!ls.some(l=>l.n.tab===t))(ls.find(l=>!l.n.tab)||ls.find(l=>l.n.tab&&l.n.tab.last)||ls[0]).n.tab=t;
+ open_.forEach(x=>x.last=x===t);show()}
+function close(t){tree=drop_(tree,t);t.f.remove();t.b.remove();open_=open_.filter(x=>x!==t);
+ if(active===t){const l=leaves(tree).find(l=>l.n.tab);active=l?l.n.tab:null}
+ if(!leaves(tree).some(l=>l.n.tab))hide();else paint()}
+function place(t,hole,half){const onlyOther=active&&active!==t?active:null;tree=drop_(tree,t);
+ let ls=leaves(tree),target=hole&&ls.find(l=>where(l.r)===hole&&!l.n.tab);
+ if(!target)target=ls.find(l=>!l.n.tab);
+ if(!target)target=ls.find(l=>l.n.tab===onlyOther)||ls[0];
+ const n=target.n,old=n.tab;delete n.tab;
+ if(!half)n.tab=t;else{const first=half==='Left'||half==='Top';n.dir=half==='Left'||half==='Right'?'v':'h';n.a={tab:first?t:old};n.b={tab:first?old:t}}
+ active=t;open_.forEach(x=>x.last=x===t);show()}
+function tabMenu(t,x,y){document.querySelector('#dkMenu')?.remove();
+ const m=el('<div id="dkMenu" class="tp tabm" role="menu" aria-label="Tab actions"><div class="tp-name"></div></div>');
+ m.querySelector('.tp-name').textContent=t.title;
+ const row=(label,items)=>{if(label){const n=el('<div class="tp-name"></div>');n.textContent=label;m.appendChild(n)}
+  const r=el('<div class="tp-row"></div>');items.forEach(([text,fn])=>{const b=el(`<button type="button" role="menuitem">${text}</button>`);b.onclick=()=>fn();r.appendChild(b)});m.appendChild(r)};
+ row('',[['Open',()=>{tree={tab:t};activate(t)}],['Delete tab',()=>close(t)]]);
+ /* offer the empty parts, as they will be once this tab has left its own place */
+ const copy=n=>n.dir?{dir:n.dir,a:copy(n.a),b:copy(n.b)}:{tab:n.tab};
+ let holes=leaves(drop_(copy(tree),t)).filter(l=>!l.n.tab);
+ const halves=(h,fill)=>[...(fill?[['Fill',()=>place(t,h,'')]]:[]),...['Left','Right','Top','Bottom'].map(s=>[s+' half',()=>place(t,h,s)])];
+ if(holes.length)holes.forEach(l=>{const w=where(l.r);row(w?w+' is empty':'Screen',halves(w,true))});
+ else row('Split screen',halves('',false));
+ document.body.appendChild(m);m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px';m.querySelector('button').focus()}
+function newTab(url,title,key,kind){
+ let t=key&&open_.find(x=>x.key===key);if(t){activate(t);return t}
+ if(open_.length>=MAX){alert('You have '+MAX+' tabs open. Delete one first.');return null}
+ const f=el('<iframe allow="clipboard-read; clipboard-write; fullscreen; microphone; camera"></iframe>');
+ f.title=title;f.src=url;panes.appendChild(f);
+ const b=rail(el('<button type="button" class="dk-only dk-b"></button>'),kind,title);
+ t={f,b,key,title,id:++uid};
+ let timer,held=false;
+ b.onclick=e=>{e.stopPropagation();document.querySelector('#dkMenu')?.remove();if(!held&&!locked())activate(t);held=false};
+ b.oncontextmenu=e=>{e.preventDefault();clearTimeout(timer);tabMenu(t,e.clientX,e.clientY)};
+ b.onpointerdown=e=>{held=false;if(e.button)return;timer=setTimeout(()=>{held=true;tabMenu(t,e.clientX,e.clientY)},500)};
+ b.onpointerup=b.onpointerleave=b.onpointercancel=()=>clearTimeout(timer);
+ open_.push(t);list.appendChild(b);activate(t);b.scrollIntoView({block:'nearest'});return t}
+addEventListener('blur',()=>setTimeout(()=>{const t=open_.find(x=>x.f===document.activeElement);if(t){active=t;open_.forEach(x=>x.last=x===t);paint()}}));
+/* take over the app's single tool frame: keep its URL and name, show them in a tab instead */
+let want=null;
+const single=fn=>function(url,name,...more){fn.call(this,url,name,...more);if(!on())return;
+ const fr=$('#app-frame'),src=fr.getAttribute('src'),box=$('#tool-iframe-container');
+ fr.src='about:blank';box.classList.remove('visible');
+ const title=want?want.title:name||'Tool';
+ newTab(src,title,want?'doc:'+want.id:(name==='Editor'?null:src),want||name==='Editor'?'tabdoc':'tabtool')};
+window.openTool=single(window.openTool);window.openToolWithCat=single(window.openToolWithCat);
 mq.addEventListener('change',()=>{apply();focusable()});apply();focusable();
 })();
