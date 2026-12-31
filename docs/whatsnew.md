@@ -1,3 +1,7 @@
+## 5.9.45
+
+* Redesigned the add-on Store and Library with a card grid and filters.
+
 ## 5.9.44
 
 * Desktop: settings choices are sliders instead of pop-ups.
