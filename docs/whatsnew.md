@@ -1,3 +1,7 @@
+## 5.9.44
+
+* Desktop: settings choices are sliders instead of pop-ups.
+
 ## 5.9.43
 
 * Desktop: tools and documents open as tabs in the sidebar, up to 20.

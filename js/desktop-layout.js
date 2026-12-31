@@ -559,5 +559,32 @@ const single=fn=>function(url,name,...more){fn.call(this,url,name,...more);if(!o
  const title=want?want.title:name||'Tool';
  newTab(src,title,want?'doc:'+want.id:(name==='Editor'?null:src),want||name==='Editor'?'tabdoc':'tabtool')};
 window.openTool=single(window.openTool);window.openToolWithCat=single(window.openToolWithCat);
-mq.addEventListener('change',()=>{apply();focusable()});apply();focusable();
+/* settings: a choice is a dot on a track instead of a modal. Options are read from each row's own picker call */
+document.head.appendChild(el(`<style>
+.dk-slide{display:none}
+html.dk .dk-slide{display:block;-webkit-appearance:none;appearance:none;width:var(--w);height:22px;margin:0 0 0 12px;padding:0 3px;box-sizing:border-box;border:0;border-radius:11px;cursor:pointer;background:color-mix(in srgb,var(--text-secondary) 22%,transparent)}
+.dk-slide::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;border:0;background:#1976d2;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.dk-slide::-moz-range-thumb{width:16px;height:16px;border-radius:50%;border:0;background:#1976d2;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+html.dk .setting-row.slid{cursor:default}html.dk .setting-row.slid .setting-chevron{display:none}
+html.dk .setting-row.slid .setting-value{min-width:64px;text-align:right}
+</style>`));
+function choices(row){const real=window.openPicker;let got=null;
+ window.openPicker=(title,options,value,pick)=>{got={title,options:options.filter(o=>o.value!=='__info__'),value,pick}};
+ try{row.onclick&&row.onclick.call(row)}catch(e){}finally{window.openPicker=real}
+ if(got&&got.options[0]?.value==='true')got.options.reverse(); /* right means on */
+ return got&&got.options.length>1?got:null}
+function sliders(){if(!on())return;document.querySelectorAll('.setting-row[onclick*="Picker("],.setting-row.dk-pick').forEach(row=>{
+ const c=choices(row);let s=row.querySelector('.dk-slide');
+ if(!c){s?.remove();row.classList.remove('slid');return}
+ if(!s){s=el('<input type="range" class="dk-slide" min="0" step="1">');(row.querySelector('.setting-value-container')||row).appendChild(s);
+  s.onclick=e=>e.stopPropagation();
+  s.onchange=()=>{const now=choices(row),o=now?.options[s.value];if(o)now.pick(o.value,o.label);setTimeout(sliders,150)}}
+ row.classList.add('slid');s.max=c.options.length-1;s.value=Math.max(0,c.options.findIndex(o=>o.value===c.value));
+ s.style.setProperty('--w',(c.options.length*26+8)+'px');s.setAttribute('aria-label',c.title);s.setAttribute('aria-valuetext',c.options[s.value].label)})}
+/* a row that has a slider no longer opens the modal */
+document.addEventListener('click',e=>{if(on()&&e.target.closest('.setting-row.slid')){e.stopPropagation();e.preventDefault()}},true);
+row.classList.add('dk-pick');
+document.addEventListener('click',e=>{if(on()&&e.target.closest('#dkTabs,.setting-row,.nav-item'))setTimeout(sliders,200)});
+const st2=window.switchTab;window.switchTab=function(id){st2(id);if(id==='settings')sliders()};
+mq.addEventListener('change',()=>{apply();focusable();sliders()});apply();focusable();setTimeout(sliders,600);
 })();
