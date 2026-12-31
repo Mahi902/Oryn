@@ -1,3 +1,7 @@
+## 5.9.52
+
+* Desktop: fixed the mobile screen flashing before the loader.
+
 ## 5.9.51
 
 * Desktop: a tab count button on Home opens a page where you can close tabs.

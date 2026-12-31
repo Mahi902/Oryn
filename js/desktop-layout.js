@@ -700,4 +700,5 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!over.hidden&&!$('#
 count();
 mq.addEventListener('change',paintMotion);setInterval(paintMotion,800);paintMotion();
 mq.addEventListener('change',()=>{apply();focusable();sliders()});apply();focusable();setTimeout(sliders,600);
+document.documentElement.classList.remove('dk-boot');
 })();
