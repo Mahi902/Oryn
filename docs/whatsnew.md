@@ -1,3 +1,7 @@
+## 5.9.48
+
+* Desktop settings have larger, easier to read sliders.
+
 ## 5.9.47
 
 * Open the same tool in several tabs.

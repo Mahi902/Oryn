@@ -588,11 +588,14 @@ window.openTool=single(window.openTool);window.openToolWithCat=single(window.ope
 /* settings: a choice is a dot on a track instead of a modal. Options are read from each row's own picker call */
 document.head.appendChild(el(`<style>
 .dk-slide{display:none}
-html.dk .dk-slide{display:block;-webkit-appearance:none;appearance:none;width:var(--w);height:20px;margin:0 0 0 14px;padding:0;border:0;cursor:pointer;background:transparent}
-.dk-slide::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--ticks),linear-gradient(90deg,#1976d2 var(--p),color-mix(in srgb,var(--text-secondary) 22%,transparent) var(--p))}
-.dk-slide::-moz-range-track{height:6px;border-radius:3px;background:var(--ticks),linear-gradient(90deg,#1976d2 var(--p),color-mix(in srgb,var(--text-secondary) 22%,transparent) var(--p))}
-.dk-slide::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;border:1px solid rgba(0,0,0,.14);background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.22)}
-.dk-slide::-moz-range-thumb{width:16px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.14);background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.22)}
+html.dk{--sl-t:#d5dae2;--sl-d:#5d6778}html.dk[data-theme="dark"]{--sl-t:#46505e;--sl-d:#cdd3dc}
+@media (prefers-color-scheme:dark){html.dk:not([data-theme="light"]){--sl-t:#46505e;--sl-d:#cdd3dc}}
+html.dk .dk-slide{display:block;-webkit-appearance:none;appearance:none;width:var(--w);height:28px;margin:0 0 0 14px;padding:0;border:0;border-radius:14px;cursor:pointer;background:transparent}
+.dk-slide::-webkit-slider-runnable-track{height:28px;border-radius:14px;background:var(--ticks),radial-gradient(circle at var(--p) 50%,#3d8fe8 14px,transparent 14.5px),linear-gradient(90deg,#3d8fe8 var(--p),var(--sl-t) var(--p))}
+.dk-slide::-moz-range-track{height:28px;border-radius:14px;background:var(--ticks),radial-gradient(circle at var(--p) 50%,#3d8fe8 14px,transparent 14.5px),linear-gradient(90deg,#3d8fe8 var(--p),var(--sl-t) var(--p))}
+.dk-slide::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;border:3px solid transparent;box-sizing:border-box;background:#fff padding-box;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
+.dk-slide::-moz-range-thumb{width:28px;height:28px;border-radius:50%;border:3px solid transparent;box-sizing:border-box;background:#fff padding-box;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
+html.dk .setting-row.slid .setting-value{color:var(--text-primary)}
 html.dk .setting-row.slid{cursor:default}html.dk .setting-row.slid .setting-chevron{display:none}
 html.dk .setting-row.slid .setting-value{min-width:64px;text-align:right}
 </style>`));
@@ -602,10 +605,11 @@ function choices(row){const real=window.openPicker;let got=null;
  if(got&&got.options[0]?.value==='true')got.options.reverse(); /* right means on */
  return got&&got.options.length>1?got:null}
 /* filled track up to the thumb, one small dot per stop, lined up with the thumb's centre */
-function paintSlide(s,n){const w=n*24+72;s.style.setProperty('--w',w+'px');
- s.style.setProperty('--p',`calc(9px + ${s.value/(n-1)} * (100% - 18px))`);
- s.style.setProperty('--ticks',Array.from({length:n},(_,i)=>`radial-gradient(circle at ${9+i*(w-18)/(n-1)}px 50%,rgba(255,255,255,.95) 1.5px,transparent 2px)`).join(','));
- s.oninput=()=>s.style.setProperty('--p',`calc(9px + ${s.value/(n-1)} * (100% - 18px))`)}
+function paintSlide(s,n){const w=n*28+72;s.style.setProperty('--w',w+'px');
+ const draw=()=>{const v=+s.value;
+  s.style.setProperty('--p',`calc(14px + ${v/(n-1)} * (100% - 28px))`);
+  s.style.setProperty('--ticks',Array.from({length:n},(_,i)=>`radial-gradient(circle at ${14+i*(w-28)/(n-1)}px 50%,${i<v?'#072a5e':'var(--sl-d)'} 3px,transparent 3.6px)`).join(','))};
+ s.oninput=draw;draw()}
 function sliders(){if(!on())return;document.querySelectorAll('.setting-row[onclick*="Picker("],.setting-row.dk-pick').forEach(row=>{
  const c=choices(row);let s=row.querySelector('.dk-slide');
  if(!c){s?.remove();row.classList.remove('slid');return}
