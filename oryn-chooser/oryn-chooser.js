@@ -8,8 +8,8 @@
 'use strict';
 const AC='hsl(var(--sc-h,210) calc(78.7% * var(--sc-s,1)) 46.1%)';
 const CSS=`
-.oc{--ac:${AC};--tint:hsl(var(--sc-h,210) calc(86% * var(--sc-s,1)) 94.5%);--bg:#fff;--soft:#fafafa;--ln:#e0e0e0;--tx:#333;--mu:#888;position:relative;font:12px/1.35 inherit;font-family:inherit;color:var(--tx)}
-body.dark .oc{--tint:hsl(var(--sc-h,210) calc(38% * var(--sc-s,1)) 18%);--bg:#1a1a1a;--soft:#252525;--ln:#333;--tx:#ddd;--mu:#888}
+.oc{--ac:${AC};--tint:hsl(var(--sc-h,210) calc(86% * var(--sc-s,1)) 94.5%);--bg:#fff;--soft:#fafafa;--ln:#e0e0e0;--line:#eee;--sel:hsl(var(--sc-h,210) calc(88% * var(--sc-s,1)) 86%);--tx:#333;--mu:#888;position:relative;font:12px/1.35 inherit;font-family:inherit;color:var(--tx)}
+body.dark .oc{--line:#2e2e2e;--sel:hsl(var(--sc-h,210) calc(50% * var(--sc-s,1)) 24%);--tint:hsl(var(--sc-h,210) calc(38% * var(--sc-s,1)) 18%);--bg:#1a1a1a;--soft:#252525;--ln:#333;--tx:#ddd;--mu:#888}
 .oc button,.oc input{font:inherit;color:inherit;box-sizing:border-box}
 .oc button{cursor:pointer;background:var(--soft);border:1px solid var(--ln);border-radius:8px;padding:8px 10px}
 .oc button:hover{border-color:var(--ac)}
@@ -21,9 +21,16 @@ body.dark .oc{--tint:hsl(var(--sc-h,210) calc(38% * var(--sc-s,1)) 18%);--bg:#1a
 .oc-src{display:none!important}
 .oc[hidden]{display:none!important}
 .oc input[type=text],.oc input[type=search]{width:100%;background:var(--bg);border:1px solid var(--ln);border-radius:7px;padding:7px 10px;margin-bottom:6px}
-.oc-list{max-height:180px;overflow:auto}
-.oc .oc-list button{display:block;width:100%;text-align:left;border:0;border-radius:6px;background:none}
-.oc .oc-list button:hover,.oc .oc-list button[aria-pressed=true]{background:var(--tint)}
+.oc-list{max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.oc .oc-item{display:flex;width:100%;align-items:center;gap:8px;padding:8px 10px;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
+.oc .oc-item:last-child{border-bottom:0}
+.oc .oc-item:hover{background:var(--tint)}
+.oc .oc-item[aria-pressed=true]{background:var(--sel)}
+.oc-info{flex:1;min-width:0}
+.oc-name,.oc-sub{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oc-name{font-weight:600}
+.oc-sub{font-size:10px;color:var(--mu)}
+.oc-none{padding:14px;text-align:center;color:var(--mu)}
 .oc-seg{display:flex;gap:5px}
 .oc .oc-seg button{flex:1;border-width:2px;font-weight:600}
 .oc .oc-seg button[aria-pressed=true]{border-color:var(--ac);background:var(--tint);color:var(--ac)}
@@ -31,8 +38,8 @@ body.dark .oc{--tint:hsl(var(--sc-h,210) calc(38% * var(--sc-s,1)) 18%);--bg:#1a
 .oc .oc-grid button{padding:0;height:26px}
 .oc .oc-grid button[aria-pressed=true]{outline:2px solid var(--ac);font-weight:700}
 .oc-sw{width:18px;height:18px;border-radius:50%;border:1px solid var(--ln)}
-.oc-thumb{width:22px;height:28px;object-fit:cover;vertical-align:middle;margin-right:8px;flex-shrink:0}
-.oc-aa{float:right;margin-left:8px;color:var(--mu)}
+.oc-thumb{width:28px;height:36px;box-sizing:border-box;flex-shrink:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#fff;color:#345;border:1px solid #ddd;border-radius:3px;object-fit:cover}
+.oc-thumb svg{width:100%;height:100%}
 .oc-nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 body[data-sc-modal] .oc{--soft:rgba(255,255,255,.45);--ln:rgba(60,70,90,.18)}
 body.dark[data-sc-modal] .oc{--soft:rgba(255,255,255,.08);--ln:rgba(255,255,255,.14);--mu:#d3d8e2}
@@ -70,19 +77,36 @@ addEventListener('pointerdown',e=>open.forEach(u=>{if(!u.wrap.contains(e.target)
 addEventListener('scroll',()=>open.forEach(u=>u.place()),true);
 addEventListener('resize',()=>open.forEach(u=>u.place()));
 
-/* <select data-oc-preview="font|size|line|position">: show what each choice looks like. */
-const thumb=d=>`<svg class="oc-thumb" viewBox="0 0 28 36" aria-hidden="true"><rect x="1" y="1" width="26" height="34" rx="3" fill="#fff" stroke="#8aa4bd"/>${d}</svg>`;
-function paint(node,s,o){
-  node.textContent=o?o.text:'Choose';
-  const k=s.dataset.ocPreview,v=o&&o.value;
-  if(!k||!v)return;
-  if(k==='font'){node.style.fontFamily=`"${v.replace(/["\\]/g,'')}"`;const a=el('span','oc-aa','Aa');node.append(a)}
-  if(k==='size')node.style.fontSize=Math.min(parseFloat(v)||12,22)+'px';
-  if(k==='line'){const gap=Math.min(+v*5,13);let d='';for(let y=7;y<31;y+=gap)d+=`<path d="M6 ${y}h16" stroke="#456" stroke-width="1.5"/>`;node.insertAdjacentHTML('afterbegin',thumb(d))}
-  if(k==='position'){
+/* Library rows: thumbnail, name, caption (<option data-sub="…">, else the value).
+   <select data-oc-preview="font|size|line|position"> draws the choice in its thumbnail. */
+function thumb(s,o){
+  const t=el('span','oc-thumb'),k=s.dataset.ocPreview,v=o&&o.value;
+  const page=d=>t.innerHTML=`<svg viewBox="0 0 28 36" aria-hidden="true">${d}</svg>`;
+  if(k==='font'){t.textContent='Aa';if(v)t.style.fontFamily=`"${v.replace(/["\\]/g,'')}"`}
+  else if(k==='size'&&v){t.textContent='A';t.style.fontSize=Math.min(parseFloat(v)||12,26)+'px'}
+  else if(k==='line'&&v){const gap=Math.min(+v*5,13);let d='';for(let y=7;y<31;y+=gap)d+=`<path d="M6 ${y}h16" stroke="#456" stroke-width="1.5"/>`;page(d)}
+  else if(k==='position'&&v){
     const x=v.includes('left')?8:v.includes('right')?20:14,y=v.startsWith('top')?7:v.startsWith('bottom')?29:18;
-    node.insertAdjacentHTML('afterbegin',thumb(`<path d="${v==='center'?'M8 27 20 9':`M${x-4} ${y}h8`}" stroke="#1976d2" stroke-width="3" stroke-linecap="round"/>`));
+    page(`<path d="${v==='center'?'M8 27 20 9':`M${x-4} ${y}h8`}" stroke="#1976d2" stroke-width="3" stroke-linecap="round"/>`);
   }
+  else page('<rect x="3" y="4" width="22" height="28" rx="1" fill="#e8f0f8" stroke="#8aa4bd"/>');
+  return t;
+}
+function row(s,o){
+  const b=el('button','oc-item'),info=el('span','oc-info'),sub=o.dataset.sub??(o.value&&o.value!==o.text?o.value:'');
+  info.append(el('span','oc-name',o.text));if(sub)info.append(el('span','oc-sub',sub));
+  b.append(thumb(s,o),info);b.disabled=s.disabled||o.disabled;press(b,o.selected);
+  return b;
+}
+function library(s,box,done){
+  const q=el('input'),list=el('div','oc-list');q.type='search';q.placeholder='Search…';q.setAttribute('aria-label','Search');
+  const fill=()=>{
+    const items=[...s.options].filter(o=>o.text.toLowerCase().includes(q.value.toLowerCase())).map(o=>{
+      const b=row(s,o);b.onclick=()=>{s.value=o.value;s.ocSync();emit(s);done?.()};return b});
+    list.replaceChildren(...(items.length?items:[el('div','oc-none','No matches found.')]));
+  };
+  q.oninput=fill;box.replaceChildren(q,list);fill();
+  return fill;
 }
 
 const make={
@@ -92,16 +116,10 @@ const make={
       b.onclick=()=>{s.value=o.value;s.ocSync();emit(s)};return b}));
   },
   select(s,w){
-    const ui=popup(w,(pop,close)=>{
-      const list=el('div','oc-list');
-      const fill=q=>list.replaceChildren(...[...s.options].filter(o=>o.text.toLowerCase().includes(q)).map(o=>{
-        const b=el('button');paint(b,s,o);b.disabled=o.disabled;press(b,o.selected);
-        b.onclick=()=>{s.value=o.value;s.ocSync();emit(s);close()};return b}));
-      pop.replaceChildren();
-      if(s.dataset.oc==='list'||s.options.length>8){const q=el('input');q.type='search';q.placeholder='Search';q.setAttribute('aria-label','Search');q.oninput=()=>fill(q.value.toLowerCase());pop.append(q)}
-      pop.append(list);fill('');
-    });
-    return ()=>{ui.label.removeAttribute('style');paint(ui.label,s,s.selectedOptions[0])};
+    if(s.dataset.oc==='library')return library(s,w);
+    const ui=popup(w,(pop,close)=>library(s,pop,close));
+    return ()=>{const o=s.selectedOptions[0];ui.label.textContent=o?o.text:'Choose';
+      ui.main.querySelector('.oc-thumb')?.remove();if(s.dataset.ocPreview)ui.main.prepend(thumb(s,o))};
   },
   color(s,w){
     const SW=['#000000','#444444','#888888','#cccccc','#ffffff','#d32f2f','#f57c00','#fbc02d','#ffff00','#388e3c','#00897b','#1976d2','#303f9f','#7b1fa2'];
@@ -175,7 +193,7 @@ function upgrade(s){
   const sync=()=>{
     draw();
     w.hidden=s.hidden||s.style.display==='none'||s.style.visibility==='hidden';
-    w.querySelectorAll(':scope>button,.oc-seg button').forEach(b=>b.disabled=s.disabled);
+    w.querySelectorAll(':scope>button,.oc-seg button,.oc-list button').forEach(b=>b.disabled=s.disabled);
     if(!s.classList.contains('oc-src'))s.classList.add('oc-src');
   };
   s.ocSync=sync;sync();
