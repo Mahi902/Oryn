@@ -516,7 +516,7 @@ function activate(t){active=t;const ls=leaves(tree);
  if(!ls.some(l=>l.n.tab===t))(ls.find(l=>!l.n.tab)||ls.find(l=>l.n.tab&&l.n.tab.last)||ls[0]).n.tab=t;
  open_.forEach(x=>x.last=x===t);show()}
 function close(t){tree=drop_(tree,t);
- if(t.home){t.f.classList.remove('slide-open');t.f.removeAttribute('style');t.f.removeAttribute('data-split');t.home.appendChild(t.f)}else t.f.remove();t.b.remove();open_=open_.filter(x=>x!==t);
+ if(t.home){t.f.classList.remove('slide-open');t.f.removeAttribute('style');t.f.removeAttribute('data-split');t.home.appendChild(t.f)}else t.f.remove();leave_(t.b);open_=open_.filter(x=>x!==t);
  if(active===t){const l=leaves(tree).find(l=>l.n.tab);active=l?l.n.tab:null}
  if(!leaves(tree).some(l=>l.n.tab))hide();else paint()}
 const copy=n=>n.dir?{dir:n.dir,a:copy(n.a),b:copy(n.b)}:{tab:n.tab};
@@ -635,5 +635,36 @@ document.addEventListener('click',e=>{if(on()&&e.target.closest('.setting-row.sl
 row.classList.add('dk-pick');
 document.addEventListener('click',e=>{if(on()&&e.target.closest('#dkTabs,.setting-row,.nav-item'))setTimeout(sliders,200)});
 const st2=window.switchTab;window.switchTab=function(id){st2(id);if(id==='settings')sliders()};
+/* motion: short, flat ease-outs. No springs or big slides. Off with reduced motion or the Animations setting */
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
+const moving=()=>on()&&!calm.matches&&localStorage.getItem('animations_enabled')!=='false';
+const paintMotion=()=>document.documentElement.classList.toggle('dk-anim',moving());
+function leave_(b){if(!moving())return b.remove();b.style.pointerEvents='none';b.removeAttribute('data-ic');
+ b.animate([{opacity:1,height:b.offsetHeight+'px',flexBasis:b.offsetHeight+'px',minHeight:0},{opacity:0,height:0,flexBasis:0,minHeight:0}],{duration:110,easing:'ease-out'}).onfinish=()=>b.remove()}
+document.head.appendChild(el(`<style>
+@keyframes dkFade{from{opacity:0}}
+@keyframes dkPop{from{opacity:0;transform:scale(.97)}}
+@keyframes dkRise{from{opacity:0;transform:translateY(4px)}}
+/* sidebar expand and collapse */
+html.dk-anim .bottom-nav{overflow:hidden;transition:width .14s ease-out!important}
+html.dk-anim .tab-view{transition:margin-left .14s ease-out}
+html.dk-anim #dkPanes,html.dk-anim #tool-iframe-container{transition:left .14s ease-out!important}
+html.dk-anim.dk-open .bottom-nav [data-ic]::after{animation:dkFade .16s ease-out}
+/* hover, press and selection */
+html.dk-anim :is(.nav-item,.dk-b,.dk-row,.setting-row,.tool-card,.picker-option,.addon-card,.ax-chip,.addons-action-btn,#dkTabs button,#dkMenu button){transition:background-color .1s,color .1s,border-color .1s,box-shadow .1s,opacity .1s}
+html.dk-anim :is(.dk-b,.nav-item,.ax-chip,.addons-action-btn,#dkMenu button):active{opacity:.7}
+html.dk-anim .dk-card .dk-page{transition:transform .12s ease-out,box-shadow .12s ease-out,border-color .12s}
+/* things appearing */
+html.dk-anim .tab-view.active{animation:dkFade .12s ease-out}
+html.dk-anim #dkPanes>*{animation:dkFade .12s ease-out}
+html.dk-anim #dkTabList>button{animation:dkRise .12s ease-out}
+html.dk-anim #dkMenu{animation:dkPop .09s ease-out;transform-origin:top left}
+html.dk-anim :is(#dkCmd[open],#dkInfo>.sheet){animation:dkPop .11s ease-out}
+html.dk-anim :is(#dkCmd[open]::backdrop,#dkInfo){animation:dkFade .11s ease-out}
+html.dk-anim .addon-card{animation:dkFade .12s ease-out}
+html.dk-anim .dk-slide::-webkit-slider-thumb{transition:transform .1s}
+html.dk-anim .dk-slide:active::-webkit-slider-thumb{transform:scale(1.08)}
+</style>`));
+calm.addEventListener('change',paintMotion);mq.addEventListener('change',paintMotion);setInterval(paintMotion,800);paintMotion();
 mq.addEventListener('change',()=>{apply();focusable();sliders()});apply();focusable();setTimeout(sliders,600);
 })();

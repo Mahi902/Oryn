@@ -1,3 +1,7 @@
+## 5.9.50
+
+* Desktop: subtle animations for the sidebar, tabs, menus and dialogs.
+
 ## 5.9.49
 
 * Desktop: pages inside Settings open as tabs.
