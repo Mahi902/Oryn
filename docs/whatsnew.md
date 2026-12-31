@@ -1,3 +1,7 @@
+## 5.9.49
+
+* Desktop: pages inside Settings open as tabs.
+
 ## 5.9.48
 
 * Desktop settings have larger, easier to read sliders.

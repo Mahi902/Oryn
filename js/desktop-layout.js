@@ -490,7 +490,7 @@ html.dk.dk-open .bottom-nav [data-ic="add"]::before{width:92px!important;height:
 #dkPanes{display:none;position:fixed;top:0;right:0;bottom:0;left:var(--dkw);z-index:1100;background:var(--bg-body)}
 html.dk #dkPanes.show{display:block}
 #dkPanes iframe,#dkPanes .hole{position:absolute;border:0;box-sizing:border-box;background:var(--bg-card)}
-#dkPanes iframe.split{border:1px solid var(--separator)}
+#dkPanes>[data-split]{border:1px solid var(--separator)}
 #dkPanes .hole{display:flex;align-items:center;justify-content:center;border:2px dashed var(--separator);background:none;color:var(--text-secondary);font-size:13px;text-align:center;padding:12px}
 #dkMenu.tp.tabm .tp-row{grid-template-columns:repeat(2,1fr);margin-bottom:6px}
 #dkMenu.tp.tabm{max-height:80vh;overflow:auto}
@@ -506,7 +506,7 @@ const where=([x,y,w,h])=>w===100&&h===100?'':[h<100?(y+h/2<50?'Top':'Bottom'):''
 function paint(){const ls=leaves(tree),split=ls.length>1;
  panes.querySelectorAll('.hole').forEach(h=>h.remove());open_.forEach(t=>t.f.style.display='none');
  const put=(e,[x,y,w,h])=>Object.assign(e.style,{left:x+'%',top:y+'%',width:w+'%',height:h+'%',display:''});
- ls.forEach(({n,r})=>{if(n.tab){put(n.tab.f,r);n.tab.f.classList.toggle('split',split)}else{const h=el('<div class="hole">Right-click or hold a tab to place it here</div>');put(h,r);h.style.display='flex';panes.appendChild(h)}});
+ ls.forEach(({n,r})=>{if(n.tab){put(n.tab.f,r);n.tab.f.toggleAttribute('data-split',split)}else{const h=el('<div class="hole">Right-click or hold a tab to place it here</div>');put(h,r);h.style.display='flex';panes.appendChild(h)}});
  open_.forEach(t=>{const on_=panes.classList.contains('show')&&t===active;t.b.classList.toggle('on',on_);t.b.setAttribute('aria-pressed',on_)});
  if(panes.classList.contains('show'))nav.querySelectorAll('.nav-item.active').forEach(i=>i.classList.remove('active'))}
 function show(){panes.classList.add('show');paint()}
@@ -515,7 +515,8 @@ function hide(){if(!panes.classList.contains('show'))return;panes.classList.remo
 function activate(t){active=t;const ls=leaves(tree);
  if(!ls.some(l=>l.n.tab===t))(ls.find(l=>!l.n.tab)||ls.find(l=>l.n.tab&&l.n.tab.last)||ls[0]).n.tab=t;
  open_.forEach(x=>x.last=x===t);show()}
-function close(t){tree=drop_(tree,t);t.f.remove();t.b.remove();open_=open_.filter(x=>x!==t);
+function close(t){tree=drop_(tree,t);
+ if(t.home){t.f.classList.remove('slide-open');t.f.removeAttribute('style');t.f.removeAttribute('data-split');t.home.appendChild(t.f)}else t.f.remove();t.b.remove();open_=open_.filter(x=>x!==t);
  if(active===t){const l=leaves(tree).find(l=>l.n.tab);active=l?l.n.tab:null}
  if(!leaves(tree).some(l=>l.n.tab))hide();else paint()}
 const copy=n=>n.dir?{dir:n.dir,a:copy(n.a),b:copy(n.b)}:{tab:n.tab};
@@ -529,10 +530,19 @@ const MINW=360,MINH=280;
 const fits=next=>{const ls=leaves(next),W=innerWidth-nav.offsetWidth;return ls.length<2||ls.every(({r})=>r[2]*W/100>=MINW&&r[3]*innerHeight/100>=MINH)};
 new ResizeObserver(()=>{if(panes.offsetWidth&&!fits(tree)){tree=active?{tab:active}:{};paint()}}).observe(panes);
 /* each tab is named after what is open in it */
-function retitle(){open_.forEach(t=>{let n='';try{const d=t.f.contentDocument,i=d.getElementById('docTitle');
-  n=((i&&i.value)||d.title||'').replace(/\s*[-–—|·]\s*Oryn\s*$/i,'').trim()}catch(e){}
+const pageName=f=>f.querySelector('.iframe-title')?.textContent.trim()||'';
+function retitle(){open_.forEach(t=>{let n='';try{if(t.home)n=pageName(t.f);else{const d=t.f.contentDocument,i=d.getElementById('docTitle');
+  n=((i&&i.value)||d.title||'').replace(/\s*[-–—|·]\s*Oryn\s*$/i,'').trim()}}catch(e){}
  if(n&&n!==t.title){t.title=t.b.title=t.f.title=n;t.b.setAttribute('aria-label',n)}})}
-setInterval(()=>{if(on()&&!document.hidden)retitle()},800);
+setInterval(()=>{if(!on())open_.filter(t=>t.home).forEach(close);else if(!document.hidden)retitle()},800);
+/* settings pages (About, Add-ons, AI, Support and so on) open as tabs; their own Back button closes the tab */
+document.head.appendChild(el(`<style>
+#dkPanes>.slide-page{position:absolute;box-sizing:border-box;z-index:auto;transform:none;transition:none}
+html.dk [data-ic="tabpage"]{--ic:var(--i-settings)}
+</style>`));
+const pageWatch=new MutationObserver(ms=>ms.forEach(({target:f})=>{const t=open_.find(x=>x.f===f),shown=f.classList.contains('slide-open');
+ if(!shown){if(t)close(t)}else if(t)activate(t);else if(on()&&!newTab(f,pageName(f)||'Page','page:'+f.id,'tabpage'))f.classList.remove('slide-open')}));
+document.querySelectorAll('.slide-page').forEach(f=>pageWatch.observe(f,{attributes:true,attributeFilter:['class']}));
 function commit(t,next){tree=next;active=t;open_.forEach(x=>x.last=x===t);show()}
 const preview=(t,next)=>'<svg viewBox="0 0 48 32" aria-hidden="true">'+leaves(next).map(({n,r:[x,y,w,h]})=>
  `<rect x="${x*.48+1}" y="${y*.32+1}" width="${w*.48-2}" height="${h*.32-2}" rx="2.5" class="${n.tab===t?'me':n.tab?'used':'free'}"/>`).join('')+'</svg>';
@@ -566,15 +576,17 @@ document.head.appendChild(el(`<style>
 function newTab(url,title,key,kind){
  let t=key&&open_.find(x=>x.key===key);if(t){activate(t);return t}
  if(open_.length>=MAX){alert('You have '+MAX+' tabs open. Delete one first.');return null}
- const f=el('<iframe allow="clipboard-read; clipboard-write; fullscreen; microphone; camera"></iframe>');
- f.title=title;f.src=url;panes.appendChild(f);
+ const page=typeof url!=='string'; /* an in-app page is moved into a pane, a tool gets a frame */
+ const f=page?url:el('<iframe allow="clipboard-read; clipboard-write; fullscreen; microphone; camera"></iframe>'),home=page?f.parentNode:null;
+ if(!page){f.title=title;f.src=url}panes.appendChild(f);
  const b=rail(el('<button type="button" class="dk-only dk-b"></button>'),kind,title);
- t={f,b,key,title,id:++uid};
+ t={f,b,key,title,home,id:++uid};
  let timer,held=false;
  b.onclick=e=>{e.stopPropagation();document.querySelector('#dkMenu')?.remove();if(!held&&!locked())activate(t);held=false};
  b.oncontextmenu=e=>{e.preventDefault();clearTimeout(timer);tabMenu(t,e.clientX,e.clientY)};
  b.onpointerdown=e=>{held=false;if(e.button)return;timer=setTimeout(()=>{held=true;tabMenu(t,e.clientX,e.clientY)},500)};
  b.onpointerup=b.onpointerleave=b.onpointercancel=()=>clearTimeout(timer);
+ if(page)f.addEventListener('pointerdown',()=>{active=t;open_.forEach(x=>x.last=x===t);paint()});
  open_.push(t);list.appendChild(b);activate(t);b.scrollIntoView({block:'nearest'});return t}
 addEventListener('blur',()=>setTimeout(()=>{const t=open_.find(x=>x.f===document.activeElement);if(t){active=t;open_.forEach(x=>x.last=x===t);paint()}}));
 /* take over the app's single tool frame: keep its URL and name, show them in a tab instead */
