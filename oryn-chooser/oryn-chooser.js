@@ -28,7 +28,16 @@ body.dark .oc{--tint:hsl(var(--sc-h,210) calc(38% * var(--sc-s,1)) 18%);--bg:#1a
 .oc .oc-grid button{padding:0;height:26px}
 .oc .oc-grid button[aria-pressed=true]{outline:2px solid var(--ac);font-weight:700}
 .oc-sw{width:18px;height:18px;border-radius:50%;border:1px solid var(--ln)}
-.oc-nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}`;
+.oc-nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+body[data-sc-modal] .oc{--soft:rgba(255,255,255,.45);--ln:rgba(60,70,90,.18)}
+body.dark[data-sc-modal] .oc{--soft:rgba(255,255,255,.08);--ln:rgba(255,255,255,.14);--mu:#d3d8e2}
+@media (prefers-reduced-transparency:no-preference){
+body[data-sc-modal=blur] .oc-pop{background:rgba(255,255,255,.66);-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4)}
+body.dark[data-sc-modal=blur] .oc-pop{background:rgba(24,26,32,.64)}
+body[data-sc-modal=glass] .oc-pop{background:rgba(255,255,255,.3);border-color:rgba(255,255,255,.45);border-radius:16px;box-shadow:inset 1.5px 1.5px 1px -.5px rgba(255,255,255,.95),inset -1.5px -1.5px 1px -.5px rgba(255,255,255,.65),0 2px 6px rgba(0,0,0,.14),0 10px 24px -8px rgba(10,25,55,.3);-webkit-backdrop-filter:blur(7px) saturate(1.8);backdrop-filter:blur(2px) saturate(1.9) brightness(1.06)}
+body.dark[data-sc-modal=glass] .oc-pop{background:rgba(16,18,24,.54);border-color:rgba(255,255,255,.22)}
+body[data-sc-modal=glass] .oc>button,body[data-sc-modal=glass] .oc-seg button{box-shadow:inset 1px 1px 0 rgba(255,255,255,.55),inset -1px -1px 0 rgba(255,255,255,.3)}
+}`;
 const svg=d=>`<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const DOWN=svg('m6 9 6 6 6-6'),UP=svg('M12 16V4m-5 5 5-5 5 5M5 20h14'),PREV=svg('m15 6-6 6 6 6'),NEXT=svg('m9 6 6 6-6 6');
 const el=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(t==='button')e.type='button';if(txt!=null)e.textContent=txt;return e};
@@ -122,6 +131,12 @@ function enhance(root=document){
     s.form?.addEventListener('reset',()=>setTimeout(sync));
   });
 }
-window.OrynChooser={enhance};
+/* theme({dark:true|false, style:'default'|'blur'|'glass'}). Inside sceditor this is already set for you. */
+function theme({dark,style}={}){
+  if(dark!==undefined)document.body.classList.toggle('dark',dark);
+  if(style==='default')document.body.removeAttribute('data-sc-modal');
+  else if(style==='blur'||style==='glass')document.body.setAttribute('data-sc-modal',style);
+}
+window.OrynChooser={enhance,theme};
 document.readyState==='loading'?document.addEventListener('DOMContentLoaded',()=>enhance()):enhance();
 })();
