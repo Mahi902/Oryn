@@ -1,3 +1,7 @@
+## 5.9.59
+
+* Desktop Home: preview zoom fixed, and scrolling no longer closes the preview.
+
 ## 5.9.58
 
 * Desktop Home: document details show in the preview panel, replacing the click-and-hold menu.

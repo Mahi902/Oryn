@@ -442,9 +442,9 @@ prev.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retur
  if(b.dataset.z){const p=frame?.contentWindow.scZoom?.(+b.dataset.z);if(p)level.textContent=p+'%'}
  else if(shownDoc&&!locked())openDoc(shownDoc.id,shownDoc.title)});
 addEventListener('message',e=>{if(e.origin===location.origin&&frame&&e.source===frame.contentWindow&&e.data?.scZoom)level.textContent=e.data.scZoom+'%'});
-/* shown only while a document is selected: a press anywhere else, or Esc, puts it away */
+/* shown only while a document is selected: a click or tap anywhere else (not a scroll), or Esc, puts it away */
 const dismiss=()=>{prev.hidden=true;shownDoc=null;clearInterval(wait);dlist.querySelector('.sel')?.classList.remove('sel')};
-document.addEventListener('pointerdown',e=>{if(!prev.hidden&&!e.target.closest('#dkPrev,[data-id],#dkSeg'))dismiss()},true);
+document.addEventListener('click',e=>{if(!prev.hidden&&!e.target.closest('#dkPrev,[data-id],#dkSeg'))dismiss()},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!prev.hidden)dismiss()});
 /* repainting the list keeps the chosen document marked */
 new MutationObserver(()=>{if(!shownDoc)return;const r=[...dlist.querySelectorAll('[data-id]')].find(x=>x.dataset.id===String(shownDoc.id));
