@@ -703,7 +703,10 @@ html.dk-anim .dk-slide:active::-webkit-slider-thumb{transform:scale(1.08)}
 calm.addEventListener('change',paintMotion);/* tabs button on the home screen, and a page listing every open tab */
 document.head.appendChild(el(`<style>
 #dkCount{display:none}html.dk #dkCount{display:block;position:fixed;top:16px;right:20px;width:40px;height:40px;padding:6px;border:0;border-radius:10px;background:none;color:var(--text-primary);cursor:pointer;z-index:5}
-#dkCount:hover{background:color-mix(in srgb,#1976d2 10%,transparent)}#dkCount svg{display:block;width:28px;height:28px}
+#dkCount:hover{background:color-mix(in srgb,#1976d2 10%,transparent)}#dkCount svg{display:block;width:30px;height:30px;margin:-1px}
+#dkCount{--ln:#2457B8;--back:#DCEAFF;--front:#F1F6FF;--sh:#2457B8;--so:.2;--num:#2457B8}
+html[data-theme="dark"] #dkCount{--ln:#A9C8FF;--back:#2B4C8C;--front:#1B2F5C;--sh:#000;--so:.4;--num:#fff}
+@media (prefers-color-scheme:dark){html:not([data-theme="light"]) #dkCount{--ln:#A9C8FF;--back:#2B4C8C;--front:#1B2F5C;--sh:#000;--so:.4;--num:#fff}}
 #dkOverview{position:fixed;top:0;right:0;bottom:0;left:var(--dkw);z-index:1150;overflow:auto;box-sizing:border-box;padding:28px 36px;background:var(--bg-body);color:var(--text-primary)}
 #dkOverview[hidden],html:not(.dk) #dkOverview{display:none}
 #dkOverview header{display:flex;justify-content:space-between;align-items:center;max-width:960px;margin:0 auto 18px}#dkOverview h2{margin:0;font-size:22px}
@@ -719,7 +722,7 @@ document.head.appendChild(el(`<style>
 html.dk-anim #dkOverview:not([hidden]){animation:dkFade .12s ease-out}
 </style>`));
 const CROSS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-const counter=el('<button type="button" id="dkCount"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3" y="3" width="22" height="22" rx="6" fill="currentColor" fill-opacity=".1" stroke="currentColor" stroke-width="2.2"/><text x="14" y="18.2" text-anchor="middle" font-size="11.5" font-weight="700" fill="currentColor"></text></svg></button>');
+const counter=el('<button type="button" id="dkCount"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 20C6 16.7 8.7 14 12 14H24C26 14 27.6 15 28.6 16.7L31.5 22H46C49.3 22 52 24.7 52 28V50C52 53.3 49.3 56 46 56H12C8.7 56 6 53.3 6 50Z" transform="translate(3 4)" style="fill:var(--sh);opacity:var(--so)"/><rect x="16" y="6" width="42" height="40" rx="7" style="fill:var(--back);stroke:var(--ln)" stroke-width="3"/><path d="M6 20C6 16.7 8.7 14 12 14H24C26 14 27.6 15 28.6 16.7L31.5 22H46C49.3 22 52 24.7 52 28V50C52 53.3 49.3 56 46 56H12C8.7 56 6 53.3 6 50Z" style="fill:var(--front);stroke:var(--ln)" stroke-width="3" stroke-linejoin="round"/><path d="M13 22H21" stroke="#4F8CFF" stroke-width="3.5" stroke-linecap="round"/><text x="29" y="47" text-anchor="middle" font-size="22" font-weight="800" style="fill:var(--num)"></text></svg></button>');
 const over=el('<section id="dkOverview" aria-label="Open tabs" hidden><header><h2></h2><button type="button"></button></header><div class="grid"></div></section>');
 home.appendChild(counter);document.body.appendChild(over);
 const shut=over.querySelector('header button');shut.innerHTML=CROSS;shut.setAttribute('aria-label','Close tabs page');shut.onclick=()=>{over.hidden=true;counter.focus()};
