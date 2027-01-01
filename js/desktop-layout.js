@@ -173,7 +173,7 @@ async function paintDocs(){const list=home.querySelector('.dk-list'),all=await d
  list.appendChild(head);
  all.forEach(d=>{const r=el(`<button class="dk-row"><span>${esc(d.title||'Untitled')}</span><span>${date(d.modified)}</span><span>${kb(d.size)}</span></button>`);
   const show=e=>{e.preventDefault();e.stopPropagation();list.querySelector('.sel')?.classList.remove('sel');r.classList.add('sel');const b=r.getBoundingClientRect();menu(e.clientX?e.clientX+12:b.left+24,e.clientY?e.clientY+12:b.bottom,d)};
-  r.onclick=show;r.ondblclick=()=>{document.querySelector('#dkMenu')?.remove();openDoc(d.id,d.title)};
+  r.dataset.id=d.id;r.onclick=()=>pick_(r,d);r.ondblclick=()=>{document.querySelector('#dkMenu')?.remove();openDoc(d.id,d.title)};
   r.oncontextmenu=show;
   r.onkeydown=e=>{const n=e.key==='ArrowDown'?r.nextElementSibling:e.key==='ArrowUp'?r.previousElementSibling:null;if(n&&!n.classList.contains('dk-head')){e.preventDefault();n.focus()}};
   list.appendChild(r)})}
@@ -415,6 +415,53 @@ h3.style.margin='0';h3.before(findRow);findRow.prepend(h3);
 const q=findRow.querySelector('input'),dlist=home.querySelector('.dk-list');
 const filter=()=>{const v=q.value.trim().toLowerCase();dlist.querySelectorAll('.dk-row:not(.dk-head)').forEach(r=>r.style.display=r.firstChild.textContent.toLowerCase().includes(v)?'':'none')};
 q.addEventListener('input',filter);new MutationObserver(filter).observe(dlist,{childList:true});
+/* Home: list/grid switch and a preview drawn by the editor itself, in the editor's control style */
+document.head.appendChild(el(`<style>
+html.dk{--ui-chip:color-mix(in srgb,var(--text-secondary) 10%,var(--bg-card))}
+html.dk #dkHome{max-width:1200px}
+#dkSplit{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+@media (max-width:1150px){#dkSplit{grid-template-columns:minmax(0,1fr)}#dkPrev{display:none!important}}
+#dkFind .l{display:flex;align-items:center;gap:12px}
+#dkSeg{display:flex;gap:4px;padding:4px;border-radius:15px;background:var(--ui-chip)}
+#dkSeg button{display:flex;padding:7px 14px;border:0;border-radius:12px;background:none;color:var(--text-secondary);cursor:pointer}
+#dkSeg button[aria-pressed=true]{background:var(--bg-card);color:#1976d2;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+#dkSeg svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+html.dk #dkFind input{border-radius:12px;background:var(--ui-chip);border:2px solid transparent}
+html.dk #dkFind input:focus{border-color:#1976d2;outline:0!important}
+html.dk .dk-list,html.dk #dkPrev{background:var(--bg-card);border:1px solid var(--separator);border-radius:18px;padding:8px}
+html.dk .dk-row{border-radius:12px}html.dk .dk-row.sel{background:var(--ui-chip)}
+html.dk .dk-list.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.dk-list.grid .dk-head{display:none!important}
+html.dk .dk-list.grid .dk-row{flex-direction:column;justify-content:center;height:120px;gap:6px;text-align:center;background:var(--ui-chip)}
+html.dk .dk-list.grid .dk-row.sel{box-shadow:inset 0 0 0 2px #1976d2}
+.dk-list.grid .dk-row>span{flex:0 0 auto!important;width:100%!important;text-align:center!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dk-list.grid .dk-row>span:nth-child(3){display:none}
+#dkPrev{display:flex;flex-direction:column;gap:10px;position:sticky;top:56px}
+html.dk .dk-page{aspect-ratio:4/3}
+#dkPrev iframe{width:100%;height:300px;border:0;border-radius:12px;pointer-events:none}
+#dkPrev b{padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dkPrev button{border:0;border-radius:999px;padding:9px;background:#1976d2;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+</style>`));
+const split=el('<div id="dkSplit"><div></div><aside id="dkPrev" hidden><b></b><button type="button">Open</button></aside></div>'),prev=split.lastChild;
+findRow.before(split);split.firstChild.append(findRow,dlist);
+const seg=el(`<div id="dkSeg" role="group" aria-label="View">
+<button type="button" data-v="list" title="List view" aria-label="List view"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
+<button type="button" data-v="grid" title="Grid view" aria-label="Grid view"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></button></div>`);
+const left=el('<div class="l"></div>');h3.before(left);left.append(h3,seg);
+function docView(v){localStorage.setItem('app_docs_view',v);dlist.classList.toggle('grid',v==='grid');[...seg.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))}
+seg.onclick=e=>{const b=e.target.closest('button');if(b)docView(b.dataset.v)};docView(localStorage.getItem('app_docs_view')||'list');
+let frame=null,shownDoc=null,wait=0;
+function render(){clearInterval(wait);let n=0;wait=setInterval(()=>{const w=frame.contentWindow;
+ if(w&&w.scPreview&&w.document.readyState==='complete'){clearInterval(wait);w.scPreview(shownDoc.id)}else if(++n>80)clearInterval(wait)},250)}
+function pick_(r,d){dlist.querySelector('.sel')?.classList.remove('sel');r.classList.add('sel');
+ shownDoc=d;prev.hidden=false;prev.querySelector('b').textContent=d.title||'Untitled';
+ if(!frame){frame=el('<iframe title="Document preview" tabindex="-1" src="sceditor.html#preview"></iframe>');prev.prepend(frame)}
+ render()}
+prev.querySelector('button').onclick=()=>{if(shownDoc&&!locked())openDoc(shownDoc.id,shownDoc.title)};
+/* on each repaint, keep the chosen document selected (or take the first) and refresh its preview */
+new MutationObserver(()=>{if(!on()||!home.offsetWidth)return;
+ const rows=[...dlist.querySelectorAll('[data-id]')],r=rows.find(x=>shownDoc&&x.dataset.id===String(shownDoc.id))||rows[0];
+ if(r)r.click();else prev.hidden=true}).observe(dlist,{childList:true});
 /* rail: Oryn mark for new document, grey icons with only the open tab blue, profile photo when signed in */
 document.head.appendChild(el(`<style>
 html.dk .bottom-nav .nav-item,html.dk .bottom-nav .dk-b{color:var(--text-secondary)!important}

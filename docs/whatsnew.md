@@ -1,3 +1,7 @@
+## 5.9.55
+
+* Desktop Home: list and grid views, and a document preview drawn by the editor.
+
 ## 5.9.54
 
 * Desktop: Alt+W closes a tab, Alt+Shift+T reopens it, Alt+PageUp/PageDown switches tabs.
