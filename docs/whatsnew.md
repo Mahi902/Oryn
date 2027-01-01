@@ -1,3 +1,7 @@
+## 5.9.58
+
+* Desktop Home: document details show in the preview panel, replacing the click-and-hold menu.
+
 ## 5.9.57
 
 * Desktop Home: the document preview scrolls and zooms, matches the theme, and appears only while a document is selected.

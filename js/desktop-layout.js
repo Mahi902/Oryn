@@ -114,43 +114,10 @@ function openDoc(id,title){
   let n=0;const iv=setInterval(()=>{const w=f.contentWindow;
    try{if(w&&w.recOpenDoc&&w.document.readyState==='complete'){clearInterval(iv);setTimeout(()=>w.recOpenDoc(id),500)}}catch(e){}
    if(++n>60||!f.isConnected)clearInterval(iv)},250)}
-function info(d){document.querySelector('#dkInfo')?.remove();
- let pages=[];try{const j=typeof d.data==='string'?JSON.parse(d.data):d.data;pages=(j&&j.pages)||[]}catch(e){}
- const text=h=>(new DOMParser().parseFromString(String(h),'text/html').body.textContent||'').trim();
- const words=pages.reduce((n,h)=>n+text(h).split(/\s+/).filter(Boolean).length,0);
- let n=0;try{n=new Blob([JSON.stringify(d.data||'')]).size}catch(e){}
- const rows=[['Modified',date(d.modified)],['Created',date(d.created||d.modified)],['Last opened',date(d.lastOpened)],['Size',kb(n)],['Pages',pages.length||1],['Words',words],['Location','On this device']];
- const m=el(`<div id="dkInfo"><div class="sheet" role="dialog" aria-modal="true" aria-label="Details"><div class="tb"><b>Details</b><button type="button" data-c aria-label="Close">×</button></div><div class="ct">
-  <div class="grp"><h4>${esc(d.title||'Untitled')}</h4><div class="pgs">${pages.length?pages.map((h,i)=>{const t=text(h);return `<div class="pg"><small>Page ${i+1}</small><p>${esc(t.slice(0,200))||'Empty page'}${t.length>200?'…':''}</p></div>`}).join(''):'<p class="none">Open document to preview pages</p>'}</div></div>
-  <div class="grp">${rows.map(r=>`<div class="rw"><span>${r[0]}</span><b>${esc(r[1])}</b></div>`).join('')}</div>
-  <div class="grp"><button type="button" class="rw" data-o>Open document</button></div></div></div></div>`);
- m.onclick=e=>{if(e.target===m||e.target.closest('[data-c]'))m.remove();else if(e.target.closest('[data-o]')){m.remove();openDoc(d.id,d.title)}};
- document.body.appendChild(m);m.querySelector('[data-c]').focus()}
-/* details: same sheet, groups and rows as the editor's document Details */
-document.head.appendChild(el(`<style>
-#dkInfo{display:flex;backdrop-filter:blur(3px)}
-#dkInfo .sheet{width:min(420px,92vw);max-height:85vh;display:flex;flex-direction:column;border-radius:22px;overflow:hidden;background:color-mix(in srgb,var(--bg-body) 96%,#5b7fa6);color:var(--text-primary);box-shadow:0 24px 70px rgba(0,0,0,.3)}
-#dkInfo .tb{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 12px;font-size:16px}
-#dkInfo .tb button{width:30px;height:30px;border:0;border-radius:50%;background:var(--chip,var(--bg-card));color:var(--text-secondary);font-size:18px;cursor:pointer}
-#dkInfo .ct{overflow:auto;padding:0 16px 16px}
-#dkInfo .grp{background:var(--bg-card);border-radius:14px;overflow:hidden;margin-bottom:10px}
-#dkInfo h4{margin:0;padding:12px 16px 10px;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#dkInfo .pgs{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:0 12px 12px}
-#dkInfo .pg{flex:none;border:1px solid var(--separator);border-radius:8px;overflow:hidden}
-#dkInfo .pg small{display:block;padding:6px 10px;border-bottom:1px solid var(--separator);color:var(--text-secondary);font-weight:600}
-#dkInfo .pg p,#dkInfo .none{margin:0;padding:8px 10px;font-size:12px;overflow-wrap:anywhere}
-#dkInfo .rw{display:flex;width:100%;box-sizing:border-box;justify-content:space-between;gap:12px;padding:11px 16px;font:inherit;font-size:14px;color:inherit;background:none;border:0;border-bottom:1px solid var(--separator);text-align:left}
-#dkInfo .rw:last-child{border:0}#dkInfo button.rw{cursor:pointer;color:#1976d2;font-weight:600}
-</style>`));
 const size=d=>{let n=0;try{n=new Blob([JSON.stringify(d.data||'')]).size}catch(e){}return n};
 const kb=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.ceil(n/1024)+' KB';
 let sortKey='used',sortDir=-1;
 const sortVal={used:d=>d.lastOpened||d.modified||0,title:d=>(d.title||'Untitled').toLowerCase(),modified:d=>d.modified||0,size:d=>d.size};
-function menu(x,y,d){document.querySelector('#dkMenu')?.remove();
- const m=el('<div id="dkMenu" class="tp" role="menu" aria-label="Document actions"><div class="tp-row"><button role="menuitem"><s style="--ic:var(--i-description)"></s>Open</button><button role="menuitem"><s class="inf"></s>Details</button></div><div class="tp-name"></div></div>');
- const [o,i]=m.querySelectorAll('button');m.querySelector('.tp-name').textContent=d.title||'Untitled';
- o.onclick=()=>openDoc(d.id,d.title);i.onclick=()=>info(d);document.body.appendChild(m);
- m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px';o.focus()}
 /* document menu: same cards and tiles as the editor's text selection popup */
 document.head.appendChild(el(`<style>
 #dkMenu.tp{width:260px;padding:8px;border-radius:16px;border:1px solid rgba(15,28,42,.1);background:var(--bg-card);box-shadow:0 12px 36px rgba(15,28,42,.2),0 2px 6px rgba(15,28,42,.1)}
@@ -172,9 +139,8 @@ async function paintDocs(){const list=home.querySelector('.dk-list'),all=await d
   h.onclick=()=>{sortDir=sortKey===k?-sortDir:(k==='title'?1:-1);sortKey=k;paintDocs()};head.appendChild(h)});
  list.appendChild(head);
  all.forEach(d=>{const r=el(`<button class="dk-row"><span>${esc(d.title||'Untitled')}</span><span>${date(d.modified)}</span><span>${kb(d.size)}</span></button>`);
-  const show=e=>{e.preventDefault();e.stopPropagation();list.querySelector('.sel')?.classList.remove('sel');r.classList.add('sel');const b=r.getBoundingClientRect();menu(e.clientX?e.clientX+12:b.left+24,e.clientY?e.clientY+12:b.bottom,d)};
   r.dataset.id=d.id;r.onclick=()=>pick_(r,d);r.ondblclick=()=>{document.querySelector('#dkMenu')?.remove();openDoc(d.id,d.title)};
-  r.oncontextmenu=show;
+  r.oncontextmenu=e=>{e.preventDefault();pick_(r,d)};
   r.onkeydown=e=>{const n=e.key==='ArrowDown'?r.nextElementSibling:e.key==='ArrowUp'?r.previousElementSibling:null;if(n&&!n.classList.contains('dk-head')){e.preventDefault();n.focus()}};
   list.appendChild(r)})}
 
@@ -422,7 +388,9 @@ html.dk #dkHome{max-width:1200px}
 @media (min-width:1151px){html.dk #tab-home:has(#dkPrev:not([hidden])){padding-right:396px!important}
 html.dk:has(#tab-home.active #dkPrev:not([hidden])) #dkCount{right:380px}}
 html.dk #dkFind{margin:28px 0 16px;flex-wrap:wrap;row-gap:12px}
-#dkPrev .z{display:flex;align-items:center;gap:6px}#dkPrev .z b{flex:1}
+#dkPrev .z{display:flex;justify-content:flex-end;gap:6px}
+#dkPrev dl{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:0;padding:10px 12px;border-radius:14px;background:var(--ui-chip)}
+#dkPrev dt{font-size:11px;color:var(--text-secondary)}#dkPrev dd{margin:0;font-size:13px;font-weight:600}
 html.dk #dkPrev .z button{min-width:34px;padding:6px 10px;border-radius:12px;background:var(--ui-chip);color:var(--text-primary)}
 #dkFind .r{display:flex;align-items:center;gap:10px}
 #dkSeg{display:flex;gap:4px;padding:4px;border-radius:15px;background:var(--ui-chip)}
@@ -446,7 +414,7 @@ html.dk .dk-page{aspect-ratio:4/3}
 #dkPrev b{padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #dkPrev button{border:0;border-radius:999px;padding:9px;background:#1976d2;color:#fff;font:inherit;font-weight:600;cursor:pointer}
 </style>`));
-const split=el('<div id="dkSplit"><div></div><aside id="dkPrev" hidden><div class="z"><b></b><button type="button" data-z="0.8" aria-label="Zoom out">−</button><button type="button" data-z="0" title="Reset zoom">100%</button><button type="button" data-z="1.25" aria-label="Zoom in">+</button></div><button type="button" class="go">Open</button></aside></div>'),prev=split.lastChild;
+const split=el('<div id="dkSplit"><div></div><aside id="dkPrev" hidden><div class="z"><button type="button" data-z="0.8" aria-label="Zoom out">−</button><button type="button" data-z="0" title="Reset zoom">100%</button><button type="button" data-z="1.25" aria-label="Zoom in">+</button></div><b></b><dl></dl><button type="button" class="go">Open</button></aside></div>'),prev=split.lastChild;
 findRow.before(split);split.firstChild.append(findRow,dlist);
 const seg=el(`<div id="dkSeg" role="group" aria-label="View">
 <button type="button" data-v="list" title="List view" aria-label="List view"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
@@ -459,11 +427,15 @@ seg.onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.datase
  $('#display-view-mode').textContent=v==='grid'?'Grid View':'List View';window.renderTools?.();paintView();sliders()};
 new MutationObserver(paintView).observe($('#display-view-mode'),{childList:true,characterData:true,subtree:true});paintView();
 let frame=null,shownDoc=null,wait=0;
+function details(d){let pages=[];try{const j=typeof d.data==='string'?JSON.parse(d.data):d.data;pages=(j&&j.pages)||[]}catch(e){}
+ const words=pages.reduce((n,h)=>n+(new DOMParser().parseFromString(String(h).replace(/</g,' <'),'text/html').body.textContent||'').split(/\s+/).filter(Boolean).length,0);
+ return [['Modified',date(d.modified)],['Created',date(d.created||d.modified)],['Last opened',date(d.lastOpened)],['Size',kb(size(d))],['Pages',pages.length||1],['Words',words],['Location','On this device']]}
 function render(){clearInterval(wait);let n=0;wait=setInterval(()=>{const w=frame.contentWindow;
  if(w&&w.scPreview&&w.document.readyState==='complete'){clearInterval(wait);w.scPreview(shownDoc.id,getComputedStyle(prev).backgroundColor)}else if(++n>80)clearInterval(wait)},250)}
 function pick_(r,d){dlist.querySelector('.sel')?.classList.remove('sel');r.classList.add('sel');
  shownDoc=d;prev.hidden=false;prev.querySelector('b').textContent=d.title||'Untitled';
- if(!frame){frame=el('<iframe title="Document preview" tabindex="-1" src="sceditor.html#preview"></iframe>');prev.querySelector('.go').before(frame)}
+ prev.querySelector('dl').innerHTML=details(d).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
+ if(!frame){frame=el('<iframe title="Document preview" tabindex="-1" src="sceditor.html#preview"></iframe>');prev.querySelector(':scope>b').before(frame)}
  render()}
 const level=prev.querySelector('[data-z="0"]');
 prev.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
@@ -472,7 +444,7 @@ prev.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retur
 addEventListener('message',e=>{if(e.origin===location.origin&&frame&&e.source===frame.contentWindow&&e.data?.scZoom)level.textContent=e.data.scZoom+'%'});
 /* shown only while a document is selected: a press anywhere else, or Esc, puts it away */
 const dismiss=()=>{prev.hidden=true;shownDoc=null;clearInterval(wait);dlist.querySelector('.sel')?.classList.remove('sel')};
-document.addEventListener('pointerdown',e=>{if(!prev.hidden&&!e.target.closest('#dkPrev,[data-id],#dkMenu,#dkSeg'))dismiss()},true);
+document.addEventListener('pointerdown',e=>{if(!prev.hidden&&!e.target.closest('#dkPrev,[data-id],#dkSeg'))dismiss()},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!prev.hidden)dismiss()});
 /* repainting the list keeps the chosen document marked */
 new MutationObserver(()=>{if(!shownDoc)return;const r=[...dlist.querySelectorAll('[data-id]')].find(x=>x.dataset.id===String(shownDoc.id));
