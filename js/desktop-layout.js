@@ -419,16 +419,17 @@ q.addEventListener('input',filter);new MutationObserver(filter).observe(dlist,{c
 document.head.appendChild(el(`<style>
 html.dk{--ui-chip:color-mix(in srgb,var(--text-secondary) 10%,var(--bg-card))}
 html.dk #dkHome{max-width:1200px}
-#dkSplit{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
-@media (max-width:1150px){#dkSplit{grid-template-columns:minmax(0,1fr)}#dkPrev{display:none!important}}
-#dkFind .l{display:flex;align-items:center;gap:12px}
+@media (min-width:1151px){html.dk #tab-home:has(#dkPrev:not([hidden])){padding-right:376px!important}
+html.dk:has(#tab-home.active #dkPrev:not([hidden])) #dkCount{right:360px}}
+@media (max-width:1150px){#dkPrev{display:none!important}}
+#dkFind .r{display:flex;align-items:center;gap:10px}
 #dkSeg{display:flex;gap:4px;padding:4px;border-radius:15px;background:var(--ui-chip)}
 #dkSeg button{display:flex;padding:7px 14px;border:0;border-radius:12px;background:none;color:var(--text-secondary);cursor:pointer}
 #dkSeg button[aria-pressed=true]{background:var(--bg-card);color:#1976d2;box-shadow:0 1px 3px rgba(0,0,0,.1)}
 #dkSeg svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 html.dk #dkFind input{border-radius:12px;background:var(--ui-chip);border:2px solid transparent}
 html.dk #dkFind input:focus{border-color:#1976d2;outline:0!important}
-html.dk .dk-list,html.dk #dkPrev{background:var(--bg-card);border:1px solid var(--separator);border-radius:18px;padding:8px}
+html.dk .dk-list{background:var(--bg-card);border:1px solid var(--separator);border-radius:18px;padding:8px}
 html.dk .dk-row{border-radius:12px}html.dk .dk-row.sel{background:var(--ui-chip)}
 html.dk .dk-list.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .dk-list.grid .dk-head{display:none!important}
@@ -436,9 +437,10 @@ html.dk .dk-list.grid .dk-row{flex-direction:column;justify-content:center;heigh
 html.dk .dk-list.grid .dk-row.sel{box-shadow:inset 0 0 0 2px #1976d2}
 .dk-list.grid .dk-row>span{flex:0 0 auto!important;width:100%!important;text-align:center!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dk-list.grid .dk-row>span:nth-child(3){display:none}
-#dkPrev{display:flex;flex-direction:column;gap:10px;position:sticky;top:56px}
+#dkPrev{display:flex;flex-direction:column;gap:12px;position:fixed;top:env(titlebar-area-height,0px);right:0;bottom:0;width:340px;box-sizing:border-box;padding:16px;background:var(--bg-card);border-left:1px solid var(--separator)}
+#dkPrev[hidden]{display:none}
 html.dk .dk-page{aspect-ratio:4/3}
-#dkPrev iframe{width:100%;height:300px;border:0;border-radius:12px;pointer-events:none}
+#dkPrev iframe{width:100%;flex:1;min-height:0;border:0;border-radius:12px;pointer-events:none}
 #dkPrev b{padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #dkPrev button{border:0;border-radius:999px;padding:9px;background:#1976d2;color:#fff;font:inherit;font-weight:600;cursor:pointer}
 </style>`));
@@ -447,9 +449,13 @@ findRow.before(split);split.firstChild.append(findRow,dlist);
 const seg=el(`<div id="dkSeg" role="group" aria-label="View">
 <button type="button" data-v="list" title="List view" aria-label="List view"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
 <button type="button" data-v="grid" title="Grid view" aria-label="Grid view"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></button></div>`);
-const left=el('<div class="l"></div>');h3.before(left);left.append(h3,seg);
-function docView(v){localStorage.setItem('app_docs_view',v);dlist.classList.toggle('grid',v==='grid');[...seg.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))}
-seg.onclick=e=>{const b=e.target.closest('button');if(b)docView(b.dataset.v)};docView(localStorage.getItem('app_docs_view')||'list');
+const right=el('<div class="r"></div>');right.append(q,seg);findRow.append(right);
+/* one setting with Settings > Tool View, changed from either place */
+const mode=()=>localStorage.getItem('view_mode')||'grid';
+function paintView(){const v=mode();dlist.classList.toggle('grid',v==='grid');[...seg.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))}
+seg.onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;localStorage.setItem('view_mode',v);
+ $('#display-view-mode').textContent=v==='grid'?'Grid View':'List View';window.renderTools?.();paintView();sliders()};
+new MutationObserver(paintView).observe($('#display-view-mode'),{childList:true,characterData:true,subtree:true});paintView();
 let frame=null,shownDoc=null,wait=0;
 function render(){clearInterval(wait);let n=0;wait=setInterval(()=>{const w=frame.contentWindow;
  if(w&&w.scPreview&&w.document.readyState==='complete'){clearInterval(wait);w.scPreview(shownDoc.id)}else if(++n>80)clearInterval(wait)},250)}

@@ -1,3 +1,7 @@
+## 5.9.56
+
+* Desktop Home: the preview fills the right side, and the list/grid buttons sit by search and follow Tool View.
+
 ## 5.9.55
 
 * Desktop Home: list and grid views, and a document preview drawn by the editor.
