@@ -1,3 +1,9 @@
+## 5.9.54
+
+* Desktop: Alt+W closes a tab, Alt+Shift+T reopens it, Alt+PageUp/PageDown switches tabs.
+* Desktop: drag tabs to reorder them, middle-click to close.
+* Desktop: the installed app leaves room for the window buttons.
+
 ## 5.9.53
 
 * Happy New Year! Copyright and build year updated to 2027.

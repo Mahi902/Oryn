@@ -700,5 +700,41 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!over.hidden&&!$('#
 count();
 mq.addEventListener('change',paintMotion);setInterval(paintMotion,800);paintMotion();
 mq.addEventListener('change',()=>{apply();focusable();sliders()});apply();focusable();setTimeout(sliders,600);
+/* window behaviour: title bar overlay, tab shortcuts, middle-click close, drag to reorder */
+document.head.appendChild(el(`<style>
+html.dk #dkBar{-webkit-app-region:drag;padding-right:calc(100vw - env(titlebar-area-x,0px) - env(titlebar-area-width,100vw) + 16px)}
+html.dk #dkBar button{-webkit-app-region:no-drag}
+html.dk #dkPanes{top:env(titlebar-area-height,0px)}
+@media (display-mode:window-controls-overlay){html.dk .bottom-nav{padding-top:calc(env(titlebar-area-height,0px) + 6px)!important}}
+html.dk #dkBar button,html.dk #dkStat,html.dk #dkTabList{user-select:none}
+</style>`));
+const shut_=[],openTab=newTab,closeTab=close;
+const frameKeys=e=>{if(!on()||locked()||!e.altKey||e.ctrlKey||e.metaKey)return;
+ const i=open_.indexOf(active),shown_=panes.classList.contains('show');
+ if(e.code==='KeyW'&&shown_&&active){e.preventDefault();close(active)}
+ else if(e.code==='KeyT'&&e.shiftKey&&shut_.length){e.preventDefault();newTab(...shut_.pop())}
+ else if((e.code==='PageDown'||e.code==='PageUp')&&open_.length){e.preventDefault();
+  activate(open_[(i+(e.code==='PageDown'?1:open_.length-1))%open_.length])}};
+document.addEventListener('keydown',frameKeys);
+/* keys pressed inside a tab's own frame don't reach this page, so listen there too */
+const hook=f=>{try{f.contentDocument.addEventListener('keydown',frameKeys)}catch(e){}};
+newTab=function(url,title,key,kind){const n=open_.length,t=openTab(url,title,key,kind);
+ if(t&&open_.length>n){t.b.draggable=true;
+  if(typeof url==='string'){t.again=[url,title,key,kind];t.f.addEventListener('load',()=>hook(t.f))}}
+ return t};
+close=function(t){if(t.again){shut_.push(t.again);if(shut_.length>10)shut_.shift()}closeTab(t)};
+const tabOf=e=>open_.find(t=>t.b===e.target.closest('button'));
+list.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
+list.addEventListener('auxclick',e=>{const t=tabOf(e);if(e.button===1&&t&&!locked()){e.preventDefault();close(t)}});
+let moved=null;
+list.addEventListener('dragstart',e=>{moved=tabOf(e);if(moved)e.dataTransfer.setData('text/plain',moved.title)});
+list.addEventListener('dragover',e=>{const t=tabOf(e);if(!moved)return;e.preventDefault();if(!t||t===moved)return;
+ const r=t.b.getBoundingClientRect(),after=e.clientY>r.top+r.height/2;
+ open_.splice(open_.indexOf(moved),1);open_.splice(open_.indexOf(t)+(after?1:0),0,moved);
+ list.insertBefore(moved.b,after?t.b.nextSibling:t.b)});
+list.addEventListener('drop',e=>e.preventDefault());
+list.addEventListener('dragend',()=>moved=null);
+/* the app's own chrome has no browser context menu */
+document.addEventListener('contextmenu',e=>{if(on()&&e.target.closest('.bottom-nav,#dkBar,#dkStat'))e.preventDefault()});
 document.documentElement.classList.remove('dk-boot');
 })();
