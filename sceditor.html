@@ -7,7 +7,10 @@ if(location.hash==='#preview'){document.documentElement.classList.add('sc-previe
  Storage.prototype.setItem=Storage.prototype.removeItem=function(){};}</script>
 <style>html.sc-preview body *{visibility:hidden}html.sc-preview #editorArea,html.sc-preview #editorArea *{visibility:visible}
 html.sc-preview .add-page-btn{display:none!important}
-html.sc-preview #editorArea{position:fixed!important;inset:0;z-index:2147483647;overflow:hidden!important;pointer-events:none;background:var(--bg-body,#eef1f5)}</style>
+html.sc-preview,html.sc-preview body{background:var(--pv-bg,#eef1f5)!important}
+html.sc-preview #editorArea{position:fixed!important;inset:0;width:100vw!important;min-width:0!important;max-width:100vw!important;z-index:2147483647;display:block!important;overflow:auto!important;margin:0!important;padding:12px!important;box-sizing:border-box;touch-action:pan-x pan-y;background:var(--pv-bg,#eef1f5)!important}
+html.sc-preview #editorArea>*{zoom:var(--pz,1);margin:0 auto 12px!important}
+html.sc-preview #editorArea .page{pointer-events:none;transform:none!important;margin:0 auto!important}</style>
 <script>/* fast pages: converter, viewer, recents, collab, import, manage and API hashes skip the loading screen */(function(){try{if(/^#(scd2pdf|scd2jpg|old2new|remake|scd2translate|viewer|rearrange|watermark|recents|collab|import|manage\(|listdoc|fetchdoc\()/i.test(decodeURIComponent(location.hash)))document.documentElement.classList.add("sc-fast")}catch(e){}})();</script>
 <link rel="canonical" href="https://mahi902.github.io/Oryn/sceditor.html">
 <meta charset="UTF-8">
@@ -5443,13 +5446,23 @@ html.sc-preview #editorArea{position:fixed!important;inset:0;z-index:2147483647;
 </script>
 <!-- Document content keeps its own fields, so saved and exported files are unchanged -->
 <script>OrynChooser.auto('.page-content,[contenteditable="true"],#editorArea');</script>
-<script>if(document.documentElement.classList.contains('sc-preview'))window.scPreview=async id=>{
+<script>if(document.documentElement.classList.contains('sc-preview'))(()=>{
+const root=document.documentElement,area=()=>document.getElementById('editorArea');let fit=1,zoom=1,span=0;
+const apply=()=>root.style.setProperty('--pz',fit*zoom);
+window.scZoom=f=>{zoom=f?Math.min(4,Math.max(.5,zoom*f)):1;apply();return Math.round(zoom*100)};
+const changed=f=>parent.postMessage({scZoom:scZoom(f)},location.origin);
+addEventListener('wheel',e=>{if(e.ctrlKey){e.preventDefault();changed(e.deltaY<0?1.1:1/1.1)}},{passive:false});
+const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+addEventListener('touchstart',e=>{span=e.touches.length===2?dist(e.touches):0},{passive:true});
+addEventListener('touchmove',e=>{if(span&&e.touches.length===2){e.preventDefault();const d=dist(e.touches);changed(d/span);span=d}},{passive:false});
+window.scPreview=async(id,bg)=>{
  DOC.opening=true; /* keeps autosave off for the life of this frame */
+ root.style.setProperty('--pv-bg',bg);
  const db=await openDB(),rec=await new Promise(res=>{const r=db.transaction(STORE).objectStore(STORE).get(id);r.onsuccess=()=>res(r.result)});
  if(!rec||!rec.data)return;
  document.getElementById('editorContainer').style.display='flex';
- const data=JSON.parse(rec.data);data.title=rec.title;loadData(data);
- const a=document.getElementById('editorArea');a.style.zoom=1;
- setTimeout(()=>{const p=a.querySelector('.page');if(p)a.style.zoom=Math.min(1,innerWidth/(p.offsetWidth+40));a.scrollTop=0},300)};</script>
+ const data=JSON.parse(rec.data);data.title=rec.title;root.style.setProperty('--pz',1);loadData(data);
+ setTimeout(()=>{root.style.setProperty('--pz',1);const a=area(),p=a.querySelector('.page');
+  fit=p?(innerWidth-36)/p.offsetWidth:1;zoom=1;apply();a.scrollTo(0,0);changed(1)},300)}})();</script>
 </body>
 </html>

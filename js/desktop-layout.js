@@ -419,9 +419,11 @@ q.addEventListener('input',filter);new MutationObserver(filter).observe(dlist,{c
 document.head.appendChild(el(`<style>
 html.dk{--ui-chip:color-mix(in srgb,var(--text-secondary) 10%,var(--bg-card))}
 html.dk #dkHome{max-width:1200px}
-@media (min-width:1151px){html.dk #tab-home:has(#dkPrev:not([hidden])){padding-right:376px!important}
-html.dk:has(#tab-home.active #dkPrev:not([hidden])) #dkCount{right:360px}}
-@media (max-width:1150px){#dkPrev{display:none!important}}
+@media (min-width:1151px){html.dk #tab-home:has(#dkPrev:not([hidden])){padding-right:396px!important}
+html.dk:has(#tab-home.active #dkPrev:not([hidden])) #dkCount{right:380px}}
+html.dk #dkFind{margin:28px 0 16px;flex-wrap:wrap;row-gap:12px}
+#dkPrev .z{display:flex;align-items:center;gap:6px}#dkPrev .z b{flex:1}
+html.dk #dkPrev .z button{min-width:34px;padding:6px 10px;border-radius:12px;background:var(--ui-chip);color:var(--text-primary)}
 #dkFind .r{display:flex;align-items:center;gap:10px}
 #dkSeg{display:flex;gap:4px;padding:4px;border-radius:15px;background:var(--ui-chip)}
 #dkSeg button{display:flex;padding:7px 14px;border:0;border-radius:12px;background:none;color:var(--text-secondary);cursor:pointer}
@@ -431,20 +433,20 @@ html.dk #dkFind input{border-radius:12px;background:var(--ui-chip);border:2px so
 html.dk #dkFind input:focus{border-color:#1976d2;outline:0!important}
 html.dk .dk-list{background:var(--bg-card);border:1px solid var(--separator);border-radius:18px;padding:8px}
 html.dk .dk-row{border-radius:12px}html.dk .dk-row.sel{background:var(--ui-chip)}
-html.dk .dk-list.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+html.dk .dk-list.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
 .dk-list.grid .dk-head{display:none!important}
 html.dk .dk-list.grid .dk-row{flex-direction:column;justify-content:center;height:120px;gap:6px;text-align:center;background:var(--ui-chip)}
 html.dk .dk-list.grid .dk-row.sel{box-shadow:inset 0 0 0 2px #1976d2}
 .dk-list.grid .dk-row>span{flex:0 0 auto!important;width:100%!important;text-align:center!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dk-list.grid .dk-row>span:nth-child(3){display:none}
-#dkPrev{display:flex;flex-direction:column;gap:12px;position:fixed;top:env(titlebar-area-height,0px);right:0;bottom:0;width:340px;box-sizing:border-box;padding:16px;background:var(--bg-card);border-left:1px solid var(--separator)}
+#dkPrev{display:flex;flex-direction:column;gap:12px;position:fixed;top:env(titlebar-area-height,0px);right:0;bottom:0;width:360px;box-sizing:border-box;padding:16px;background:var(--bg-card);border-left:1px solid var(--separator)}
 #dkPrev[hidden]{display:none}
 html.dk .dk-page{aspect-ratio:4/3}
-#dkPrev iframe{width:100%;flex:1;min-height:0;border:0;border-radius:12px;pointer-events:none}
+#dkPrev iframe{width:100%;flex:1;min-height:0;border:0;border-radius:12px;background:transparent}
 #dkPrev b{padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #dkPrev button{border:0;border-radius:999px;padding:9px;background:#1976d2;color:#fff;font:inherit;font-weight:600;cursor:pointer}
 </style>`));
-const split=el('<div id="dkSplit"><div></div><aside id="dkPrev" hidden><b></b><button type="button">Open</button></aside></div>'),prev=split.lastChild;
+const split=el('<div id="dkSplit"><div></div><aside id="dkPrev" hidden><div class="z"><b></b><button type="button" data-z="0.8" aria-label="Zoom out">−</button><button type="button" data-z="0" title="Reset zoom">100%</button><button type="button" data-z="1.25" aria-label="Zoom in">+</button></div><button type="button" class="go">Open</button></aside></div>'),prev=split.lastChild;
 findRow.before(split);split.firstChild.append(findRow,dlist);
 const seg=el(`<div id="dkSeg" role="group" aria-label="View">
 <button type="button" data-v="list" title="List view" aria-label="List view"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
@@ -458,16 +460,24 @@ seg.onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.datase
 new MutationObserver(paintView).observe($('#display-view-mode'),{childList:true,characterData:true,subtree:true});paintView();
 let frame=null,shownDoc=null,wait=0;
 function render(){clearInterval(wait);let n=0;wait=setInterval(()=>{const w=frame.contentWindow;
- if(w&&w.scPreview&&w.document.readyState==='complete'){clearInterval(wait);w.scPreview(shownDoc.id)}else if(++n>80)clearInterval(wait)},250)}
+ if(w&&w.scPreview&&w.document.readyState==='complete'){clearInterval(wait);w.scPreview(shownDoc.id,getComputedStyle(prev).backgroundColor)}else if(++n>80)clearInterval(wait)},250)}
 function pick_(r,d){dlist.querySelector('.sel')?.classList.remove('sel');r.classList.add('sel');
  shownDoc=d;prev.hidden=false;prev.querySelector('b').textContent=d.title||'Untitled';
- if(!frame){frame=el('<iframe title="Document preview" tabindex="-1" src="sceditor.html#preview"></iframe>');prev.prepend(frame)}
+ if(!frame){frame=el('<iframe title="Document preview" tabindex="-1" src="sceditor.html#preview"></iframe>');prev.querySelector('.go').before(frame)}
  render()}
-prev.querySelector('button').onclick=()=>{if(shownDoc&&!locked())openDoc(shownDoc.id,shownDoc.title)};
-/* on each repaint, keep the chosen document selected (or take the first) and refresh its preview */
-new MutationObserver(()=>{if(!on()||!home.offsetWidth)return;
- const rows=[...dlist.querySelectorAll('[data-id]')],r=rows.find(x=>shownDoc&&x.dataset.id===String(shownDoc.id))||rows[0];
- if(r)r.click();else prev.hidden=true}).observe(dlist,{childList:true});
+const level=prev.querySelector('[data-z="0"]');
+prev.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.z){const p=frame?.contentWindow.scZoom?.(+b.dataset.z);if(p)level.textContent=p+'%'}
+ else if(shownDoc&&!locked())openDoc(shownDoc.id,shownDoc.title)});
+addEventListener('message',e=>{if(e.origin===location.origin&&frame&&e.source===frame.contentWindow&&e.data?.scZoom)level.textContent=e.data.scZoom+'%'});
+/* shown only while a document is selected: a press anywhere else, or Esc, puts it away */
+const dismiss=()=>{prev.hidden=true;shownDoc=null;clearInterval(wait);dlist.querySelector('.sel')?.classList.remove('sel')};
+document.addEventListener('pointerdown',e=>{if(!prev.hidden&&!e.target.closest('#dkPrev,[data-id],#dkMenu,#dkSeg'))dismiss()},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!prev.hidden)dismiss()});
+/* repainting the list keeps the chosen document marked */
+new MutationObserver(()=>{if(!shownDoc)return;const r=[...dlist.querySelectorAll('[data-id]')].find(x=>x.dataset.id===String(shownDoc.id));
+ if(r)r.classList.add('sel');else dismiss()}).observe(dlist,{childList:true});
+new MutationObserver(()=>{if(shownDoc)render()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 /* rail: Oryn mark for new document, grey icons with only the open tab blue, profile photo when signed in */
 document.head.appendChild(el(`<style>
 html.dk .bottom-nav .nav-item,html.dk .bottom-nav .dk-b{color:var(--text-secondary)!important}
