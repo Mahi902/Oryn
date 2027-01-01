@@ -388,9 +388,9 @@ html.dk #dkHome{max-width:1200px}
 @media (min-width:1151px){html.dk #tab-home:has(#dkPrev:not([hidden])){padding-right:396px!important}
 html.dk:has(#tab-home.active #dkPrev:not([hidden])) #dkCount{right:380px}}
 html.dk #dkFind{margin:28px 0 16px;flex-wrap:wrap;row-gap:12px}
-#dkPrev .z{display:flex;justify-content:flex-end;gap:6px}
-#dkPrev dl{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:0;padding:10px 12px;border-radius:14px;background:var(--ui-chip)}
-#dkPrev dt{font-size:11px;color:var(--text-secondary)}#dkPrev dd{margin:0;font-size:13px;font-weight:600}
+#dkPrev .z{display:flex;align-items:center;gap:6px}#dkPrev .z b{flex:1;min-width:0}
+#dkPrev dl{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 8px;margin:0;padding:8px 10px;border-radius:14px;background:var(--ui-chip)}
+#dkPrev dt{font-size:10px;color:var(--text-secondary)}#dkPrev dd{margin:0;font-size:11px;font-weight:600}
 html.dk #dkPrev .z button{min-width:34px;padding:6px 10px;border-radius:12px;background:var(--ui-chip);color:var(--text-primary)}
 #dkFind .r{display:flex;align-items:center;gap:10px}
 #dkSeg{display:flex;gap:4px;padding:4px;border-radius:15px;background:var(--ui-chip)}
@@ -407,14 +407,14 @@ html.dk .dk-list.grid .dk-row{flex-direction:column;justify-content:center;heigh
 html.dk .dk-list.grid .dk-row.sel{box-shadow:inset 0 0 0 2px #1976d2}
 .dk-list.grid .dk-row>span{flex:0 0 auto!important;width:100%!important;text-align:center!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dk-list.grid .dk-row>span:nth-child(3){display:none}
-#dkPrev{display:flex;flex-direction:column;gap:12px;position:fixed;top:env(titlebar-area-height,0px);right:0;bottom:0;width:360px;box-sizing:border-box;padding:16px;background:var(--bg-card);border-left:1px solid var(--separator)}
+#dkPrev{display:flex;flex-direction:column;gap:8px;position:fixed;top:env(titlebar-area-height,0px);right:0;bottom:0;width:360px;box-sizing:border-box;padding:16px;background:var(--bg-card);border-left:1px solid var(--separator)}
 #dkPrev[hidden]{display:none}
 html.dk .dk-page{aspect-ratio:4/3}
 #dkPrev iframe{width:100%;flex:1;min-height:0;border:0;border-radius:12px;background:transparent}
 #dkPrev b{padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #dkPrev button{border:0;border-radius:999px;padding:9px;background:#1976d2;color:#fff;font:inherit;font-weight:600;cursor:pointer}
 </style>`));
-const split=el('<div id="dkSplit"><div></div><aside id="dkPrev" hidden><div class="z"><button type="button" data-z="0.8" aria-label="Zoom out">−</button><button type="button" data-z="0" title="Reset zoom">100%</button><button type="button" data-z="1.25" aria-label="Zoom in">+</button></div><b></b><dl></dl><button type="button" class="go">Open</button></aside></div>'),prev=split.lastChild;
+const split=el('<div id="dkSplit"><div></div><aside id="dkPrev" hidden><div class="z"><b></b><button type="button" data-z="0.8" aria-label="Zoom out">−</button><button type="button" data-z="0" title="Reset zoom">100%</button><button type="button" data-z="1.25" aria-label="Zoom in">+</button></div><dl></dl><button type="button" class="go">Open</button></aside></div>'),prev=split.lastChild;
 findRow.before(split);split.firstChild.append(findRow,dlist);
 const seg=el(`<div id="dkSeg" role="group" aria-label="View">
 <button type="button" data-v="list" title="List view" aria-label="List view"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
@@ -429,13 +429,13 @@ new MutationObserver(paintView).observe($('#display-view-mode'),{childList:true,
 let frame=null,shownDoc=null,wait=0;
 function details(d){let pages=[];try{const j=typeof d.data==='string'?JSON.parse(d.data):d.data;pages=(j&&j.pages)||[]}catch(e){}
  const words=pages.reduce((n,h)=>n+(new DOMParser().parseFromString(String(h).replace(/</g,' <'),'text/html').body.textContent||'').split(/\s+/).filter(Boolean).length,0);
- return [['Modified',date(d.modified)],['Created',date(d.created||d.modified)],['Last opened',date(d.lastOpened)],['Size',kb(size(d))],['Pages',pages.length||1],['Words',words],['Location','On this device']]}
+ return [['Modified',date(d.modified)],['Created',date(d.created||d.modified)],['Last opened',date(d.lastOpened)],['Size',kb(size(d))],['Pages',pages.length||1],['Words',words],['Location','This device']]}
 function render(){clearInterval(wait);let n=0;wait=setInterval(()=>{const w=frame.contentWindow;
  if(w&&w.scPreview&&w.document.readyState==='complete'){clearInterval(wait);w.scPreview(shownDoc.id,getComputedStyle(prev).backgroundColor)}else if(++n>80)clearInterval(wait)},250)}
 function pick_(r,d){dlist.querySelector('.sel')?.classList.remove('sel');r.classList.add('sel');
  shownDoc=d;prev.hidden=false;prev.querySelector('b').textContent=d.title||'Untitled';
  prev.querySelector('dl').innerHTML=details(d).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
- if(!frame){frame=el('<iframe title="Document preview" tabindex="-1" src="sceditor.html#preview"></iframe>');prev.querySelector(':scope>b').before(frame)}
+ if(!frame){frame=el('<iframe title="Document preview" tabindex="-1" src="sceditor.html#preview"></iframe>');prev.querySelector('dl').before(frame)}
  render()}
 const level=prev.querySelector('[data-z="0"]');
 prev.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;

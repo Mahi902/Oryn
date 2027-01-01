@@ -1,3 +1,7 @@
+## 5.9.60
+
+* Desktop Home: the preview scrolls on touch screens, and its title is back beside the zoom buttons.
+
 ## 5.9.59
 
 * Desktop Home: preview zoom fixed, and scrolling no longer closes the preview.
