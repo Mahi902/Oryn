@@ -226,40 +226,55 @@ html.dk #dkTabs{position:absolute;left:16px;top:64px;width:180px;margin:0;flex-d
 html.dk #dkTabs button{border:0;text-align:left;min-height:30px;padding:0 10px;border-radius:6px;font-size:13px;font-weight:500}
 html.dk #dkTabs button.on{background:var(--primary-color);color:#fff}
 
-/* desktop preferences window: source list + one flat, dense pane */
-html.dk #tab-settings.tab-view{padding:0 24px 24px 248px!important;background:var(--bg-body)!important}
-html.dk #tab-settings::before{content:"";position:fixed;top:0;bottom:0;left:var(--dkw);width:220px;background:color-mix(in srgb,var(--text-secondary) 7%,var(--bg-body));border-right:1px solid var(--separator)}
-html.dk body:has(#tab-settings.active) #dkDots,html.dk body:has(#tab-settings.active) #dkBar{display:none}
-html.dk #tab-settings #dkTabs{position:fixed;left:calc(var(--dkw) + 8px);top:12px;width:204px}
-html.dk #tab-settings #dkTabs button{min-height:28px;border-radius:5px;font-weight:400}
-html.dk #tab-settings #dkTabs button.on{background:color-mix(in srgb,var(--text-secondary) 20%,transparent);color:var(--text-primary);font-weight:600}
-html.dk #tab-settings>*{max-width:640px}
-html.dk #tab-settings>.settings-section-title[data-sec]{font-size:15px;margin:14px 0 8px!important}
-html.dk #tab-settings :is(.setting-group,.settings-group),html.dk .slide-page .settings-group{background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;margin:0 0 12px!important;padding:0}
-html.dk #tab-settings .setting-row,html.dk .slide-page .setting-row{min-height:34px;padding:5px 0!important;font-size:13px;background:none;border-bottom:1px solid var(--separator)}
-html.dk #tab-settings .setting-row[onclick]:hover,html.dk .slide-page .setting-row[onclick]:hover{background:color-mix(in srgb,var(--text-secondary) 10%,transparent)}
-html.dk #tab-settings :is(button,.perks-google-btn){width:auto!important;min-height:28px;border-radius:5px;font-size:12px;padding-top:4px;padding-bottom:4px}
-html.dk .slide-page.slide-open{position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:calc(var(--dkw) + 220px)!important;width:auto!important;height:auto!important;transform:none!important;transition:none!important;z-index:1050;background:var(--bg-body)!important;box-shadow:none}
-html.dk .slide-page .iframe-header{flex-direction:row-reverse;justify-content:flex-end;gap:10px;height:40px;padding:0 24px;background:none;border:0;backdrop-filter:none}
-html.dk .slide-page .iframe-title{position:static;transform:none;margin:0;font-size:15px}
-html.dk .slide-page .close-tool-btn{position:static;transform:none;font-size:0;padding:2px 8px;border:0;background:none;color:var(--text-secondary);cursor:pointer}
-html.dk .slide-page .close-tool-btn::before{content:"\\2039";font-size:20px}
+/* settings and its pages, drawn like Home: heading, page cards, white panels; neutral, mouse sized */
+html.dk #tab-settings,html.dk .slide-page,#dkOverview{--primary-color:#4b5563;--primary-light:color-mix(in srgb,var(--text-secondary) 14%,transparent)}
+html.dk[data-theme="dark"] :is(#tab-settings,.slide-page,#dkOverview){--primary-color:#8b95a3}
+html.dk #tab-settings.tab-view{padding:40px 60px 32px!important}
+html.dk #tab-settings>*{max-width:1100px;margin-left:auto!important;margin-right:auto!important}
+html.dk #tab-settings #dkTabs{position:static!important;width:auto!important;display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr));gap:14px;margin:0 auto 20px!important}
+html.dk #tab-settings #dkTabs::before{content:"Settings";grid-column:1/-1;font-size:30px;font-weight:700;margin:0 0 10px}
+html.dk #tab-settings #dkTabs button,html.dk #tab-settings #dkTabs button.on{position:relative;height:120px;padding:96px 0 0!important;background:none!important;color:var(--text-primary)!important;font-size:12px;font-weight:500;text-align:left!important;cursor:pointer}
+html.dk #tab-settings #dkTabs button::before{content:"";position:absolute;inset:0 0 32px;border:1px solid var(--separator);border-radius:6px;background:linear-gradient(225deg,var(--bg-body) 11px,var(--separator) 11px 17px,var(--bg-card) 17px)}
+html.dk #tab-settings #dkTabs button::after{content:"";position:absolute;left:calc(50% - 14px);top:30px;width:28px;height:28px;background:var(--text-secondary);-webkit-mask:var(--c) center/contain no-repeat;mask:var(--c) center/contain no-repeat}
+html.dk #tab-settings #dkTabs button:hover::before,html.dk #tab-settings #dkTabs button.on::before{border-color:var(--primary-color)}
+html.dk #tab-settings #dkTabs button.on::before{box-shadow:0 0 0 1px var(--primary-color)}html.dk #tab-settings #dkTabs button.on{font-weight:700}
+html.dk #tab-settings #dkTabs [data-k="account"]{--c:var(--i-person)}
+html.dk #tab-settings #dkTabs [data-k="preferences"]{--c:var(--i-settings)}
+html.dk #tab-settings #dkTabs [data-k="defaults"]{--c:var(--i-description)}
+html.dk #tab-settings #dkTabs [data-k="addons"]{--c:var(--i-apps)}
+html.dk #tab-settings #dkTabs [data-k="ai"]{--c:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M12%203l2%207%207%202-7%202-2%207-2-7-7-2%207-2z%27/%3E%3C/svg%3E")}
+html.dk #tab-settings #dkTabs [data-k="security"]{--c:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M12%203l8%203v6c0%205-4%208-8%209-4-1-8-4-8-9V6z%27/%3E%3C/svg%3E")}
+html.dk #tab-settings #dkTabs [data-k="extra"]{--c:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M5%2012h.01M12%2012h.01M19%2012h.01%27/%3E%3C/svg%3E")}
+html.dk #tab-settings>.settings-section-title[data-sec],html.dk .slide-page .settings-section-title{font-size:14px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--text-primary);margin-top:18px!important;margin-bottom:10px!important;padding:0}
+html.dk #tab-settings :is(.setting-group,.settings-group),html.dk .slide-page :is(.setting-group,.settings-group),html.dk .slide-page .aimodel-card,html.dk #settingsUserSection,html.dk .settings-offline-account{background:var(--bg-card)!important;border:1px solid var(--separator)!important;border-radius:12px!important;box-shadow:none!important;overflow:hidden;margin-bottom:12px!important}
+html.dk #tab-settings .setting-row,html.dk .slide-page .setting-row{min-height:40px;padding:4px 18px!important;font-size:13px;border-bottom:1px solid var(--separator);cursor:default;transform:none!important}
+html.dk #tab-settings .setting-row:last-child,html.dk .slide-page .setting-row:last-child{border-bottom:0}
+html.dk #tab-settings .setting-row[onclick],html.dk .slide-page .setting-row[onclick]{cursor:pointer}
+html.dk #tab-settings .setting-row[onclick]:hover,html.dk .slide-page .setting-row[onclick]:hover{background:color-mix(in srgb,var(--text-secondary) 8%,transparent)}
+html.dk #tab-settings .setting-chevron,html.dk .slide-page .setting-chevron{display:none}
+html.dk #tab-settings :is(button:not([role=tab]),.perks-google-btn),html.dk .slide-page button{width:auto!important;min-height:28px;border-radius:6px!important;font-size:12px}
+html.dk .slide-page.slide-open{position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:var(--dkw)!important;width:auto!important;height:auto!important;transform:none!important;transition:none!important;z-index:1050;box-shadow:none;background:radial-gradient(color-mix(in srgb,var(--text-secondary) 22%,transparent) 1.2px,transparent 1.6px) 0 0/24px 24px,var(--bg-body)!important}
+html.dk .slide-page .iframe-header{flex-direction:row-reverse;justify-content:flex-end;gap:8px;height:auto;width:calc(100% - 120px)!important;max-width:1100px;margin:40px auto 6px;padding:0;background:none;border:0;backdrop-filter:none}
+html.dk .slide-page .iframe-title{position:static;transform:none;margin:0;font-size:30px;font-weight:700}
+html.dk .slide-page .close-tool-btn{position:static;transform:none;font-size:0;width:28px;height:28px;padding:0;border:1px solid var(--separator);border-radius:6px;background:var(--bg-card);color:var(--text-secondary);cursor:pointer}
+html.dk .slide-page .close-tool-btn::before{content:"";display:block;width:7px;height:7px;margin:10px 0 0 11px;border:solid currentColor;border-width:0 0 1.8px 1.8px;transform:rotate(45deg)}
 html.dk .slide-page :is(.page-hero,.ab-hero){display:none!important}
-html.dk .slide-page :is(.ai-page-content,#about-scroll)>*{width:auto;max-width:640px;margin-left:24px!important;margin-right:24px!important}
-html.dk .slide-page .settings-section-title{font-size:12px;margin-top:14px!important;margin-bottom:2px!important}
-html.dk .slide-page :is(.ax-bar,.ax-chips,.ax-foot,#sugarcane-addons-list,#sugarcane-store-list){max-width:720px;margin-left:0;margin-right:0;padding-left:24px;padding-right:24px;text-align:left}
-html.dk .slide-page .ax-bar{padding-top:4px}html.dk .slide-page .addons-search-box{height:30px;border-radius:5px;box-shadow:none;border:1px solid var(--separator)}
-html.dk .slide-page .addons-action-btn{border-radius:5px;padding:5px 10px!important;font-size:12px!important}
-html.dk .slide-page :is(#sugarcane-addons-list,#sugarcane-store-list){display:flex;flex-direction:column;gap:0}
-html.dk .slide-page :is(#sugarcane-addons-list,#sugarcane-store-list) .addon-card{border:0;border-bottom:1px solid var(--separator);border-radius:0;background:none;padding:10px 0}
-html.dk .slide-page:is(#support-page-container,#perks-page-container)>div:not(.iframe-header){text-align:left}
-html.dk .slide-page#support-page-container>div:not(.iframe-header)>div:first-child,html.dk .slide-page#perks-page-container>div:not(.iframe-header)>div:first-child{display:none!important}
-html.dk .slide-page#support-page-container>div:not(.iframe-header)>div:last-child,html.dk .slide-page#perks-page-container>div:not(.iframe-header)>div:nth-child(2){max-width:640px!important;margin:0 24px!important;padding:0!important;display:block!important}
-html.dk .slide-page#support-page-container>div:not(.iframe-header)>div:last-child>*,html.dk .slide-page#perks-page-container>div:not(.iframe-header)>div:nth-child(2)>*,html.dk .slide-page .aimodel-card,html.dk #tab-settings :is(.settings-user-section,.settings-offline-account){margin:0!important;padding:10px 0!important;background:none!important;border:0!important;border-bottom:1px solid var(--separator)!important;border-radius:0!important;box-shadow:none!important}
+html.dk .slide-page :is(.ai-page-content,#about-scroll)>*,html.dk .slide-page :is(.ax-bar,.ax-chips,.ax-foot,#sugarcane-addons-list,#sugarcane-store-list){width:calc(100% - 120px);max-width:1100px;margin-left:auto!important;margin-right:auto!important;padding-left:0;padding-right:0;box-sizing:border-box}
+html.dk .slide-page .addons-search-box{height:30px;border-radius:6px;box-shadow:none;border:1px solid var(--separator)}
+html.dk .slide-page .addons-action-btn{padding:5px 10px!important;font-size:12px!important}
+html.dk .slide-page :is(#sugarcane-addons-list,#sugarcane-store-list){display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;align-content:start}
+html.dk .slide-page :is(#sugarcane-addons-list,#sugarcane-store-list) .addon-card{border-radius:12px}
+html.dk .slide-page#support-page-container>div:not(.iframe-header)>div:first-child{display:none!important}
+html.dk .slide-page#support-page-container>div:not(.iframe-header)>div:last-child{width:calc(100% - 120px);max-width:1100px!important;margin:12px auto!important;padding:0!important;display:block!important;background:var(--bg-card);border:1px solid var(--separator);border-radius:12px}
+html.dk .slide-page#support-page-container>div:not(.iframe-header)>div:last-child>*{margin:0!important;padding:10px 18px!important;background:none!important;border:0!important;border-bottom:1px solid var(--separator)!important;border-radius:0!important;box-shadow:none!important}
+html.dk .slide-page#support-page-container>div:not(.iframe-header) :is(button,a.github-button){width:auto!important;padding:5px 14px!important;font-size:12px!important;border-radius:6px!important}
+html.dk .slide-page#perks-page-container>div:not(.iframe-header)>div:first-child{display:none!important}
+html.dk .slide-page#perks-page-container>div:not(.iframe-header)>div:nth-child(2){width:calc(100% - 120px);max-width:1100px!important;margin:12px auto!important;padding:0!important;display:block!important;background:var(--bg-card);border:1px solid var(--separator);border-radius:12px}
+html.dk .slide-page#perks-page-container>div:not(.iframe-header)>div:nth-child(2)>*{margin:0!important;padding:10px 18px!important;background:none!important;border:0!important;border-bottom:1px solid var(--separator)!important;border-radius:0!important;box-shadow:none!important}
+html.dk .slide-page#perks-page-container>div:not(.iframe-header) :is(button,a.github-button){width:auto!important;padding:5px 14px!important;font-size:12px!important;border-radius:6px!important}
+html.dk .slide-page .aimodel-card{padding:12px 18px!important}
 html.dk #settingsUserSection,html.dk #settingsUserSection>div{align-items:flex-start!important;text-align:left!important}
 html.dk #settingsUserSection>div>*{margin-left:0!important;margin-right:0!important}
-html.dk #tab-settings .settings-user-section.su-account-card::before,html.dk #tab-settings .settings-user-section.su-account-card::after{display:none}
-html.dk .slide-page#support-page-container button,html.dk .slide-page#support-page-container a.github-button{width:auto!important;padding:5px 14px!important;font-size:12px!important;border-radius:5px!important}
 </style>`));
 const bar=el('<header id="dkBar"><b></b><button type="button">Search documents, tools and commands</button></header>');
 document.body.appendChild(bar);
@@ -740,22 +755,23 @@ html.dk-anim .dk-slide:active::-webkit-slider-thumb{transform:scale(1.08)}
 calm.addEventListener('change',paintMotion);/* tabs button on the home screen, and a page listing every open tab */
 document.head.appendChild(el(`<style>
 #dkCount{display:none}html.dk #dkCount{display:block;position:fixed;top:16px;right:20px;width:40px;height:40px;padding:6px;border:0;border-radius:10px;background:none;color:var(--text-secondary);cursor:pointer;z-index:5}
-#dkCount:hover{background:color-mix(in srgb,#1976d2 10%,transparent)}#dkCount svg{display:block;width:24px;height:24px;margin:2px}
-#dkOverview{position:fixed;top:0;right:0;bottom:0;left:var(--dkw);z-index:1150;display:flex;flex-direction:column;background:var(--bg-body);color:var(--text-primary)}
+#dkCount:hover{background:color-mix(in srgb,var(--text-secondary) 14%,transparent)}#dkCount svg{display:block;width:24px;height:24px;margin:2px}
+#dkOverview{position:fixed;top:0;right:0;bottom:0;left:var(--dkw);z-index:1150;display:flex;flex-direction:column;background:radial-gradient(color-mix(in srgb,var(--text-secondary) 22%,transparent) 1.2px,transparent 1.6px) 0 0/24px 24px,var(--bg-body);color:var(--text-primary)}
 #dkOverview[hidden],html:not(.dk) #dkOverview{display:none}
-#dkOverview header{display:flex;align-items:center;gap:8px;flex:none;padding:calc(env(titlebar-area-height,0px) + 10px) 16px 10px;border-bottom:1px solid var(--separator)}
-#dkOverview h2{margin:0 auto 0 0;font-size:13px}
-#dkOverview input,#dkOverview .all{height:26px;box-sizing:border-box;border:1px solid var(--separator);border-radius:5px;background:none;color:inherit;font:inherit;font-size:12px;padding:0 9px}
-#dkOverview input{width:200px}#dkOverview .all:disabled{opacity:.4}
-#dkOverview .grid{flex:1;overflow:auto;padding:6px 8px}
-#dkOverview .card{display:flex;align-items:center;border-radius:5px}#dkOverview .card[hidden]{display:none}
-#dkOverview .card:hover{background:color-mix(in srgb,var(--text-secondary) 10%,transparent)}#dkOverview .card.on{background:color-mix(in srgb,#1976d2 16%,transparent)}
-#dkOverview .go{display:flex;flex:1;min-width:0;align-items:center;gap:9px;height:30px;padding:0 10px;border:0;background:none;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:default}
-#dkOverview .go span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#dkOverview .go s{flex:none;width:16px;height:16px;background:var(--text-secondary);-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
-#dkOverview .x,#dkOverview header .done{width:24px;height:24px;padding:4px;border:0;border-radius:5px;background:none;color:var(--text-secondary);cursor:pointer}
-#dkOverview .x{margin-right:4px}#dkOverview .x:hover{background:#d93025;color:#fff}
-#dkOverview svg{display:block;width:16px;height:16px}#dkOverview .none{text-align:center;margin-top:18vh;font-size:13px;color:var(--text-secondary)}
+#dkOverview header{display:flex;align-items:center;gap:8px;flex:none;width:calc(100% - 120px);max-width:1100px;margin:40px auto 24px}
+#dkOverview h2{margin:0 auto 0 0;font-size:30px}
+#dkOverview input,#dkOverview .all{height:30px;box-sizing:border-box;border:1px solid var(--separator);border-radius:6px;background:var(--bg-card);color:inherit;font:inherit;font-size:13px;padding:0 10px;margin-right:0}
+#dkOverview input{width:240px}#dkOverview .all{cursor:pointer}#dkOverview .all:disabled{opacity:.4;cursor:default}
+#dkOverview .grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));grid-auto-rows:min-content;gap:14px;width:calc(100% - 120px);max-width:1100px;margin:0 auto}
+#dkOverview .card{position:relative}#dkOverview .card[hidden]{display:none}
+#dkOverview .go{display:flex;width:100%;flex-direction:column;gap:8px;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:12px;font-weight:500;text-align:left;cursor:pointer}
+#dkOverview .go i{display:flex;align-items:center;justify-content:center;width:100%;height:150px;box-sizing:border-box;border:1px solid var(--separator);border-radius:6px;background:linear-gradient(225deg,var(--bg-body) 14px,var(--separator) 14px 21px,var(--bg-card) 21px)}
+#dkOverview .card:hover i,#dkOverview .card.on i{border-color:var(--primary-color)}#dkOverview .card.on i{box-shadow:0 0 0 1px var(--primary-color)}
+#dkOverview .go span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dkOverview .go s{width:36px;height:36px;background:var(--text-secondary);-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+#dkOverview .x,#dkOverview header .done{width:28px;height:28px;padding:6px;border:0;border-radius:6px;background:none;color:var(--text-secondary);cursor:pointer}
+#dkOverview .x{position:absolute;top:6px;left:6px;opacity:0}#dkOverview .card:hover .x,#dkOverview .x:focus-visible{opacity:1}#dkOverview .x:hover{background:#d93025;color:#fff}
+#dkOverview svg{display:block;width:16px;height:16px}#dkOverview .none{grid-column:1/-1;font-size:13px;color:var(--text-secondary);background:var(--bg-card);border:1px solid var(--separator);border-radius:12px;padding:20px 24px;margin:0}
 html.dk-anim #dkOverview:not([hidden]){animation:dkFade .12s ease-out}
 </style>`));
 const CROSS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -766,7 +782,7 @@ const shut=over.querySelector('.done'),filt=over.querySelector('input'),all=over
 function count(){const n=open_.length;counter.querySelector('text').textContent=n;counter.title=n+(n===1?' open tab':' open tabs');counter.setAttribute('aria-label',counter.title);if(!over.hidden)cards_()}
 function cards_(){over.querySelector('h2').textContent='Tabs ('+open_.length+')';const g=over.querySelector('.grid');g.textContent='';
  if(!open_.length)g.appendChild(el('<p class="none">No open tabs.</p>'));
- open_.forEach(t=>{const c=el('<div class="card"><button type="button" class="go"><s></s><span></span></button><button type="button" class="x"></button></div>'),[go_,x]=c.querySelectorAll('button');
+ open_.forEach(t=>{const c=el('<div class="card"><button type="button" class="go"><i><s></s></i><span></span></button><button type="button" class="x"></button></div>'),[go_,x]=c.querySelectorAll('button');
   c.querySelector('s').style.setProperty('--ic',`var(--i-${t.b.dataset.ic==='tabdoc'?'description':t.b.dataset.ic==='tabpage'?'settings':'apps'})`);
   c.querySelector('span').textContent=go_.title=t.title;go_.onclick=()=>activate(t);
   x.innerHTML=CROSS;x.setAttribute('aria-label','Close '+t.title);x.onclick=()=>close(t);c.classList.toggle('on',t===active);c.hidden=!t.title.toLowerCase().includes(filt.value.trim().toLowerCase());g.appendChild(c)});all.disabled=!open_.length}
