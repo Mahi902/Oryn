@@ -512,17 +512,17 @@ function loadTemplateFromHash() {
 function initTheme() {
   const btn = document.getElementById('themeBtn');
   const icon = btn.querySelector('.material-symbols-outlined');
-  const isVer = () => !!(window.SCTheme && SCTheme.verified());
-  const iconName = dark => isVer() ? 'brush' : (dark ? 'light_mode' : 'dark_mode');
-  window._scThemeIcon = () => { icon.textContent = iconName(document.body.classList.contains('dark')); btn.title = isVer() ? 'Theme panel' : 'Toggle dark mode'; };
+  const iconName = dark => window.SCTheme ? 'brush' : (dark ? 'light_mode' : 'dark_mode');
+  window._scThemeIcon = () => { icon.textContent = iconName(document.body.classList.contains('dark')); btn.title = window.SCTheme ? 'Theme panel' : 'Toggle dark mode'; };
   const apply = dark => {
     document.body.classList.toggle('dark', dark);
     document.documentElement.classList.toggle('dark', dark);
     icon.textContent = iconName(dark);
   };
   apply(getCookie('toolsuite_theme') === 'dark');
+  _scThemeIcon();
   btn.addEventListener('click', () => {
-    if (isVer()) { SCTheme.open(); return; }
+    if (window.SCTheme) { SCTheme.open(); return; }
     const d = document.body.classList.toggle('dark');
     document.documentElement.classList.toggle('dark', d);
     document.cookie = 'toolsuite_theme=' + (d ? 'dark' : 'light') + ';path=/;max-age=31536000;SameSite=Lax';

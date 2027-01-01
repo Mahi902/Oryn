@@ -1,4 +1,4 @@
-/* SCModals: how modals, the sidebar and the top bars look, for verified users. Default leaves the editor untouched, Blur frosts the
+/* SCModals: how modals, the sidebar and the top bars look. Default leaves the editor untouched, Blur frosts the
    modal, Glass is clear glass that bends what is behind its rim. The choice lives in SCTheme's prefs. */
 window.SCModals = (function () {
   var LIST = [
@@ -20,9 +20,8 @@ window.SCModals = (function () {
   var panel = null, q = '', ro = null, mo = null, svg = null, made = {}, uid = 0;
 
   var reduced = window.matchMedia ? window.matchMedia('(prefers-reduced-transparency: reduce)') : { matches: false };
-  function verified() { return !!(window.SCTheme && SCTheme.verified()); }
   function chosen() { var v = window.SCTheme && SCTheme.modalStyle(); return v === 'blur' || v === 'glass' ? v : 'default'; }
-  function active() { return verified() && !reduced.matches ? chosen() : 'default'; }
+  function active() { return !reduced.matches ? chosen() : 'default'; }
   function byId(id) { return LIST.filter(function (s) { return s.id === id; })[0]; }
   function label() { return byId(chosen()).name; }
 
@@ -609,7 +608,6 @@ window.SCModals = (function () {
     document.body.appendChild(panel);
   }
   function open() {
-    if (!verified()) return;
     SCTheme.close(); build(); q = ''; panel.querySelector('.stg-q').value = '';
     panel.classList.add('open'); render();
     requestAnimationFrame(function () { requestAnimationFrame(function () { panel.classList.add('vis'); }); });

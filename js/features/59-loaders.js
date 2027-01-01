@@ -1,4 +1,4 @@
-/* SCLoaders: pick the loading screen animation (verified users). Default is baked into the editor;
+/* SCLoaders: pick the loading screen animation. Default is baked into the editor;
    the others come from data/json/loaders.json and are applied at boot by the script in sceditor.html */
 window.SCLoaders = (function () {
   var KEY = 'sc-loader-design', URL_ = 'data/json/loaders.json';
@@ -56,7 +56,7 @@ window.SCLoaders = (function () {
     document.body.appendChild(panel);
   }
   function open() {
-    if (!window.SCTheme || !SCTheme.verified()) return;
+    if (!window.SCTheme) return;
     SCTheme.close(); build(); render(); if (!list) load();
     panel.classList.add('open'); requestAnimationFrame(function () { requestAnimationFrame(function () { panel.classList.add('vis'); }); });
   }

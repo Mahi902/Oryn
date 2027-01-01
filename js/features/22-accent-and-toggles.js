@@ -1,7 +1,7 @@
 
 /* v155 — live accent colour for canvas / fabric drawing (they cannot read CSS variables directly) */
 window._scAcc=function(){ try{ const p=document.createElement('span'); p.style.cssText='position:absolute;visibility:hidden;pointer-events:none;color:var(--ui-link)'; document.body.appendChild(p); const c=getComputedStyle(p).color; p.remove(); return c||'#1976d2'; }catch(e){ return '#1976d2'; } };
-/* v246 — SCToggles: animated toggle designs for verified users, fetched from uib.json */
+/* v246 — SCToggles: animated toggle designs, fetched from uib.json */
 window.SCToggles=(function(){
   const URL_='data/json/uib.json', KEY='sc-toggle-design';
   const SEL='.toggle-switch,.cls-switch,.c-toggle,.fp-switch';
@@ -13,7 +13,6 @@ window.SCToggles=(function(){
   ];
   let list=null,loading=null,cur='',DES=null,panel=null,q='',cat='All',obs=null,sched=0,prevTimer=0,failed=false;
   try{ cur=localStorage.getItem(KEY)||''; }catch(e){}
-  const isVer=()=>!!(window.SCTheme&&SCTheme.verified());
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const byId=id=>list&&list.find(d=>d.id===id)||null;
   const dims=d=>{ let k=(d.th||26)/d.h; if(d.w*k>64) k=64/d.w; return {k:k,w:Math.round(d.w*k),h:Math.round(d.h*k)}; };
@@ -90,9 +89,9 @@ window.SCToggles=(function(){
   },65);
   function sync(){
     if(!document.body) return;
-    if(!isVer()||!cur){ unskinAll(); return; }
+    if(!cur){ unskinAll(); return; }
     load().then(()=>{
-      if(!isVer()||!cur) return;
+      if(!cur) return;
       const d=byId(cur); if(!d){ unskinAll(); return; }
       DES=d; sty('scUibBase').textContent=BASE; sty('scUibCss').textContent=cssFor(d); defsFor([d]);
       scan(document.body); watch();
@@ -173,7 +172,6 @@ window.SCToggles=(function(){
     tick(); prevTimer=setInterval(tick,1500);
   }
   function open(){
-    if(!isVer()) return;
     if(window.SCTheme) SCTheme.close();
     build(); q=''; panel.querySelector('.stg-q').value=''; render();
     panel.classList.add('open'); requestAnimationFrame(()=>requestAnimationFrame(()=>panel.classList.add('vis')));
@@ -188,7 +186,7 @@ window.SCToggles=(function(){
   return {open:open,close:close,css:css,sync:sync,clear:clear,label:label,set:set,current:()=>cur};
 })();
 
-/* v152 — SCTheme: Theme Panel for users tagged "verified" in su.json */
+/* v152 — SCTheme: Theme Panel for everyone; "verified" in su.json only adds the blue artwork */
 window.SCTheme=(function(){
   const SU_URL='https://mahi902.github.io/Oryn/data/json/su.json';
   const IMG='https://mahi902.github.io/Oryn/img/verifiedonlybottomright.png';
@@ -299,11 +297,11 @@ window.SCTheme=(function(){
     document.removeEventListener('pointerup',blUp); document.removeEventListener('pointercancel',blUp);
     document.documentElement.removeEventListener('mouseleave',blEnd); clearTimeout(blT); blEnd();
   }
-  function syncBloom(){ if(isVer&&prefs.bloom&&prefs.accent!=='rainbow') bloomStart(); else bloomStop(); }
+  function syncBloom(){ if(prefs.bloom&&prefs.accent!=='rainbow') bloomStart(); else bloomStop(); }
   /* delete icons get a class so Rainbow can rotate their red */
   const DELI=new Set(['delete','delete_forever','delete_outline','delete_sweep','auto_delete','delete_history','remove_circle','remove_circle_outline','playlist_remove','folder_delete','backspace']);
   let delT=0;
-  function markDel(){ delT=0; if(!isVer||!document.body.hasAttribute('data-sc-accent')) return; document.querySelectorAll('.material-symbols-outlined,.dwi').forEach(el=>{ if(el.closest('#editorArea')) return; const t=(el.dataset.dwi||el.textContent||'').trim(); const on=DELI.has(t); if(on!==el.classList.contains('sc-del')) el.classList.toggle('sc-del',on); }); }
+  function markDel(){ delT=0; if(!document.body.hasAttribute('data-sc-accent')) return; document.querySelectorAll('.material-symbols-outlined,.dwi').forEach(el=>{ if(el.closest('#editorArea')) return; const t=(el.dataset.dwi||el.textContent||'').trim(); const on=DELI.has(t); if(on!==el.classList.contains('sc-del')) el.classList.toggle('sc-del',on); }); }
   function schedDel(){ if(!delT) delT=setTimeout(markDel,400); }
   function ensureStyle(){
     if(document.getElementById('scThemeCss')) return;
@@ -351,7 +349,7 @@ window.SCTheme=(function(){
     ensureStyle(); stopRainbow(); clearVars(); applyCss();
     if(window.SCToggles) SCToggles.sync();
     if(window.SCModals) SCModals.sync();
-    if(!isVer){ bloomStop(); if(window._scThemeIcon) _scThemeIcon(); return; }
+    syncArt();
     const a=prefs.accent; syncBloom(); schedDel();
     if(!prefs.css){
       if(a==='rainbow') startRainbow();
@@ -368,9 +366,16 @@ window.SCTheme=(function(){
     if(window._scThemeIcon) _scThemeIcon();
     if(panel&&panel.classList.contains('open')) renderBody();
   }
-  function reset(){
-    prefs={accent:'blueberry',css:'',bloom:false,palette:'default',modal:'default'}; try{ localStorage.removeItem(PK); localStorage.setItem(VK,'0'); }catch(e){}
-    isVer=false; close(); apply();
+  /* the blue artwork is the one verified-only part; its file is only requested for verified users */
+  function syncArt(){
+    const i=document.getElementById('scThemeImg'), p=panel&&panel.querySelector('.stp-pad');
+    if(i){ if(isVer&&!i.getAttribute('src')) i.src=IMG; i.style.display=isVer?'block':'none'; }
+    if(p) p.style.display=isVer?'':'none';
+  }
+  function setVerified(v){
+    if(isVer===v) return;
+    isVer=v; try{ localStorage.setItem(VK,v?'1':'0'); }catch(e){}
+    syncArt();
   }
   function setMode(dark){
     document.body.classList.toggle('dark',dark); document.documentElement.classList.toggle('dark',dark);
@@ -394,18 +399,18 @@ window.SCTheme=(function(){
       '<div class="stp-t">Custom CSS</div><div class="stp-css"><button class="'+(hasCss?'on':'')+'" onclick="SCTheme.pick()">'+(hasCss?'Replace CSS':'Upload CSS')+'</button>'+(hasCss?'<button onclick="SCTheme.clearCss()">Remove</button>':'')+'</div>'+
       '<div class="stp-note">'+(hasCss?'Custom CSS is overriding everything.':'Overrides the theme and accent.')+'</div>'+
       '<div class="stp-pad"></div>';
+    syncArt();
     const i=document.getElementById('scThemeImg'); if(i) i.style.filter=a==='rainbow'&&!hasCss?i.style.filter:imgFilter();
   }
   function build(){
     if(panel) return;
     ensureStyle();
     panel=document.createElement('div'); panel.id='scThemePanel';
-    panel.innerHTML='<div class="stp-box" role="dialog" aria-label="Theme Panel"><div class="stp-body"></div><img id="scThemeImg" alt="" draggable="false" src="'+IMG+'"/></div>';
+    panel.innerHTML='<div class="stp-box" role="dialog" aria-label="Theme Panel"><div class="stp-body"></div><img id="scThemeImg" alt="" draggable="false" style="display:none"/></div>';
     panel.addEventListener('mousedown',e=>{ if(e.target===panel) close(); });
     document.body.appendChild(panel);
   }
   function open(){
-    if(!isVer) return;
     if(typeof _closeAllOverlays==='function') _closeAllOverlays('scThemePanel');
     build(); renderBody(); panel.classList.add('open');
     requestAnimationFrame(()=>requestAnimationFrame(()=>panel.classList.add('vis')));
@@ -419,11 +424,10 @@ window.SCTheme=(function(){
     if(busy) return; busy=true;
     try{
       const u=gu();
-      if(!u||!u.email){ if(isVer&&Date.now()-t0>8000) reset(); return; }
+      if(!u||!u.email){ if(Date.now()-t0>8000) setVerified(false); return; }
       const r=await fetch(SU_URL+'?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return;
       const ok=hasVerified(entryFor(await r.json(),u.email));
-      if(ok&&!isVer){ isVer=true; try{ localStorage.setItem(VK,'1'); }catch(e){} apply(); }
-      else if(!ok&&(isVer||prefs.css||prefs.accent!=='blueberry')) reset();
+      setVerified(ok);
     }catch(e){}
     finally{ busy=false; }
   }

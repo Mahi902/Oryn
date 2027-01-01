@@ -1168,12 +1168,12 @@
   reg('headerstyle', 'words', 'action', 'headerstyle <n|all> [color=#hex] [highlight=#hex] [size=pt] — set the text color, highlight and size of the header on page n (or every page). Set header text first with headerset.', (which, ...a) => aamHfStyle('header', which, a));
   reg('footerstyle', 'words', 'action', 'footerstyle <n|all> [color=#hex] [highlight=#hex] [size=pt] — set the text color, highlight and size of the footer on page n (or every page). Set footer text first with footerset.', (which, ...a) => aamHfStyle('footer', which, a));
 
-  reg('themepanel', 'words', 'action', 'themepanel <open|close|status> — open or close the Theme Panel (accent colors and palettes). The editor only allows it for verified accounts; for anyone else open does nothing.', (v) => {
+  reg('themepanel', 'words', 'action', 'themepanel <open|close|status> — open or close the Theme Panel (accent colors and palettes).', (v) => {
     const T = window.SCTheme; const a = String(v||'status').toLowerCase();
     if(!T) return 'The Theme Panel is not available in this editor version.';
-    if(a === 'status') return 'Theme Panel: ' + (T.verified() ? 'available for this account.' : 'not available (verified accounts only).');
+    if(a === 'status') return 'Theme Panel: ' + 'available.';
     if(a === 'close'){ T.close(); return 'Closed the Theme Panel.'; }
-    if(a === 'open'){ if(!T.verified()) return 'The Theme Panel is only available to verified accounts.'; T.open(); return 'Opened the Theme Panel.'; }
+    if(a === 'open'){ T.open(); return 'Opened the Theme Panel.'; }
     return 'Usage: themepanel <open|close|status>.';
   });
 

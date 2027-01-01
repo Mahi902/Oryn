@@ -1,6 +1,6 @@
 
 'use strict';
-const SC_EDITOR_VERSION = 402; // editor release (not the saved-file format build below)
+const SC_EDITOR_VERSION = 403; // editor release (not the saved-file format build below)
 
 /* ═══════════════════════════════════════════════════════
    BUILD / VERSIONING
