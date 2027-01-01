@@ -225,6 +225,36 @@ html.dk #tab-settings>*{max-width:720px;margin-left:0}
 html.dk #dkTabs{position:absolute;left:16px;top:64px;width:180px;margin:0;flex-direction:column;flex-wrap:nowrap;gap:1px;border:0}
 html.dk #dkTabs button{border:0;text-align:left;min-height:30px;padding:0 10px;border-radius:6px;font-size:13px;font-weight:500}
 html.dk #dkTabs button.on{background:var(--primary-color);color:#fff}
+
+/* desktop layout for settings and its pages */
+html.dk #tab-settings>.settings-section-title[data-sec]{font-size:22px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--text-primary);margin:18px 0 12px!important;padding:0}
+html.dk #tab-settings>*{max-width:760px}
+html.dk #tab-settings .setting-row{min-height:46px}
+html.dk #tab-settings .setting-row:hover,html.dk .slide-page .setting-row[onclick]:hover{background:color-mix(in srgb,#1976d2 7%,transparent)}
+html.dk .slide-page .iframe-header{flex-direction:row;justify-content:space-between;height:52px;padding:0 16px 0 20px;background:var(--bg-card)}
+html.dk .slide-page .iframe-title{position:static;transform:none;font-size:15px;margin:0;text-align:left}
+html.dk .slide-page .close-tool-btn{position:static;transform:none;font-size:13px;padding:5px 14px;border:1px solid var(--separator);border-radius:6px;background:var(--bg-body);cursor:pointer}
+html.dk .slide-page .settings-group{border:1px solid var(--separator);border-radius:8px;box-shadow:none;margin-left:0;margin-right:0}
+html.dk .slide-page .setting-row{min-height:46px;padding:9px 14px;font-size:13px}
+html.dk .slide-page .settings-section-title{margin-left:0;margin-right:0}
+html.dk .slide-page :is(.ai-page-content,#about-scroll)>*{width:calc(100% - 48px);max-width:760px;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box}
+html.dk .slide-page :is(.page-hero,.ab-hero){display:grid;grid-template-columns:auto 1fr;column-gap:16px;align-items:center;text-align:left;padding:24px 0 12px!important}
+html.dk .slide-page .page-hero-glow{display:none}
+html.dk .slide-page :is(.page-hero-icon,.page-hero>.scr-hero){grid-column:1;grid-row:1/3;margin:0}
+html.dk .slide-page :is(.page-hero-title,.page-hero-sub){grid-column:2}
+html.dk .slide-page .page-hero>.scr-hero{width:72px;height:72px}
+html.dk .slide-page .page-hero-title{margin:0;align-self:end}
+html.dk .slide-page .page-hero-sub{max-width:none;margin:2px 0 0;font-size:13px;align-self:start}
+html.dk .slide-page .ab-hero{display:flex;gap:16px}html.dk .slide-page .ab-hero .scr-hero{width:72px;height:72px;margin:0}
+html.dk .slide-page :is(.ax-bar,.ax-chips,.ax-foot,#sugarcane-addons-list,#sugarcane-store-list){max-width:1100px;padding-left:24px;padding-right:24px}
+html.dk .slide-page :is(#sugarcane-addons-list,#sugarcane-store-list){display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;align-content:start}
+html.dk .slide-page :is(#sugarcane-addons-list,#sugarcane-store-list) .addon-card{border-radius:8px}
+html.dk .slide-page :is(#sugarcane-addons-list,#sugarcane-store-list)>:not(.addon-card){grid-column:1/-1}
+html.dk .slide-page .addons-action-btn,html.dk .slide-page .addons-search-box{border-radius:6px}
+html.dk .slide-page:is(#support-page-container,#perks-page-container)>div:not(.iframe-header)>*{max-width:920px;margin-left:auto!important;margin-right:auto!important}
+html.dk .slide-page#support-page-container>div:not(.iframe-header)>div:last-child{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:start;max-width:920px!important}
+html.dk .slide-page#perks-page-container>div:not(.iframe-header)>div:nth-child(2){display:grid!important;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;max-width:920px!important;align-items:stretch}
+html.dk .slide-page#support-page-container>div:not(.iframe-header)>div:last-child>*{margin:0!important}
 </style>`));
 const bar=el('<header id="dkBar"><b></b><button type="button">Search documents, tools and commands</button></header>');
 document.body.appendChild(bar);
@@ -704,33 +734,38 @@ calm.addEventListener('change',paintMotion);/* tabs button on the home screen, a
 document.head.appendChild(el(`<style>
 #dkCount{display:none}html.dk #dkCount{display:block;position:fixed;top:16px;right:20px;width:40px;height:40px;padding:6px;border:0;border-radius:10px;background:none;color:var(--text-secondary);cursor:pointer;z-index:5}
 #dkCount:hover{background:color-mix(in srgb,#1976d2 10%,transparent)}#dkCount svg{display:block;width:24px;height:24px;margin:2px}
-#dkOverview{position:fixed;top:0;right:0;bottom:0;left:var(--dkw);z-index:1150;overflow:auto;box-sizing:border-box;padding:28px 36px;background:var(--bg-body);color:var(--text-primary)}
+#dkOverview{position:fixed;top:0;right:0;bottom:0;left:var(--dkw);z-index:1150;display:flex;flex-direction:column;background:var(--bg-body);color:var(--text-primary)}
 #dkOverview[hidden],html:not(.dk) #dkOverview{display:none}
-#dkOverview header{display:flex;justify-content:space-between;align-items:center;max-width:960px;margin:0 auto 18px}#dkOverview h2{margin:0;font-size:22px}
-#dkOverview .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;max-width:960px;margin:0 auto}
-#dkOverview .card{position:relative;border:1px solid var(--separator);border-radius:12px;background:var(--bg-card)}
-#dkOverview .card:hover{border-color:#1976d2}
-#dkOverview .go{display:flex;width:100%;flex-direction:column;align-items:flex-start;gap:14px;padding:18px;border:0;background:none;color:inherit;font:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer}
-#dkOverview .go s{width:28px;height:28px;background:#1976d2;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
-#dkOverview .go span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#dkOverview .x,#dkOverview header button{width:30px;height:30px;padding:6px;border:0;border-radius:50%;background:none;color:var(--text-secondary);cursor:pointer}
-#dkOverview .x{position:absolute;top:8px;right:8px}#dkOverview .x:hover{background:color-mix(in srgb,#d93025 14%,transparent);color:#d93025}
-#dkOverview svg{display:block;width:18px;height:18px}#dkOverview .none{grid-column:1/-1;text-align:center;color:var(--text-secondary)}
+#dkOverview header{display:flex;align-items:center;gap:10px;height:52px;flex:none;box-sizing:border-box;padding:env(titlebar-area-height,0px) 16px 0 20px;height:calc(52px + env(titlebar-area-height,0px));border-bottom:1px solid var(--separator);background:var(--bg-card)}
+#dkOverview h2{margin:0 auto 0 0;font-size:15px}
+#dkOverview input,#dkOverview .all{height:30px;box-sizing:border-box;border:1px solid var(--separator);border-radius:6px;background:var(--bg-body);color:inherit;font:inherit;font-size:13px;padding:0 10px}
+#dkOverview input{width:220px}#dkOverview .all{cursor:pointer}#dkOverview .all:disabled{opacity:.4;cursor:default}
+#dkOverview .grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));grid-auto-rows:min-content;gap:18px;padding:22px}
+#dkOverview .card{position:relative;overflow:hidden;border:1px solid var(--separator);border-radius:8px;background:var(--bg-card)}
+#dkOverview .card:hover,#dkOverview .card.on{border-color:#1976d2;box-shadow:0 0 0 1px #1976d2}
+#dkOverview .go{display:flex;width:100%;flex-direction:column;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:12px;font-weight:600;text-align:left;cursor:pointer}
+#dkOverview .go span{box-sizing:border-box;width:100%;padding:9px 40px 9px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-bottom:1px solid var(--separator)}
+#dkOverview .go i{display:flex;align-items:center;justify-content:center;height:140px;background:color-mix(in srgb,var(--text-secondary) 7%,transparent)}
+#dkOverview .go s{width:44px;height:44px;background:var(--text-secondary);-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+#dkOverview .x,#dkOverview header .done{width:26px;height:26px;padding:5px;border:0;border-radius:6px;background:none;color:var(--text-secondary);cursor:pointer}
+#dkOverview .x{position:absolute;top:4px;right:6px}#dkOverview .x:hover{background:#d93025;color:#fff}
+#dkOverview svg{display:block;width:16px;height:16px}#dkOverview .none{grid-column:1/-1;text-align:center;margin-top:18vh;color:var(--text-secondary)}
 html.dk-anim #dkOverview:not([hidden]){animation:dkFade .12s ease-out}
 </style>`));
 const CROSS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const counter=el('<button type="button" id="dkCount"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5a2 2 0 0 1 2-2h3.8a2 2 0 0 1 1.8 1.1l.7 1.4H15a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" transform="translate(1.4 1.4)" fill="currentColor" fill-opacity=".28"/><path d="M3 9.5a2 2 0 0 1 2-2h3.8a2 2 0 0 1 1.8 1.1l.7 1.4H15a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM7 7.5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><text x="10" y="18.3" text-anchor="middle" font-size="9" font-weight="800" fill="currentColor"></text></svg></button>');
-const over=el('<section id="dkOverview" aria-label="Open tabs" hidden><header><h2></h2><button type="button"></button></header><div class="grid"></div></section>');
+const over=el('<section id="dkOverview" aria-label="Open tabs" hidden><header><h2></h2><input type="search" placeholder="Filter tabs" aria-label="Filter tabs"><button type="button" class="all">Close all</button><button type="button" class="done"></button></header><div class="grid"></div></section>');
 home.appendChild(counter);document.body.appendChild(over);
-const shut=over.querySelector('header button');shut.innerHTML=CROSS;shut.setAttribute('aria-label','Close tabs page');shut.onclick=()=>{over.hidden=true;counter.focus()};
+const shut=over.querySelector('.done'),filt=over.querySelector('input'),all=over.querySelector('.all');shut.innerHTML=CROSS;shut.setAttribute('aria-label','Close tabs page');shut.onclick=()=>{over.hidden=true;counter.focus()};
 function count(){const n=open_.length;counter.querySelector('text').textContent=n;counter.title=n+(n===1?' open tab':' open tabs');counter.setAttribute('aria-label',counter.title);if(!over.hidden)cards_()}
 function cards_(){over.querySelector('h2').textContent='Tabs ('+open_.length+')';const g=over.querySelector('.grid');g.textContent='';
  if(!open_.length)g.appendChild(el('<p class="none">No open tabs.</p>'));
- open_.forEach(t=>{const c=el('<div class="card"><button type="button" class="go"><s></s><span></span></button><button type="button" class="x"></button></div>'),[go_,x]=c.querySelectorAll('button');
+ open_.forEach(t=>{const c=el('<div class="card"><button type="button" class="go"><span></span><i><s></s></i></button><button type="button" class="x"></button></div>'),[go_,x]=c.querySelectorAll('button');
   c.querySelector('s').style.setProperty('--ic',`var(--i-${t.b.dataset.ic==='tabdoc'?'description':t.b.dataset.ic==='tabpage'?'settings':'apps'})`);
   c.querySelector('span').textContent=go_.title=t.title;go_.onclick=()=>activate(t);
-  x.innerHTML=CROSS;x.setAttribute('aria-label','Close '+t.title);x.onclick=()=>close(t);g.appendChild(c)})}
-counter.onclick=()=>{if(locked())return;over.hidden=false;cards_();shut.focus()};
+  x.innerHTML=CROSS;x.setAttribute('aria-label','Close '+t.title);x.onclick=()=>close(t);c.classList.toggle('on',t===active);c.hidden=!t.title.toLowerCase().includes(filt.value.trim().toLowerCase());g.appendChild(c)});all.disabled=!open_.length}
+filt.oninput=cards_;all.onclick=()=>[...open_].forEach(t=>close(t));
+counter.onclick=()=>{if(locked())return;filt.value='';over.hidden=false;cards_();shut.focus()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!over.hidden&&!$('#dkCmd[open]'))over.hidden=true});
 count();
 mq.addEventListener('change',paintMotion);setInterval(paintMotion,800);paintMotion();
