@@ -1,3 +1,7 @@
+## 5.9.53
+
+* Happy New Year! Copyright and build year updated to 2027.
+
 ## 5.9.52
 
 * Desktop: fixed the mobile screen flashing before the loader.

@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 Mahi902
+Copyright (c) 2027 Mahi902
 
 Original Creator: Mohtadi Azad Mahi
 Creator Profile: github.com/Mahi902
