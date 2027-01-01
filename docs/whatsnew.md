@@ -1,3 +1,9 @@
+## 6.0.0
+
+* Welcome to Oryn 6.
+* The editor's Theme panel, including the Glass style, is now open to everyone.
+* New Year wishes and fireworks on the editor's loading screen from January 1 to 3.
+
 ## 5.9.60
 
 * Desktop Home: the preview scrolls on touch screens, and its title is back beside the zoom buttons.
