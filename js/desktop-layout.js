@@ -226,35 +226,40 @@ html.dk #dkTabs{position:absolute;left:16px;top:64px;width:180px;margin:0;flex-d
 html.dk #dkTabs button{border:0;text-align:left;min-height:30px;padding:0 10px;border-radius:6px;font-size:13px;font-weight:500}
 html.dk #dkTabs button.on{background:var(--primary-color);color:#fff}
 
-/* desktop layout for settings and its pages */
-html.dk #tab-settings>.settings-section-title[data-sec]{font-size:22px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--text-primary);margin:18px 0 12px!important;padding:0}
-html.dk #tab-settings>*{max-width:760px}
-html.dk #tab-settings .setting-row{min-height:46px}
-html.dk #tab-settings .setting-row:hover,html.dk .slide-page .setting-row[onclick]:hover{background:color-mix(in srgb,#1976d2 7%,transparent)}
-html.dk .slide-page .iframe-header{flex-direction:row;justify-content:space-between;height:52px;padding:0 16px 0 20px;background:var(--bg-card)}
-html.dk .slide-page .iframe-title{position:static;transform:none;font-size:15px;margin:0;text-align:left}
-html.dk .slide-page .close-tool-btn{position:static;transform:none;font-size:13px;padding:5px 14px;border:1px solid var(--separator);border-radius:6px;background:var(--bg-body);cursor:pointer}
-html.dk .slide-page .settings-group{border:1px solid var(--separator);border-radius:8px;box-shadow:none;margin-left:0;margin-right:0}
-html.dk .slide-page .setting-row{min-height:46px;padding:9px 14px;font-size:13px}
-html.dk .slide-page .settings-section-title{margin-left:0;margin-right:0}
-html.dk .slide-page :is(.ai-page-content,#about-scroll)>*{width:calc(100% - 48px);max-width:760px;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box}
-html.dk .slide-page :is(.page-hero,.ab-hero){display:grid;grid-template-columns:auto 1fr;column-gap:16px;align-items:center;text-align:left;padding:24px 0 12px!important}
-html.dk .slide-page .page-hero-glow{display:none}
-html.dk .slide-page :is(.page-hero-icon,.page-hero>.scr-hero){grid-column:1;grid-row:1/3;margin:0}
-html.dk .slide-page :is(.page-hero-title,.page-hero-sub){grid-column:2}
-html.dk .slide-page .page-hero>.scr-hero{width:72px;height:72px}
-html.dk .slide-page .page-hero-title{margin:0;align-self:end}
-html.dk .slide-page .page-hero-sub{max-width:none;margin:2px 0 0;font-size:13px;align-self:start}
-html.dk .slide-page .ab-hero{display:flex;gap:16px}html.dk .slide-page .ab-hero .scr-hero{width:72px;height:72px;margin:0}
-html.dk .slide-page :is(.ax-bar,.ax-chips,.ax-foot,#sugarcane-addons-list,#sugarcane-store-list){max-width:1100px;padding-left:24px;padding-right:24px}
-html.dk .slide-page :is(#sugarcane-addons-list,#sugarcane-store-list){display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;align-content:start}
-html.dk .slide-page :is(#sugarcane-addons-list,#sugarcane-store-list) .addon-card{border-radius:8px}
-html.dk .slide-page :is(#sugarcane-addons-list,#sugarcane-store-list)>:not(.addon-card){grid-column:1/-1}
-html.dk .slide-page .addons-action-btn,html.dk .slide-page .addons-search-box{border-radius:6px}
-html.dk .slide-page:is(#support-page-container,#perks-page-container)>div:not(.iframe-header)>*{max-width:920px;margin-left:auto!important;margin-right:auto!important}
-html.dk .slide-page#support-page-container>div:not(.iframe-header)>div:last-child{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:start;max-width:920px!important}
-html.dk .slide-page#perks-page-container>div:not(.iframe-header)>div:nth-child(2){display:grid!important;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;max-width:920px!important;align-items:stretch}
-html.dk .slide-page#support-page-container>div:not(.iframe-header)>div:last-child>*{margin:0!important}
+/* desktop preferences window: source list + one flat, dense pane */
+html.dk #tab-settings.tab-view{padding:0 24px 24px 248px!important;background:var(--bg-body)!important}
+html.dk #tab-settings::before{content:"";position:fixed;top:0;bottom:0;left:var(--dkw);width:220px;background:color-mix(in srgb,var(--text-secondary) 7%,var(--bg-body));border-right:1px solid var(--separator)}
+html.dk body:has(#tab-settings.active) #dkDots,html.dk body:has(#tab-settings.active) #dkBar{display:none}
+html.dk #tab-settings #dkTabs{position:fixed;left:calc(var(--dkw) + 8px);top:12px;width:204px}
+html.dk #tab-settings #dkTabs button{min-height:28px;border-radius:5px;font-weight:400}
+html.dk #tab-settings #dkTabs button.on{background:color-mix(in srgb,var(--text-secondary) 20%,transparent);color:var(--text-primary);font-weight:600}
+html.dk #tab-settings>*{max-width:640px}
+html.dk #tab-settings>.settings-section-title[data-sec]{font-size:15px;margin:14px 0 8px!important}
+html.dk #tab-settings :is(.setting-group,.settings-group),html.dk .slide-page .settings-group{background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;margin:0 0 12px!important;padding:0}
+html.dk #tab-settings .setting-row,html.dk .slide-page .setting-row{min-height:34px;padding:5px 0!important;font-size:13px;background:none;border-bottom:1px solid var(--separator)}
+html.dk #tab-settings .setting-row[onclick]:hover,html.dk .slide-page .setting-row[onclick]:hover{background:color-mix(in srgb,var(--text-secondary) 10%,transparent)}
+html.dk #tab-settings :is(button,.perks-google-btn){width:auto!important;min-height:28px;border-radius:5px;font-size:12px;padding-top:4px;padding-bottom:4px}
+html.dk .slide-page.slide-open{position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:calc(var(--dkw) + 220px)!important;width:auto!important;height:auto!important;transform:none!important;transition:none!important;z-index:1050;background:var(--bg-body)!important;box-shadow:none}
+html.dk .slide-page .iframe-header{flex-direction:row-reverse;justify-content:flex-end;gap:10px;height:40px;padding:0 24px;background:none;border:0;backdrop-filter:none}
+html.dk .slide-page .iframe-title{position:static;transform:none;margin:0;font-size:15px}
+html.dk .slide-page .close-tool-btn{position:static;transform:none;font-size:0;padding:2px 8px;border:0;background:none;color:var(--text-secondary);cursor:pointer}
+html.dk .slide-page .close-tool-btn::before{content:"\\2039";font-size:20px}
+html.dk .slide-page :is(.page-hero,.ab-hero){display:none!important}
+html.dk .slide-page :is(.ai-page-content,#about-scroll)>*{width:auto;max-width:640px;margin-left:24px!important;margin-right:24px!important}
+html.dk .slide-page .settings-section-title{font-size:12px;margin-top:14px!important;margin-bottom:2px!important}
+html.dk .slide-page :is(.ax-bar,.ax-chips,.ax-foot,#sugarcane-addons-list,#sugarcane-store-list){max-width:720px;margin-left:0;margin-right:0;padding-left:24px;padding-right:24px;text-align:left}
+html.dk .slide-page .ax-bar{padding-top:4px}html.dk .slide-page .addons-search-box{height:30px;border-radius:5px;box-shadow:none;border:1px solid var(--separator)}
+html.dk .slide-page .addons-action-btn{border-radius:5px;padding:5px 10px!important;font-size:12px!important}
+html.dk .slide-page :is(#sugarcane-addons-list,#sugarcane-store-list){display:flex;flex-direction:column;gap:0}
+html.dk .slide-page :is(#sugarcane-addons-list,#sugarcane-store-list) .addon-card{border:0;border-bottom:1px solid var(--separator);border-radius:0;background:none;padding:10px 0}
+html.dk .slide-page:is(#support-page-container,#perks-page-container)>div:not(.iframe-header){text-align:left}
+html.dk .slide-page#support-page-container>div:not(.iframe-header)>div:first-child,html.dk .slide-page#perks-page-container>div:not(.iframe-header)>div:first-child{display:none!important}
+html.dk .slide-page#support-page-container>div:not(.iframe-header)>div:last-child,html.dk .slide-page#perks-page-container>div:not(.iframe-header)>div:nth-child(2){max-width:640px!important;margin:0 24px!important;padding:0!important;display:block!important}
+html.dk .slide-page#support-page-container>div:not(.iframe-header)>div:last-child>*,html.dk .slide-page#perks-page-container>div:not(.iframe-header)>div:nth-child(2)>*,html.dk .slide-page .aimodel-card,html.dk #tab-settings :is(.settings-user-section,.settings-offline-account){margin:0!important;padding:10px 0!important;background:none!important;border:0!important;border-bottom:1px solid var(--separator)!important;border-radius:0!important;box-shadow:none!important}
+html.dk #settingsUserSection,html.dk #settingsUserSection>div{align-items:flex-start!important;text-align:left!important}
+html.dk #settingsUserSection>div>*{margin-left:0!important;margin-right:0!important}
+html.dk #tab-settings .settings-user-section.su-account-card::before,html.dk #tab-settings .settings-user-section.su-account-card::after{display:none}
+html.dk .slide-page#support-page-container button,html.dk .slide-page#support-page-container a.github-button{width:auto!important;padding:5px 14px!important;font-size:12px!important;border-radius:5px!important}
 </style>`));
 const bar=el('<header id="dkBar"><b></b><button type="button">Search documents, tools and commands</button></header>');
 document.body.appendChild(bar);
@@ -605,8 +610,10 @@ document.head.appendChild(el(`<style>
 #dkPanes>.slide-page{position:absolute;box-sizing:border-box;z-index:auto;transform:none;transition:none}
 html.dk [data-ic="tabpage"]{--ic:var(--i-settings)}
 </style>`));
-const pageWatch=new MutationObserver(ms=>ms.forEach(({target:f})=>{const t=open_.find(x=>x.f===f),shown=f.classList.contains('slide-open');
- if(!shown){if(t)close(t)}else if(t)activate(t);else if(on()&&!newTab(f,pageName(f)||'Page','page:'+f.id,'tabpage'))f.classList.remove('slide-open')}));
+const pageWatch=new MutationObserver(ms=>{if(on()&&ms.some(m=>m.target.classList.contains('slide-open'))){if(!$('#tab-settings').classList.contains('active'))$('#nav-settings').click();hide();over.hidden=true}});
+const shutPages=()=>{if(on())document.querySelectorAll('.slide-page.slide-open').forEach(f=>f.classList.remove('slide-open'))};
+new MutationObserver(()=>{if(!$('#tab-settings').classList.contains('active'))shutPages()}).observe($('#tab-settings'),{attributes:true,attributeFilter:['class']});
+$('#dkTabs').addEventListener('click',shutPages);
 document.querySelectorAll('.slide-page').forEach(f=>pageWatch.observe(f,{attributes:true,attributeFilter:['class']}));
 function commit(t,next){tree=next;active=t;open_.forEach(x=>x.last=x===t);show()}
 const preview=(t,next)=>'<svg viewBox="0 0 48 32" aria-hidden="true">'+leaves(next).map(({n,r:[x,y,w,h]})=>
@@ -736,20 +743,19 @@ document.head.appendChild(el(`<style>
 #dkCount:hover{background:color-mix(in srgb,#1976d2 10%,transparent)}#dkCount svg{display:block;width:24px;height:24px;margin:2px}
 #dkOverview{position:fixed;top:0;right:0;bottom:0;left:var(--dkw);z-index:1150;display:flex;flex-direction:column;background:var(--bg-body);color:var(--text-primary)}
 #dkOverview[hidden],html:not(.dk) #dkOverview{display:none}
-#dkOverview header{display:flex;align-items:center;gap:10px;height:52px;flex:none;box-sizing:border-box;padding:env(titlebar-area-height,0px) 16px 0 20px;height:calc(52px + env(titlebar-area-height,0px));border-bottom:1px solid var(--separator);background:var(--bg-card)}
-#dkOverview h2{margin:0 auto 0 0;font-size:15px}
-#dkOverview input,#dkOverview .all{height:30px;box-sizing:border-box;border:1px solid var(--separator);border-radius:6px;background:var(--bg-body);color:inherit;font:inherit;font-size:13px;padding:0 10px}
-#dkOverview input{width:220px}#dkOverview .all{cursor:pointer}#dkOverview .all:disabled{opacity:.4;cursor:default}
-#dkOverview .grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));grid-auto-rows:min-content;gap:18px;padding:22px}
-#dkOverview .card{position:relative;overflow:hidden;border:1px solid var(--separator);border-radius:8px;background:var(--bg-card)}
-#dkOverview .card:hover,#dkOverview .card.on{border-color:#1976d2;box-shadow:0 0 0 1px #1976d2}
-#dkOverview .go{display:flex;width:100%;flex-direction:column;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:12px;font-weight:600;text-align:left;cursor:pointer}
-#dkOverview .go span{box-sizing:border-box;width:100%;padding:9px 40px 9px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-bottom:1px solid var(--separator)}
-#dkOverview .go i{display:flex;align-items:center;justify-content:center;height:140px;background:color-mix(in srgb,var(--text-secondary) 7%,transparent)}
-#dkOverview .go s{width:44px;height:44px;background:var(--text-secondary);-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
-#dkOverview .x,#dkOverview header .done{width:26px;height:26px;padding:5px;border:0;border-radius:6px;background:none;color:var(--text-secondary);cursor:pointer}
-#dkOverview .x{position:absolute;top:4px;right:6px}#dkOverview .x:hover{background:#d93025;color:#fff}
-#dkOverview svg{display:block;width:16px;height:16px}#dkOverview .none{grid-column:1/-1;text-align:center;margin-top:18vh;color:var(--text-secondary)}
+#dkOverview header{display:flex;align-items:center;gap:8px;flex:none;padding:calc(env(titlebar-area-height,0px) + 10px) 16px 10px;border-bottom:1px solid var(--separator)}
+#dkOverview h2{margin:0 auto 0 0;font-size:13px}
+#dkOverview input,#dkOverview .all{height:26px;box-sizing:border-box;border:1px solid var(--separator);border-radius:5px;background:none;color:inherit;font:inherit;font-size:12px;padding:0 9px}
+#dkOverview input{width:200px}#dkOverview .all:disabled{opacity:.4}
+#dkOverview .grid{flex:1;overflow:auto;padding:6px 8px}
+#dkOverview .card{display:flex;align-items:center;border-radius:5px}#dkOverview .card[hidden]{display:none}
+#dkOverview .card:hover{background:color-mix(in srgb,var(--text-secondary) 10%,transparent)}#dkOverview .card.on{background:color-mix(in srgb,#1976d2 16%,transparent)}
+#dkOverview .go{display:flex;flex:1;min-width:0;align-items:center;gap:9px;height:30px;padding:0 10px;border:0;background:none;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:default}
+#dkOverview .go span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dkOverview .go s{flex:none;width:16px;height:16px;background:var(--text-secondary);-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+#dkOverview .x,#dkOverview header .done{width:24px;height:24px;padding:4px;border:0;border-radius:5px;background:none;color:var(--text-secondary);cursor:pointer}
+#dkOverview .x{margin-right:4px}#dkOverview .x:hover{background:#d93025;color:#fff}
+#dkOverview svg{display:block;width:16px;height:16px}#dkOverview .none{text-align:center;margin-top:18vh;font-size:13px;color:var(--text-secondary)}
 html.dk-anim #dkOverview:not([hidden]){animation:dkFade .12s ease-out}
 </style>`));
 const CROSS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -760,7 +766,7 @@ const shut=over.querySelector('.done'),filt=over.querySelector('input'),all=over
 function count(){const n=open_.length;counter.querySelector('text').textContent=n;counter.title=n+(n===1?' open tab':' open tabs');counter.setAttribute('aria-label',counter.title);if(!over.hidden)cards_()}
 function cards_(){over.querySelector('h2').textContent='Tabs ('+open_.length+')';const g=over.querySelector('.grid');g.textContent='';
  if(!open_.length)g.appendChild(el('<p class="none">No open tabs.</p>'));
- open_.forEach(t=>{const c=el('<div class="card"><button type="button" class="go"><span></span><i><s></s></i></button><button type="button" class="x"></button></div>'),[go_,x]=c.querySelectorAll('button');
+ open_.forEach(t=>{const c=el('<div class="card"><button type="button" class="go"><s></s><span></span></button><button type="button" class="x"></button></div>'),[go_,x]=c.querySelectorAll('button');
   c.querySelector('s').style.setProperty('--ic',`var(--i-${t.b.dataset.ic==='tabdoc'?'description':t.b.dataset.ic==='tabpage'?'settings':'apps'})`);
   c.querySelector('span').textContent=go_.title=t.title;go_.onclick=()=>activate(t);
   x.innerHTML=CROSS;x.setAttribute('aria-label','Close '+t.title);x.onclick=()=>close(t);c.classList.toggle('on',t===active);c.hidden=!t.title.toLowerCase().includes(filt.value.trim().toLowerCase());g.appendChild(c)});all.disabled=!open_.length}
