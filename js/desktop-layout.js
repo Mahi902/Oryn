@@ -134,6 +134,7 @@ html.dk .dk-row.sel{background:color-mix(in srgb,var(--dk-ink) 14%,transparent)}
 ['click','resize','blur'].forEach(t=>addEventListener(t,()=>document.querySelector('#dkMenu')?.remove()));
 function bigEmpty(kind,text){const d={search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5M8.5 11h5"/>',doc:'<path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5"/>',tabs:'<path d="M3 8h13v12H3zM7 8V4h14v12h-5"/>'}[kind];
  const b=el(`<div class="dk-empty"><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg><p></p></div>`);b.querySelector('p').textContent=text;return b}
+let previewActs=null; /* the open document's buttons in the preview sidebar */
 let cloud=null,paintN=0; /* set while desktop Recents is listing Google Drive */
 async function paintDocs(){const list=document.querySelector('#tab-home .dk-list,#dkRec .dk-list'),turn=++paintN,all=cloud?(cloud.docs||[]).slice():await docs();if(turn!==paintN)return;if(!cloud)all.forEach(d=>d.size=size(d));
  const v=sortVal[sortKey];all.sort((a,b)=>(v(a)>v(b)?1:v(a)<v(b)?-1:0)*sortDir);
@@ -146,7 +147,7 @@ async function paintDocs(){const list=document.querySelector('#tab-home .dk-list
  list.appendChild(head);
  all.forEach(d=>{const r=el(`<button class="dk-row"><span>${esc(d.title||'Untitled')}</span><span>${date(d.modified)}</span><span>${kb(d.size)}</span></button>`);
   r.dataset.id=d.id;r.classList.toggle('pinned',pinned.has(d.id));r.onclick=()=>pick_(r,d);r.ondblclick=()=>{document.querySelector('#dkMenu')?.remove();openDoc(d.id,d.title,d.live)};
-  r.oncontextmenu=e=>{e.preventDefault();pick_(r,d)};
+  r.oncontextmenu=e=>e.preventDefault();
   r.onkeydown=e=>{const n=e.key==='ArrowDown'?r.nextElementSibling:e.key==='ArrowUp'?r.previousElementSibling:null;if(n&&!n.classList.contains('dk-head')){e.preventDefault();n.focus()}};
   list.appendChild(r)})}
 
@@ -574,7 +575,7 @@ function render(){clearInterval(wait);let n=0;wait=setInterval(()=>{const w=fram
 function pick_(r,d){dlist.querySelector('.sel')?.classList.remove('sel');r.classList.add('sel');
  upEnd();shownDoc=d;prev.hidden=false;prev.querySelector('b').textContent=d.title||'Untitled';
  prev.querySelector('dl').innerHTML=details(d).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
- ensureFrame();
+ ensureFrame();previewActs?.(d);
  if(!d.live||d.data)return render();
  clearInterval(wait);const w=$('#recents-frame')?.contentWindow;
  w?.driveGetContent(d.id).then(t=>{if(!t)return;d.data=t;if(shownDoc===d)pick_(dlist.querySelector('.sel')||r,d)}).catch(()=>{})}
@@ -585,7 +586,7 @@ prev.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retur
 addEventListener('message',e=>{if(e.origin===location.origin&&frame&&e.source===frame.contentWindow&&e.data?.scZoom)level.textContent=e.data.scZoom+'%'});
 /* shown only while a document is selected: a click or tap anywhere else (not a scroll), or Esc, puts it away */
 const dismiss=()=>{upEnd();prev.hidden=true;shownDoc=null;clearInterval(wait);dlist.querySelector('.sel')?.classList.remove('sel')};
-document.addEventListener('click',e=>{if(!prev.hidden&&!e.target.closest('#dkPrev,[data-id],#dkSeg'))dismiss()},true);
+document.addEventListener('click',e=>{if(!prev.hidden&&!e.target.closest('#dkPrev,[data-id],#dkSeg,#dkDlg'))dismiss()},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!prev.hidden)dismiss()});
 /* upload: the same sidebar takes a .scd file or a link, previews it, and saves it only on Open */
 document.head.appendChild(el(`<style>
@@ -1189,7 +1190,7 @@ const back=el('<button type="button" id="dkRecBack" title="Back to this device" 
 new MutationObserver(place).observe(tab,{attributes:true,attributeFilter:['class']});
 new MutationObserver(place).observe(document.documentElement,{attributes:true,attributeFilter:['class']});place();
 /* the editor's functions, once its frame has loaded */
-const engine=()=>new Promise((res,rej)=>{let n=0;const t=setInterval(()=>{const w=$('#recents-frame')?.contentWindow;
+const engine=()=>new Promise((res,rej)=>{let n=0;const t=setInterval(()=>{const f=$('#recents-frame');if(f&&f.getAttribute('src')==='about:blank')f.src='sceditor.html#recentsl';const w=f?.contentWindow;
  if(w&&w.dbRename&&w.document.readyState==='complete'){clearInterval(t);res(w)}else if(++n>60){clearInterval(t);rej(new Error('The document store did not load.'))}},200)});
 const run=async fn=>{try{await fn(await engine());await paintDocs()}catch(e){alert(e.message)}};
 /* Google Drive, listed in this same screen using the editor's own Drive code */
@@ -1200,10 +1201,10 @@ async function showDrive(yes){dismiss();q.value='';cloud=yes?{note:'Loading Goog
  catch(e){mine.note='Could not load Google Drive. Check your connection and try again.'}
  if(cloud===mine)paintDocs()}
 const drop=d=>{if(cloud?.docs)cloud.docs=cloud.docs.filter(x=>x.id!==d.id)};
-const cloudMenu=d=>[['Open',()=>openDoc(d.id,d.title,true)],['Move to this device',()=>run(async w=>{await w.moveDocToLocal(d.id);if(!w.eval('_liveDocsList').some(x=>x.id===d.id))drop(d)})],
+const cloudMenu=d=>[['Move to this device',()=>run(async w=>{await w.moveDocToLocal(d.id);if(!w.eval('_liveDocsList').some(x=>x.id===d.id))drop(d)})],
  ['Delete from Drive',()=>modal('Delete',[note(`Delete “${d.title}” from Google Drive permanently?`)],[['Delete',()=>{dlg.close();dismiss();run(async w=>{await w.driveUnliveDoc(d.id,true);drop(d)})}]])]];
 const pins=()=>new Set(JSON.parse(localStorage.getItem('sc_pinned')||'[]'));
-const pin=id=>{const p=pins();p.has(id)?p.delete(id):p.add(id);localStorage.setItem('sc_pinned',JSON.stringify([...p]));paintDocs()};
+const pin=id=>{const p=pins();p.has(id)?p.delete(id):p.add(id);localStorage.setItem('sc_pinned',JSON.stringify([...p]));return paintDocs()};
 const save=d=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([d.data],{type:'application/json'}));a.download=(d.title||'Untitled').replace(/[\\/:*?"<>|]/g,'-')+'.scd';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
 const shut=()=>$('#dkSort')?.remove();
 function menu(x,y,items){shut();const m=el('<div id="dkSort" role="menu"></div>');items.forEach(([label,fn,sel])=>{const b=el(`<button type="button" role="menuitem"${sel?' aria-current="true"':''}>${esc(label)}</button>`);b.onclick=()=>{shut();fn()};m.appendChild(b)});
@@ -1214,20 +1215,19 @@ document.body.appendChild(dlg);dlg.querySelector('.h button').onclick=()=>dlg.cl
 function modal(title,content,buttons){dlg.querySelector('h2').textContent=title;body.replaceChildren(...content);foot.replaceChildren(...buttons.map(([label,fn])=>{const b=el(`<button type="button">${label}</button>`);b.onclick=fn;return b}));if(!dlg.open)dlg.showModal()}
 const note=t=>el(`<p>${esc(t)}</p>`);
 function rename(d){const i=el('<input type="text" aria-label="Document name">');i.value=d.title||'Untitled Document';
- const ok=()=>{dlg.close();run(async w=>w.dbRename(d.id,await w.makeUniqueTitle(i.value.trim()||'Untitled Document',d.id)))};
+ const ok=()=>{dlg.close();dismiss();run(async w=>w.dbRename(d.id,await w.makeUniqueTitle(i.value.trim()||'Untitled Document',d.id)))};
  i.onkeydown=e=>{if(e.key==='Enter')ok()};modal('Rename',[i],[['Rename',ok]]);i.select()}
 function remove(list){const p=pins(),free=list.filter(d=>!p.has(d.id));if(!free.length)return modal('Delete',[note('Unpin a document before deleting it.')],[]);
  modal('Delete',[note(`Move ${free.length===1?'“'+(free[0].title||'Untitled')+'”':free.length+' documents'} to the Recycle Bin?`)],[['Move to bin',()=>{dlg.close();dismiss();run(async w=>{for(const d of free)await w.dbDelete(d.id)})}]])}
 async function bin(){let w;try{w=await engine()}catch(e){return alert(e.message)}const all=(await w.dbGetBin()).sort((a,b)=>b.deletedAt-a.deletedAt);
  modal('Recycle bin',all.length?all.map(d=>{const r=el(`<div class="r"><span>${esc(d.title||'Untitled')}</span><button type="button">Restore</button><button type="button">Delete forever</button></div>`),[a,b]=r.querySelectorAll('button');
   a.onclick=async()=>{await w.dbRestoreFromBin(d.id);paintDocs();bin()};b.onclick=async()=>{if(b.dataset.sure){await w.dbPermanentDelete(d.id);bin()}else{b.dataset.sure=1;b.textContent='Click again to delete'}};return r}):[bigEmpty('doc','The recycle bin is empty.')],[])}
-async function several(){const all=await docs(),rows=all.map(d=>el(`<label class="r"><input type="checkbox"><span>${esc(d.title||'Untitled')}</span></label>`)),picked=()=>all.filter((d,i)=>rows[i].firstChild.checked);
- modal('Select documents',rows,[['Select all',()=>rows.forEach(r=>r.firstChild.checked=true)],['Export .scd',()=>picked().forEach(save)],['Delete',()=>{const s=picked();if(s.length)remove(s)}]])}
 tools.onclick=e=>{e.stopPropagation();if($('#dkSort'))return shut();const r=tools.getBoundingClientRect();
  const by=(label,k,dir)=>[label,()=>{sortKey=k;sortDir=dir;paintDocs()},sortKey===k];
- menu(r.right-210,r.bottom+6,[by('Last opened','used',-1),by('Last modified','modified',-1),by('Name','title',1),by('Size','size',-1),...(cloud?[['Documents on this device',()=>showDrive(false)]]:[['Select documents…',several],['Recycle bin',bin]]),...(!cloud&&signedIn()&&tab.classList.contains('active')?[['Google Drive documents',()=>showDrive(true)]]:[])])};
-dlist.addEventListener('contextmenu',async e=>{const r=e.target.closest('[data-id]');if(!r)return;e.preventDefault();const x=e.clientX,y=e.clientY,d=(cloud?cloud.docs||[]:await docs()).find(d=>String(d.id)===r.dataset.id);if(!d)return;
- menu(x,y,d.live?cloudMenu(d):[['Open',()=>openDoc(d.id,d.title)],['Rename',()=>rename(d)],[pins().has(d.id)?'Unpin':'Pin to top',()=>pin(d.id)],['Export .scd',()=>save(d)],['Delete',()=>remove([d])]])});
+ menu(r.right-210,r.bottom+6,[by('Last opened','used',-1),by('Last modified','modified',-1),by('Name','title',1),by('Size','size',-1),...(cloud?[['Documents on this device',()=>showDrive(false)]]:[['Recycle bin',bin]]),...(!cloud&&signedIn()&&tab.classList.contains('active')?[['Google Drive documents',()=>showDrive(true)]]:[])])};
+const acts=el('<div id="dkActs"></div>');$('#dkPrev .go').after(acts);
+previewActs=d=>{const list=d.live?cloudMenu(d):[['Rename',()=>rename(d)],[pins().has(d.id)?'Unpin':'Pin to top',()=>pin(d.id).then(()=>{dlist.querySelector(`[data-id="${d.id}"]`)?.classList.add('sel');previewActs(d)})],['Export .scd',()=>save(d)],['Delete',()=>remove([d])]];
+ acts.replaceChildren(...list.map(([label,fn])=>{const b=el(`<button type="button">${label}</button>`);b.onclick=fn;return b}))};
 document.addEventListener('click',e=>{if(!e.target.closest('#dkSort'))shut()},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')shut()});
 const R='html.dk #tab-recents#tab-recents';
@@ -1235,6 +1235,8 @@ document.head.appendChild(el(`<style>
 ${R}{padding:40px 60px 32px!important;overflow:auto!important}
 html.dk #tab-recents #recents-loader{display:none}
 html.dk #tab-recents>iframe{position:absolute;left:0;top:0;width:100%!important;height:100%!important;visibility:hidden;pointer-events:none}
+#dkActs{display:grid;grid-template-columns:1fr 1fr;gap:6px}#dkPrev.pick #dkActs{display:none}
+#dkPrev #dkActs button{padding:8px;border-radius:12px;background:var(--ui-chip);color:var(--text-primary);font-weight:500;font-size:13px}
 #dkRecBack{margin-right:-6px;width:36px;height:36px;border:0;border-radius:12px;background:var(--ui-chip);color:var(--text-primary);font-size:22px;cursor:pointer}
 #dkRecBack[hidden]{display:none}
 #dkRecBack+h3{margin-right:auto!important}
