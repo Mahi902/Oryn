@@ -130,10 +130,12 @@ document.head.appendChild(el(`<style>
 html.dk .dk-row.sel{background:color-mix(in srgb,var(--dk-ink) 14%,transparent)}
 </style>`));
 ['click','resize','blur'].forEach(t=>addEventListener(t,()=>document.querySelector('#dkMenu')?.remove()));
+function bigEmpty(kind,text){const d={search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5M8.5 11h5"/>',doc:'<path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5"/>',tabs:'<path d="M3 8h13v12H3zM7 8V4h14v12h-5"/>'}[kind];
+ const b=el(`<div class="dk-empty"><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg><p></p></div>`);b.querySelector('p').textContent=text;return b}
 async function paintDocs(){const list=home.querySelector('.dk-list'),all=await docs();all.forEach(d=>d.size=size(d));
  const v=sortVal[sortKey];all.sort((a,b)=>(v(a)>v(b)?1:v(a)<v(b)?-1:0)*sortDir);
  list.innerHTML='';
- if(!all.length){list.innerHTML='<p style="padding:0 18px">No documents yet. Create one above.</p>';return}
+ if(!all.length){list.appendChild(bigEmpty('doc','No documents yet. Create one above.'));return}
  const head=el('<div class="dk-row dk-head"></div>');
  [['title','Name'],['modified','Modified'],['size','Size']].forEach(([k,t])=>{const h=el(`<button>${t}${sortKey===k?(sortDir>0?' ↑':' ↓'):''}</button>`);
   h.onclick=()=>{sortDir=sortKey===k?-sortDir:(k==='title'?1:-1);sortKey=k;paintDocs()};head.appendChild(h)});
@@ -218,7 +220,9 @@ const sf=el('<div id="dkSetFind"><input type="search" placeholder="Search settin
 /* a search looks through every category */
 sq.oninput=()=>{const v=sq.value.trim().toLowerCase();pick(cur);
  set.querySelectorAll('.setting-row').forEach(r=>r.classList.toggle('dk-miss',!!v&&!(r.querySelector('.setting-label')?.textContent||'').toLowerCase().includes(v)));
- if(v){let sec;[...set.children].forEach(c=>{if(c.dataset.sec)sec=c;if(!sec||c===tabs||c===sf)return;const hit=c.matches('.settings-group')&&c.querySelector('.setting-row:not(.dk-miss)');c.classList.toggle('dk-off',!hit);if(hit)sec.classList.remove('dk-off')})}};
+ if(v){let sec;[...set.children].forEach(c=>{if(c.dataset.sec)sec=c;if(!sec||c===tabs||c===sf)return;const hit=c.matches('.settings-group:not(.dk-inrow),.dkEd')&&[...c.querySelectorAll('.setting-row:not(.dk-miss):not(.dk-inrow)')].some(r=>r.style.display!=='none');c.classList.toggle('dk-off',!hit);if(hit)sec.classList.remove('dk-off')})}
+ set.querySelector(':scope>.dk-empty')?.remove();
+ if(v&&![...set.querySelectorAll(':scope>:is(.settings-group,.dkEd)')].some(c=>!c.classList.contains('dk-off'))){[...set.children].forEach(c=>{if(c.dataset.sec)c.classList.add('dk-off')});set.appendChild(bigEmpty('search','No settings match your search'))}};
 tabs.addEventListener('click',()=>{sq.value='';sq.oninput()});
 document.head.appendChild(el('<style>html.dk .dk-miss{display:none!important}</style>'));
 /* Layout preference row */
@@ -486,7 +490,9 @@ html.dk .dk-row:not(.dk-head)>:first-child::before{color:var(--dk-ink)}
 const h3=home.querySelectorAll('h3')[1],findRow=el('<div id="dkFind"><input type="search" placeholder="Search your documents" aria-label="Search your documents"></div>');
 h3.style.margin='0';h3.before(findRow);findRow.prepend(h3);
 const q=findRow.querySelector('input'),dlist=home.querySelector('.dk-list');
-const filter=()=>{const v=q.value.trim().toLowerCase();dlist.querySelectorAll('.dk-row:not(.dk-head)').forEach(r=>r.style.display=r.firstChild.textContent.toLowerCase().includes(v)?'':'none')};
+const filter=()=>{const v=q.value.trim().toLowerCase();dlist.querySelectorAll('.dk-row:not(.dk-head)').forEach(r=>r.style.display=r.firstChild.textContent.toLowerCase().includes(v)?'':'none');
+ const rows=[...dlist.querySelectorAll('.dk-row:not(.dk-head)')],none=!!v&&!rows.some(r=>r.style.display!=='none');dlist.style.display=none?'none':'';
+ let e=dlist.parentNode.querySelector(':scope>.dk-empty');if(none&&!e)dlist.after(bigEmpty('search','No documents match your search'));else if(!none)e?.remove()};
 q.addEventListener('input',filter);new MutationObserver(filter).observe(dlist,{childList:true});
 /* Home: list/grid switch and a preview drawn by the editor itself, in the editor's control style */
 document.head.appendChild(el(`<style>
@@ -828,11 +834,11 @@ home.appendChild(counter);document.body.appendChild(over);
 const shut=over.querySelector('.done'),filt=over.querySelector('input'),all=over.querySelector('.all');shut.innerHTML=CROSS;shut.setAttribute('aria-label','Close tabs page');shut.onclick=()=>{over.hidden=true;counter.focus()};
 function count(){const n=open_.length;counter.querySelector('text').textContent=n;counter.title=n+(n===1?' open tab':' open tabs');counter.setAttribute('aria-label',counter.title);if(!over.hidden)cards_()}
 function cards_(){over.querySelector('h2').textContent='Tabs ('+open_.length+')';const g=over.querySelector('.grid');g.textContent='';g.classList.toggle('list',localStorage.getItem('view_mode')==='list');
- if(!open_.length)g.appendChild(el('<p class="none">No open tabs.</p>'));
+ if(!open_.length)g.appendChild(bigEmpty('tabs','No open tabs'));
  open_.forEach(t=>{const c=el('<div class="card"><button type="button" class="go"><i><s></s></i><span></span></button><button type="button" class="x"></button></div>'),[go_,x]=c.querySelectorAll('button');
   c.querySelector('s').style.setProperty('--ic',`var(--i-${t.b.dataset.ic==='tabdoc'?'description':t.b.dataset.ic==='tabpage'?'settings':'apps'})`);
   c.querySelector('span').textContent=go_.title=t.title;go_.onclick=()=>activate(t);
-  x.innerHTML=CROSS;x.setAttribute('aria-label','Close '+t.title);x.onclick=()=>close(t);c.classList.toggle('on',t===active);c.hidden=!t.title.toLowerCase().includes(filt.value.trim().toLowerCase());g.appendChild(c)});all.disabled=!open_.length}
+  x.innerHTML=CROSS;x.setAttribute('aria-label','Close '+t.title);x.onclick=()=>close(t);c.classList.toggle('on',t===active);c.hidden=!t.title.toLowerCase().includes(filt.value.trim().toLowerCase());g.appendChild(c)});if(open_.length&&![...g.querySelectorAll('.card')].some(c=>!c.hidden))g.appendChild(bigEmpty('search','No tabs match your filter'));all.disabled=!open_.length}
 filt.oninput=cards_;all.onclick=()=>[...open_].forEach(t=>close(t));
 counter.onclick=()=>{if(locked())return;filt.value='';over.hidden=false;cards_();shut.focus()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!over.hidden&&!$('#dkCmd[open]'))over.hidden=true});
@@ -937,6 +943,18 @@ html.dk .dkEd .setting-row{cursor:default}
 html.dk .dkEd-ctl{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px;margin-left:auto}
 </style>`));
 edDraw();
+/* Support Oryn: four identical buttons standing in for the differently styled originals */
+const supGo=[0,()=>window.open('https://github.com/mahi902/Oryn','_blank'),0,0];
+document.querySelectorAll('#support-page-container>div:not(.iframe-header)>div:last-child>*').forEach((card,i)=>{const b=el('<button type="button" class="dk-sup dk-only"></button>');b.textContent=['Share Oryn','Star','Leave a Review','Write a Review'][i];
+ b.onclick=()=>supGo[i]?supGo[i]():card.querySelector(':scope>:not(:first-child):not(.dk-sup) :is(button,a),:scope>:is(button,a):not(.dk-sup)')?.click();card.appendChild(b)});
+document.head.appendChild(el(`<style>
+html:not(.dk) .dk-sup{display:none}
+html.dk #support-page-container>div:not(.iframe-header)>div:last-child>*>:not(:first-child):not(.dk-sup){display:none!important}
+html.dk #support-page-container.slide-page button.dk-sup.dk-sup.dk-sup.dk-sup{width:140px!important;height:32px!important;min-height:32px!important;flex:none;padding:0!important;border:0!important;border-radius:8px!important;background:#4b5563!important;color:#fff!important;font:inherit;font-size:12px!important;font-weight:600;cursor:pointer}
+.dk-empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:12px;padding:56px 20px;color:var(--text-secondary);text-align:center}
+.dk-empty svg,#dkOverview .dk-empty svg{width:120px;height:120px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;opacity:.4}
+.dk-empty p{margin:0;font-size:14px}
+</style>`));
 const foot=el('<div id="dkFoot"></div>'),resetBox=$('#resetHold').closest('#tab-settings>*');
 resetBox.before(foot);foot.append(resetBox,$('#about-app-version'));[...foot.children].forEach(c=>c.classList.remove('dk-off'));
 document.head.appendChild(el(`<style>
