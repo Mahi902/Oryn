@@ -516,6 +516,8 @@ html.dk .dk-row:not(.dk-head)>:first-child::before{color:var(--dk-ink)}
 const h3=home.querySelectorAll('h3')[1],findRow=el('<div id="dkFind"><input type="search" placeholder="Search your documents" aria-label="Search your documents"></div>');
 h3.style.margin='0';h3.before(findRow);findRow.prepend(h3);
 const q=findRow.querySelector('input'),dlist=home.querySelector('.dk-list');
+/* the fade under the row shows only while it is stuck to the top */
+$('#tab-home').addEventListener('scroll',e=>findRow.classList.toggle('stuck',findRow.getBoundingClientRect().top<=e.currentTarget.getBoundingClientRect().top+1),{passive:true});
 const filter=()=>{const v=q.value.trim().toLowerCase();dlist.querySelectorAll('.dk-row:not(.dk-head)').forEach(r=>r.style.display=r.firstChild.textContent.toLowerCase().includes(v)?'':'none');
  const rows=[...dlist.querySelectorAll('.dk-row:not(.dk-head)')],none=!!v&&!rows.some(r=>r.style.display!=='none');dlist.style.display=none?'none':'';
  let e=dlist.parentNode.querySelector(':scope>.dk-empty');if(none&&!e)dlist.after(bigEmpty('search','No documents match your search'));else if(!none)e?.remove()};
@@ -528,6 +530,8 @@ html.dk #dkHome{max-width:1200px}
 html.dk:has(#tab-home.active #dkPrev:not([hidden])) #dkCount{right:380px}}
 html.dk #dkFind{margin:28px 0 16px;flex-wrap:wrap;row-gap:12px}
 html.dk #tab-home #dkFind{position:sticky;top:-32px;z-index:20;margin:16px 0 4px;padding:12px 0;background:var(--bg-body)}
+html.dk #tab-home #dkFind::after{content:"";position:absolute;top:100%;left:0;right:0;height:36px;pointer-events:none;background:linear-gradient(var(--bg-body),transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);-webkit-mask-image:linear-gradient(#000 30%,transparent);mask-image:linear-gradient(#000 30%,transparent);opacity:0;transition:opacity .2s}
+html.dk #tab-home #dkFind.stuck::after{opacity:1}
 #dkPrev .z{display:flex;align-items:center;gap:6px}#dkPrev .z b{flex:1;min-width:0}
 #dkPrev dl{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 8px;margin:0;padding:8px 10px;border-radius:14px;background:var(--ui-chip)}
 #dkPrev dt{font-size:10px;color:var(--text-secondary)}#dkPrev dd{margin:0;font-size:11px;font-weight:600}
