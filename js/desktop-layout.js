@@ -107,14 +107,14 @@ function docs(){return new Promise(res=>{const q=indexedDB.open('SCEditorDB');
  q.onsuccess=()=>{const db=q.result;if(!db.objectStoreNames.contains('documents')){db.close();return res([])}
   const r=db.transaction('documents').objectStore('documents').getAll();r.onsuccess=()=>{db.close();res(r.result)};r.onerror=()=>{db.close();res([])}}})}
 const date=t=>t?new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'—';
-function openDoc(id,title){
+function openDoc(id,title,live){
   /* also finds a tab whose editor has this document open, e.g. a new one saved since */
-  const had=open_.find(x=>{if(x.key==='doc:'+id)return true;try{return x.f.contentWindow.eval('_currentDocId')===id}catch(e){return false}});if(had){activate(had);return}
+  const had=open_.find(x=>{if(x.key==='doc:'+id)return true;try{return x.f.contentWindow.eval(live?'_currentDocDriveId':'_currentDocId')===id}catch(e){return false}});if(had){activate(had);return}
   if(open_.length>=MAX){alert('You have '+MAX+' tabs open. Delete one first.');return}
   want={id,title:title||'Untitled'};openTool('https://mahi902.github.io/Oryn/sceditor.html','Editor');want=null;
   const f=open_.find(x=>x.key==='doc:'+id)?.f;if(!f)return;
   let n=0;const iv=setInterval(()=>{const w=f.contentWindow;
-   try{if(w&&w.recOpenDoc&&w.document.readyState==='complete'){clearInterval(iv);setTimeout(()=>w.recOpenDoc(id),500)}}catch(e){}
+   try{if(w&&w.recOpenDoc&&w.document.readyState==='complete'&&(!live||w.eval('_googleUser'))){clearInterval(iv);setTimeout(()=>live?w.recOpenLiveDoc(id):w.recOpenDoc(id),500)}}catch(e){}
    if(++n>60||!f.isConnected)clearInterval(iv)},250)}
 const size=d=>{let n=0;try{n=new Blob([JSON.stringify(d.data||'')]).size}catch(e){}return n};
 const kb=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.ceil(n/1024)+' KB';
@@ -134,17 +134,18 @@ html.dk .dk-row.sel{background:color-mix(in srgb,var(--dk-ink) 14%,transparent)}
 ['click','resize','blur'].forEach(t=>addEventListener(t,()=>document.querySelector('#dkMenu')?.remove()));
 function bigEmpty(kind,text){const d={search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5M8.5 11h5"/>',doc:'<path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5"/>',tabs:'<path d="M3 8h13v12H3zM7 8V4h14v12h-5"/>'}[kind];
  const b=el(`<div class="dk-empty"><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg><p></p></div>`);b.querySelector('p').textContent=text;return b}
-async function paintDocs(){const list=document.querySelector('#tab-home .dk-list,#dkRec .dk-list'),all=await docs();all.forEach(d=>d.size=size(d));
+let cloud=null,paintN=0; /* set while desktop Recents is listing Google Drive */
+async function paintDocs(){const list=document.querySelector('#tab-home .dk-list,#dkRec .dk-list'),turn=++paintN,all=cloud?(cloud.docs||[]).slice():await docs();if(turn!==paintN)return;if(!cloud)all.forEach(d=>d.size=size(d));
  const v=sortVal[sortKey];all.sort((a,b)=>(v(a)>v(b)?1:v(a)<v(b)?-1:0)*sortDir);
  const pinned=new Set(JSON.parse(localStorage.getItem('sc_pinned')||'[]'));all.sort((a,b)=>pinned.has(b.id)-pinned.has(a.id));
  list.innerHTML='';
- if(!all.length){list.appendChild(bigEmpty('doc','No documents yet. Create one above.'));return}
+ if(!all.length){list.appendChild(bigEmpty('doc',cloud?cloud.note||'No Google Drive documents yet.':'No documents yet. Create one above.'));return}
  const head=el('<div class="dk-row dk-head"></div>');
  [['title','Name'],['modified','Modified'],['size','Size']].forEach(([k,t])=>{const h=el(`<button>${t}${sortKey===k?(sortDir>0?' ↑':' ↓'):''}</button>`);
   h.onclick=()=>{sortDir=sortKey===k?-sortDir:(k==='title'?1:-1);sortKey=k;paintDocs()};head.appendChild(h)});
  list.appendChild(head);
  all.forEach(d=>{const r=el(`<button class="dk-row"><span>${esc(d.title||'Untitled')}</span><span>${date(d.modified)}</span><span>${kb(d.size)}</span></button>`);
-  r.dataset.id=d.id;r.classList.toggle('pinned',pinned.has(d.id));r.onclick=()=>pick_(r,d);r.ondblclick=()=>{document.querySelector('#dkMenu')?.remove();openDoc(d.id,d.title)};
+  r.dataset.id=d.id;r.classList.toggle('pinned',pinned.has(d.id));r.onclick=()=>pick_(r,d);r.ondblclick=()=>{document.querySelector('#dkMenu')?.remove();openDoc(d.id,d.title,d.live)};
   r.oncontextmenu=e=>{e.preventDefault();pick_(r,d)};
   r.onkeydown=e=>{const n=e.key==='ArrowDown'?r.nextElementSibling:e.key==='ArrowUp'?r.previousElementSibling:null;if(n&&!n.classList.contains('dk-head')){e.preventDefault();n.focus()}};
   list.appendChild(r)})}
@@ -566,19 +567,21 @@ new MutationObserver(paintView).observe($('#display-view-mode'),{childList:true,
 let frame=null,shownDoc=null,wait=0;
 function details(d){let pages=[];try{const j=typeof d.data==='string'?JSON.parse(d.data):d.data;pages=(j&&j.pages)||[]}catch(e){}
  const words=pages.reduce((n,h)=>n+(new DOMParser().parseFromString(String(h).replace(/</g,' <'),'text/html').body.textContent||'').split(/\s+/).filter(Boolean).length,0);
- return [['Modified',date(d.modified)],['Created',date(d.created||d.modified)],['Last opened',date(d.lastOpened)],['Size',kb(size(d))],['Pages',pages.length||1],['Words',words],['Location','This device']]}
+ return [['Modified',date(d.modified)],['Created',date(d.created||d.modified)],['Last opened',date(d.lastOpened)],['Size',kb(d.live?d.size:size(d))],['Pages',pages.length||1],['Words',words],['Location',d.live?'Google Drive':'This device']]}
 function ensureFrame(){if(!frame){frame=el('<iframe title="Document preview" tabindex="-1" src="sceditor.html#preview"></iframe>');prev.querySelector('dl').before(frame)}}
 function render(){clearInterval(wait);let n=0;wait=setInterval(()=>{const w=frame.contentWindow;
- if(w&&w.scPreview&&w.document.readyState==='complete'){clearInterval(wait);w.scPreview(up||shownDoc.id,getComputedStyle(prev).backgroundColor)}else if(++n>80)clearInterval(wait)},250)}
+ if(w&&w.scPreview&&w.document.readyState==='complete'){clearInterval(wait);w.scPreview(up||(shownDoc.live?shownDoc:shownDoc.id),getComputedStyle(prev).backgroundColor)}else if(++n>80)clearInterval(wait)},250)}
 function pick_(r,d){dlist.querySelector('.sel')?.classList.remove('sel');r.classList.add('sel');
  upEnd();shownDoc=d;prev.hidden=false;prev.querySelector('b').textContent=d.title||'Untitled';
  prev.querySelector('dl').innerHTML=details(d).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
- if(!frame){frame=el('<iframe title="Document preview" tabindex="-1" src="sceditor.html#preview"></iframe>');prev.querySelector('dl').before(frame)}
- render()}
+ ensureFrame();
+ if(!d.live||d.data)return render();
+ clearInterval(wait);const w=$('#recents-frame')?.contentWindow;
+ w?.driveGetContent(d.id).then(t=>{if(!t)return;d.data=t;if(shownDoc===d)pick_(dlist.querySelector('.sel')||r,d)}).catch(()=>{})}
 const level=prev.querySelector('[data-z="0"]');
 prev.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.z){const p=frame?.contentWindow.scZoom?.(+b.dataset.z);if(p)level.textContent=p+'%'}
- else if(b.classList.contains('go')){if(up)openUpload();else if(shownDoc&&!locked())openDoc(shownDoc.id,shownDoc.title)}});
+ else if(b.classList.contains('go')){if(up)openUpload();else if(shownDoc&&!locked())openDoc(shownDoc.id,shownDoc.title,shownDoc.live)}});
 addEventListener('message',e=>{if(e.origin===location.origin&&frame&&e.source===frame.contentWindow&&e.data?.scZoom)level.textContent=e.data.scZoom+'%'});
 /* shown only while a document is selected: a click or tap anywhere else (not a scroll), or Esc, puts it away */
 const dismiss=()=>{upEnd();prev.hidden=true;shownDoc=null;clearInterval(wait);dlist.querySelector('.sel')?.classList.remove('sel')};
@@ -1180,14 +1183,25 @@ ${T} .qt-conv-grid svg{filter:grayscale(1)}
 const heading=h3.textContent,homeSpot=document.createComment('split');split.before(homeSpot);
 const tools=el('<button type="button" id="dkRecMore" title="Sort and manage" aria-label="Sort and manage"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button>');
 right.append(tools);
-const place=()=>{const rec=on()&&tab.classList.contains('active');if(rec===(split.parentNode===wrap))return;dismiss();q.value='';filter();tab.classList.remove('drive');
+const place=()=>{const rec=on()&&tab.classList.contains('active');if(rec===(split.parentNode===wrap))return;dismiss();q.value='';filter();cloud=null;back.hidden=true;
  if(rec)wrap.appendChild(split);else homeSpot.after(split);h3.textContent=rec?'Recents':heading;paintDocs()};
+const back=el('<button type="button" id="dkRecBack" title="Back to this device" aria-label="Back to this device" hidden>‹</button>');h3.before(back);back.onclick=()=>showDrive(false);
 new MutationObserver(place).observe(tab,{attributes:true,attributeFilter:['class']});
 new MutationObserver(place).observe(document.documentElement,{attributes:true,attributeFilter:['class']});place();
 /* the editor's functions, once its frame has loaded */
 const engine=()=>new Promise((res,rej)=>{let n=0;const t=setInterval(()=>{const w=$('#recents-frame')?.contentWindow;
  if(w&&w.dbRename&&w.document.readyState==='complete'){clearInterval(t);res(w)}else if(++n>60){clearInterval(t);rej(new Error('The document store did not load.'))}},200)});
 const run=async fn=>{try{await fn(await engine());await paintDocs()}catch(e){alert(e.message)}};
+/* Google Drive, listed in this same screen using the editor's own Drive code */
+async function showDrive(yes){dismiss();q.value='';cloud=yes?{note:'Loading Google Drive documents…'}:null;back.hidden=!yes;h3.textContent=yes?'Google Drive':'Recents';const mine=cloud;await paintDocs();if(!yes)return;
+ try{const w=await engine();for(let n=0;n<75&&!w.eval('_googleUser');n++)await new Promise(r=>setTimeout(r,200));
+  w.eval('_driveLoaded=false');await w.driveFetchAll(true);if(!w.eval('_driveLoaded'))throw 0;
+  mine.docs=w.eval('_liveDocsList').map(d=>({...d,live:true}));mine.note=''}
+ catch(e){mine.note='Could not load Google Drive. Check your connection and try again.'}
+ if(cloud===mine)paintDocs()}
+const drop=d=>{if(cloud?.docs)cloud.docs=cloud.docs.filter(x=>x.id!==d.id)};
+const cloudMenu=d=>[['Open',()=>openDoc(d.id,d.title,true)],['Move to this device',()=>run(async w=>{await w.moveDocToLocal(d.id);if(!w.eval('_liveDocsList').some(x=>x.id===d.id))drop(d)})],
+ ['Delete from Drive',()=>modal('Delete',[note(`Delete “${d.title}” from Google Drive permanently?`)],[['Delete',()=>{dlg.close();dismiss();run(async w=>{await w.driveUnliveDoc(d.id,true);drop(d)})}]])]];
 const pins=()=>new Set(JSON.parse(localStorage.getItem('sc_pinned')||'[]'));
 const pin=id=>{const p=pins();p.has(id)?p.delete(id):p.add(id);localStorage.setItem('sc_pinned',JSON.stringify([...p]));paintDocs()};
 const save=d=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([d.data],{type:'application/json'}));a.download=(d.title||'Untitled').replace(/[\\/:*?"<>|]/g,'-')+'.scd';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
@@ -1211,9 +1225,9 @@ async function several(){const all=await docs(),rows=all.map(d=>el(`<label class
  modal('Select documents',rows,[['Select all',()=>rows.forEach(r=>r.firstChild.checked=true)],['Export .scd',()=>picked().forEach(save)],['Delete',()=>{const s=picked();if(s.length)remove(s)}]])}
 tools.onclick=e=>{e.stopPropagation();if($('#dkSort'))return shut();const r=tools.getBoundingClientRect();
  const by=(label,k,dir)=>[label,()=>{sortKey=k;sortDir=dir;paintDocs()},sortKey===k];
- menu(r.right-210,r.bottom+6,[by('Last opened','used',-1),by('Last modified','modified',-1),by('Name','title',1),by('Size','size',-1),['Select documents…',several],['Recycle bin',bin],...(signedIn()&&tab.classList.contains('active')?[['Google Drive documents',()=>{dismiss();tab.classList.add('drive')}]]:[])])};
-dlist.addEventListener('contextmenu',async e=>{const r=e.target.closest('[data-id]');if(!r)return;e.preventDefault();const x=e.clientX,y=e.clientY,d=(await docs()).find(d=>String(d.id)===r.dataset.id);if(!d)return;
- menu(x,y,[['Open',()=>openDoc(d.id,d.title)],['Rename',()=>rename(d)],[pins().has(d.id)?'Unpin':'Pin to top',()=>pin(d.id)],['Export .scd',()=>save(d)],['Delete',()=>remove([d])]])});
+ menu(r.right-210,r.bottom+6,[by('Last opened','used',-1),by('Last modified','modified',-1),by('Name','title',1),by('Size','size',-1),...(cloud?[['Documents on this device',()=>showDrive(false)]]:[['Select documents…',several],['Recycle bin',bin]]),...(!cloud&&signedIn()&&tab.classList.contains('active')?[['Google Drive documents',()=>showDrive(true)]]:[])])};
+dlist.addEventListener('contextmenu',async e=>{const r=e.target.closest('[data-id]');if(!r)return;e.preventDefault();const x=e.clientX,y=e.clientY,d=(cloud?cloud.docs||[]:await docs()).find(d=>String(d.id)===r.dataset.id);if(!d)return;
+ menu(x,y,d.live?cloudMenu(d):[['Open',()=>openDoc(d.id,d.title)],['Rename',()=>rename(d)],[pins().has(d.id)?'Unpin':'Pin to top',()=>pin(d.id)],['Export .scd',()=>save(d)],['Delete',()=>remove([d])]])});
 document.addEventListener('click',e=>{if(!e.target.closest('#dkSort'))shut()},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')shut()});
 const R='html.dk #tab-recents#tab-recents';
@@ -1221,7 +1235,9 @@ document.head.appendChild(el(`<style>
 ${R}{padding:40px 60px 32px!important;overflow:auto!important}
 html.dk #tab-recents #recents-loader{display:none}
 html.dk #tab-recents>iframe{position:absolute;left:0;top:0;width:100%!important;height:100%!important;visibility:hidden;pointer-events:none}
-html.dk #tab-recents.drive>iframe{visibility:visible;pointer-events:auto;z-index:5}
+#dkRecBack{margin-right:-6px;width:36px;height:36px;border:0;border-radius:12px;background:var(--ui-chip);color:var(--text-primary);font-size:22px;cursor:pointer}
+#dkRecBack[hidden]{display:none}
+#dkRecBack+h3{margin-right:auto!important}
 #dkRec{display:none}html.dk #dkRec{display:block;position:relative;z-index:1;max-width:1100px;margin:0 auto}
 @media (min-width:1151px){${R}:has(#dkPrev:not([hidden])){padding-right:396px!important}}
 html.dk #dkRec #dkFind{margin:0 0 16px}html.dk #dkRec #dkFind h3{margin:0;font-size:28px;font-weight:700}
