@@ -705,7 +705,9 @@ function dots(ms){const w=innerWidth,h=innerHeight,d=devicePixelRatio||1,t=still
  cx.setTransform(d,0,0,d,0,0);cx.clearRect(0,0,w,h);cx.fillStyle='#8a919c';DRAW[bgNow()[0]](w,h,t)}
 /* Settings > Preferences: the Background chooser, under Animations */
 (()=>{const anim=$('#display-animations')?.closest('.setting-row');if(!anim)return;
- const row=anim.cloneNode(true);row.id='dkBgRow';row.removeAttribute('onclick');row.querySelector('.setting-label').textContent='Background';
+ const row=anim.cloneNode(true);row.id='dkBgRow';row.querySelector('.dk-row-ic,.setting-row-icon')?.remove();
+ const ic=el('<span class="dk-row-ic dk-ic" aria-hidden="true"></span>');ic.style.setProperty('--ic',`url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z%27 transform=%27translate%281.4 1.4%29%27 fill-opacity=%27.28%27/%3E%3Cpath d=%27M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM4 17l5-5 4 4 2.5-2.5L20 18M15.5 8.5v.1%27 fill=%27none%27 stroke=%27%23000%27 stroke-width=%271.8%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E")`);row.prepend(ic);
+ row.removeAttribute('onclick');row.querySelector('.setting-label').textContent='Background';
  const val=row.querySelector('.setting-value');val.id='display-background';val.textContent=bgNow()[1];anim.after(row);
  document.head.appendChild(el('<style>html:not(.dk) #dkBgRow{display:none!important}</style>'));
  row.onclick=()=>{$('#picker-title').textContent='Background';$('#picker-edit-btn').style.display='none';
