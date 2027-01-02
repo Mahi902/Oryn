@@ -535,7 +535,7 @@ const seg=el(`<div id="dkSeg" role="group" aria-label="View">
 const right=el('<div class="r"></div>');right.append(q,seg);findRow.append(right);
 /* one setting with Settings > Tool View, changed from either place */
 const mode=()=>localStorage.getItem('view_mode')||'grid';
-function paintView(){const v=mode();dlist.classList.toggle('grid',v==='grid');[...seg.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))}
+function paintView(){const v=mode();dlist.classList.toggle('grid',v==='grid');document.documentElement.classList.toggle('dk-sgrid',v==='grid');[...seg.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))}
 seg.onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;localStorage.setItem('view_mode',v);
  $('#display-view-mode').textContent=v==='grid'?'Grid View':'List View';window.renderTools?.();paintView();sliders()};
 new MutationObserver(paintView).observe($('#display-view-mode'),{childList:true,characterData:true,subtree:true});paintView();
@@ -954,6 +954,21 @@ html.dk #support-page-container.slide-page button.dk-sup.dk-sup.dk-sup.dk-sup{wi
 /* one size for every action button in Settings: wide enough for the longest label */
 html.dk #tab-settings.tab-view.tab-view :is(button.dk-sup.dk-sup,.addons-action-btn,.eds-add-btn,.settings-login-btn,.settings-perks-link-btn,.setup-btn,#settingsUserSection button,.settings-offline-account button):not([style*="display: none"]):not([style*="display:none"]){box-sizing:border-box!important;width:184px!important;min-width:184px!important;max-width:100%;height:32px!important;min-height:32px!important;flex:0 0 auto!important;display:inline-flex!important;align-items:center;justify-content:center;gap:6px;padding:0 8px!important;border-radius:8px!important;font-size:12px!important;white-space:nowrap}
 html.dk #tab-settings.tab-view.tab-view .addon-card :is(.addons-action-btn:not(:empty)){max-width:100%}
+/* Store buttons: one smaller size */
+html.dk #tab-settings#tab-settings #sugarcane-store-list .addon-card button.addons-action-btn:not([style*="display: none"]){width:96px!important;min-width:96px!important;height:30px!important;min-height:30px!important}
+/* Grid View: every settings line is a tile of the same size */
+html.dk.dk-sgrid #tab-settings#tab-settings .settings-group:not(.dk-off):not(.dk-inrow){display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));grid-auto-rows:124px;gap:12px;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;overflow:visible}
+html.dk.dk-sgrid #tab-settings#tab-settings .settings-group .setting-row{flex-direction:column;justify-content:center;align-items:center;gap:8px;height:124px;box-sizing:border-box;margin:0;padding:10px!important;text-align:center;background:var(--bg-card);border:1px solid var(--separator)!important;border-radius:14px}
+html.dk.dk-sgrid #tab-settings#tab-settings .settings-group .setting-row::after,html.dk.dk-sgrid #tab-settings#tab-settings .settings-group .setting-row::before{display:none}
+html.dk.dk-sgrid #tab-settings#tab-settings .settings-group .setting-row>*{margin:0!important;flex:0 0 auto}
+html.dk.dk-sgrid #tab-settings#tab-settings .settings-group .setting-row .setting-label{display:block;width:100%!important;flex:0 0 auto!important;text-align:center!important;padding:0!important}
+html.dk.dk-sgrid #tab-settings#tab-settings .settings-group .setting-chevron{display:none!important}
+html.dk.dk-sgrid #tab-settings#tab-settings .settings-group .setting-row .setting-value-container{display:flex;justify-content:center;max-width:100%;margin:0!important}
+html.dk.dk-sgrid #tab-settings#tab-settings .dk-choice{margin:0;max-width:100%}
+html.dk.dk-sgrid #tab-settings#tab-settings .dk-choice button{min-width:52px!important;padding:0 9px!important}
+html.dk.dk-sgrid #tab-settings#tab-settings #support-page-container>div:not(.iframe-header)>div:last-child{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;background:none!important;border:0!important}
+html.dk.dk-sgrid #tab-settings#tab-settings #support-page-container>div:not(.iframe-header)>div:last-child>*{flex-direction:column;justify-content:center!important;height:150px;box-sizing:border-box;gap:10px!important;text-align:center;background:var(--bg-card)!important;border:1px solid var(--separator)!important;border-radius:14px!important}
+html.dk.dk-sgrid #tab-settings#tab-settings #support-page-container>div:not(.iframe-header)>div:last-child>*>div:first-child{flex:0 0 auto!important;flex-direction:column;gap:4px!important}
 .dk-empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:12px;padding:56px 20px;color:var(--text-secondary);text-align:center}
 .dk-empty svg,#dkOverview .dk-empty svg{width:120px;height:120px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;opacity:.4}
 .dk-empty p{margin:0;font-size:14px}
