@@ -96,7 +96,9 @@ const cards=home.querySelector('.dk-cards');
 function card(name,art,fn){const c=el(`<button class="dk-card"><span class="dk-page">${art}</span><b>${esc(name)}</b></button>`);c.onclick=fn;cards.appendChild(c)}
 const lines='<i></i><i></i><i style="width:80%"></i><i></i><i style="width:90%"></i><i style="width:50%"></i>';
 card('New document','<span class="dk-plus">+</span>',()=>openNewDocFromFab());
-fetch('archive/templates.txt').then(r=>r.ok?r.text():'').catch(()=>'').then(t=>{(t.match(/^title=.*$/gm)||[]).slice(0,4).forEach(l=>card(l.slice(6).trim(),lines,()=>openTemplatesLink()));card('All templates','<span class="dk-plus">→</span>',()=>openTemplatesLink())});
+let uploadDoc=()=>{};
+card('Upload document','<span class="dk-plus"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg></span>',()=>uploadDoc());
+fetch('archive/templates.txt').then(r=>r.ok?r.text():'').catch(()=>'').then(t=>{(t.match(/^title=.*$/gm)||[]).slice(0,3).forEach(l=>card(l.slice(6).trim(),lines,()=>openTemplatesLink()));card('All templates','<span class="dk-plus">→</span>',()=>openTemplatesLink())});
 
 /* documents saved by the editor */
 function docs(){return new Promise(res=>{const q=indexedDB.open('SCEditorDB');
@@ -543,22 +545,82 @@ let frame=null,shownDoc=null,wait=0;
 function details(d){let pages=[];try{const j=typeof d.data==='string'?JSON.parse(d.data):d.data;pages=(j&&j.pages)||[]}catch(e){}
  const words=pages.reduce((n,h)=>n+(new DOMParser().parseFromString(String(h).replace(/</g,' <'),'text/html').body.textContent||'').split(/\s+/).filter(Boolean).length,0);
  return [['Modified',date(d.modified)],['Created',date(d.created||d.modified)],['Last opened',date(d.lastOpened)],['Size',kb(size(d))],['Pages',pages.length||1],['Words',words],['Location','This device']]}
+function ensureFrame(){if(!frame){frame=el('<iframe title="Document preview" tabindex="-1" src="sceditor.html#preview"></iframe>');prev.querySelector('dl').before(frame)}}
 function render(){clearInterval(wait);let n=0;wait=setInterval(()=>{const w=frame.contentWindow;
- if(w&&w.scPreview&&w.document.readyState==='complete'){clearInterval(wait);w.scPreview(shownDoc.id,getComputedStyle(prev).backgroundColor)}else if(++n>80)clearInterval(wait)},250)}
+ if(w&&w.scPreview&&w.document.readyState==='complete'){clearInterval(wait);w.scPreview(up||shownDoc.id,getComputedStyle(prev).backgroundColor)}else if(++n>80)clearInterval(wait)},250)}
 function pick_(r,d){dlist.querySelector('.sel')?.classList.remove('sel');r.classList.add('sel');
- shownDoc=d;prev.hidden=false;prev.querySelector('b').textContent=d.title||'Untitled';
+ upEnd();shownDoc=d;prev.hidden=false;prev.querySelector('b').textContent=d.title||'Untitled';
  prev.querySelector('dl').innerHTML=details(d).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
  if(!frame){frame=el('<iframe title="Document preview" tabindex="-1" src="sceditor.html#preview"></iframe>');prev.querySelector('dl').before(frame)}
  render()}
 const level=prev.querySelector('[data-z="0"]');
 prev.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.z){const p=frame?.contentWindow.scZoom?.(+b.dataset.z);if(p)level.textContent=p+'%'}
- else if(shownDoc&&!locked())openDoc(shownDoc.id,shownDoc.title)});
+ else if(b.classList.contains('go')){if(up)openUpload();else if(shownDoc&&!locked())openDoc(shownDoc.id,shownDoc.title)}});
 addEventListener('message',e=>{if(e.origin===location.origin&&frame&&e.source===frame.contentWindow&&e.data?.scZoom)level.textContent=e.data.scZoom+'%'});
 /* shown only while a document is selected: a click or tap anywhere else (not a scroll), or Esc, puts it away */
-const dismiss=()=>{prev.hidden=true;shownDoc=null;clearInterval(wait);dlist.querySelector('.sel')?.classList.remove('sel')};
+const dismiss=()=>{upEnd();prev.hidden=true;shownDoc=null;clearInterval(wait);dlist.querySelector('.sel')?.classList.remove('sel')};
 document.addEventListener('click',e=>{if(!prev.hidden&&!e.target.closest('#dkPrev,[data-id],#dkSeg'))dismiss()},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!prev.hidden)dismiss()});
+/* upload: the same sidebar takes a .scd file or a link, previews it, and saves it only on Open */
+document.head.appendChild(el(`<style>
+#dkUp{display:none;flex:1;min-height:0;flex-direction:column;align-items:stretch;justify-content:center;gap:10px;padding:16px;overflow:auto;border:2px dashed var(--separator);border-radius:12px}
+#dkPrev.pick #dkUp{display:flex}#dkPrev.pick iframe{display:none}
+#dkUp.over{border-color:var(--dk-ink);background:var(--ui-chip)}
+#dkUp p{margin:0;font-size:12px;text-align:center;color:var(--text-secondary)}#dkUp [role=alert]{color:#d9463e}
+#dkUp input[type=url]{width:100%;box-sizing:border-box;padding:9px 12px;border:2px solid transparent;border-radius:12px;background:var(--ui-chip);color:inherit;font:inherit;font-size:13px}
+#dkUp input[type=url]:focus{border-color:var(--dk-ink);outline:0}
+#dkPrev.pick .z b,#dkPrev.pick dd{color:transparent;border-radius:6px;background:linear-gradient(90deg,var(--separator) 30%,var(--ui-chip) 50%,var(--separator) 70%) 0 0/200% 100%;animation:dkSk 1.4s linear infinite}
+#dkPrev.pick .z b{max-width:45%}#dkPrev.pick dd{height:13px;margin-top:2px;width:75%;overflow:hidden}
+#dkPrev button:disabled{opacity:.4;cursor:default}
+@keyframes dkSk{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){#dkPrev.pick .z b,#dkPrev.pick dd{animation:none}}
+</style>`));
+const box=el('<div id="dkUp"><button type="button" class="file">Choose .scd file</button><p>or drop it here, or paste a link</p><input type="url" placeholder="Link to a .scd file" aria-label="Link to a .scd file"><button type="button" class="link">Fetch</button><p role="alert"></p><input type="file" accept=".scd" hidden></div>');
+prev.querySelector('dl').before(box);
+const [fileIn,urlIn]=[box.querySelector('[type=file]'),box.querySelector('[type=url]')],say=t=>box.querySelector('[role=alert]').textContent=t;
+let up=null,turn=0;
+const ready=on=>prev.querySelectorAll('button[data-z],button.go').forEach(b=>b.disabled=!on);
+function upEnd(){turn++;up=null;prev.classList.remove('pick');ready(true)}
+uploadDoc=()=>{dismiss();ensureFrame();prev.hidden=false;prev.classList.add('pick');ready(false);level.textContent='100%';urlIn.value='';say('');
+ prev.querySelector('b').textContent='Document';
+ prev.querySelector('dl').innerHTML=details({}).map(([k])=>`<div><dt>${k}</dt><dd></dd></div>`).join('')};
+async function take(read){const t=++turn;say('Reading…');
+ try{const [text,name]=await read(),j=JSON.parse(text);
+  if(j&&j.scdEnc)throw new Error('This file is locked. Import it from the editor’s Import dialog.');
+  if(!j||!Array.isArray(j.pages))throw new Error('That is not a valid .scd document.');
+  if(t!==turn)return;
+  const now=Date.now();up={title:j.title||j.meta?.title||name.replace(/\.scd$/i,'')||'Imported Document',data:text,created:now,modified:now};
+  say('');prev.classList.remove('pick');ready(true);
+  prev.querySelector('b').textContent=up.title;
+  prev.querySelector('dl').innerHTML=details(up).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(k==='Location'?'Not saved yet':v)}</dd></div>`).join('');
+  render()}
+ catch(e){if(t===turn)say(e instanceof SyntaxError?'That is not a valid .scd document.':e.message)}}
+const takeFile=f=>f&&take(async()=>{if(!/\.scd$/i.test(f.name))throw new Error('Only .scd files can be uploaded.');return [await f.text(),f.name]});
+function takeLink(){let u=urlIn.value.trim();if(!u)return say('Paste a link first.');
+ if(!/^https?:\/\//i.test(u))u='https://'+u;
+ u=u.replace(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\//i,'https://raw.githubusercontent.com/$1/$2/');
+ take(async()=>{let r;try{r=await fetch(u)}catch(e){throw new Error('Could not download that link. The site may block it.')}
+  if(!r.ok)throw new Error('Could not download that link (error '+r.status+').');
+  let n=u.split(/[?#]/)[0].split('/').pop();try{n=decodeURIComponent(n)}catch(e){}
+  return [await r.text(),n]})}
+box.querySelector('.file').onclick=()=>fileIn.click();
+fileIn.onchange=()=>{takeFile(fileIn.files[0]);fileIn.value=''};
+box.querySelector('.link').onclick=takeLink;
+urlIn.onkeydown=e=>{if(e.key==='Enter')takeLink()};
+urlIn.onpaste=()=>setTimeout(takeLink);
+box.ondragover=e=>{e.preventDefault();box.classList.add('over')};
+box.ondragleave=()=>box.classList.remove('over');
+box.ondrop=e=>{e.preventDefault();box.classList.remove('over');takeFile(e.dataTransfer.files[0])};
+async function openUpload(){const w=frame.contentWindow,rec=up,go=prev.querySelector('.go');if(locked()||go.disabled)return;go.disabled=true;
+ try{const title=await w.makeUniqueTitle(rec.title),data=JSON.stringify({...JSON.parse(rec.data),title});
+  const full={...rec,id:w.genId(),docId:await w.scMakeDocId(),title,data,lastOpened:0,size:data.length};
+  /* opened from this window: the preview frame has its own writes switched off */
+  await new Promise((res,rej)=>{const q=indexedDB.open('SCEditorDB');q.onerror=()=>rej(q.error);
+   q.onsuccess=()=>{const db=q.result,tx=db.transaction('documents','readwrite');tx.objectStore('documents').put(full);
+    tx.oncomplete=()=>{db.close();res()};tx.onerror=()=>{db.close();rej(tx.error)}}});
+  dismiss();paintDocs();openDoc(full.id,title)}
+ catch(e){alert('Could not save this document. '+(e?.message||''));go.disabled=false}}
 /* repainting the list keeps the chosen document marked */
 new MutationObserver(()=>{if(!shownDoc)return;const r=[...dlist.querySelectorAll('[data-id]')].find(x=>x.dataset.id===String(shownDoc.id));
  if(r)r.classList.add('sel');else dismiss()}).observe(dlist,{childList:true});
