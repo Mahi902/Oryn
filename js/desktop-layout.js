@@ -749,8 +749,15 @@ html.dk .picker-option{min-height:38px;padding:8px 10px;border:0;border-radius:1
 html.dk .picker-option:hover,html.dk .picker-option.selected{background:var(--chip)!important}
 </style>`));
 add.dataset.label='';
-const open=v=>{document.documentElement.classList.toggle('dk-open',v);localStorage.setItem('dk_open',v?'1':'0');const t=v?'Collapse':'Expand';rail(side,'side',t+' sidebar');add.title=t+' sidebar';add.setAttribute('aria-label',v?'Oryn':'Expand sidebar');add.setAttribute('aria-expanded',v)};
-add.onclick=side.onclick=()=>open(!document.documentElement.classList.contains('dk-open'));
+let closing=0;
+/* collapsing: narrow first with the labels still there, then switch to the icon-only layout */
+const slide=v=>{const r=document.documentElement,c=r.classList;clearTimeout(closing);c.remove('dk-closing');r.style.removeProperty('--dkw');
+ if(v||!c.contains('dk-open')||!c.contains('dk-anim')){c.toggle('dk-open',v);return}
+ r.style.transition='none';c.remove('dk-open');const w=getComputedStyle(r).getPropertyValue('--dkw');c.add('dk-open');getComputedStyle(r).getPropertyValue('--dkw');r.style.transition='';
+ c.add('dk-closing');r.style.setProperty('--dkw',w);
+ closing=setTimeout(()=>{c.remove('dk-open','dk-closing');r.style.removeProperty('--dkw')},270)};
+const open=v=>{slide(v);localStorage.setItem('dk_open',v?'1':'0');const t=v?'Collapse':'Expand';rail(side,'side',t+' sidebar');add.title=t+' sidebar';add.setAttribute('aria-label',v?'Oryn':'Expand sidebar');add.setAttribute('aria-expanded',v)};
+add.onclick=side.onclick=()=>open(!document.documentElement.classList.contains('dk-open')||document.documentElement.classList.contains('dk-closing'));
 open(localStorage.getItem('dk_open')==='1');
 /* tabs: every tool or document stays open in its own frame, listed in the rail; panes split like a tree */
 document.head.appendChild(el(`<style>
@@ -908,10 +915,13 @@ document.head.appendChild(el(`<style>
 @keyframes dkPop{from{opacity:0;transform:scale(.97)}}
 @keyframes dkRise{from{opacity:0;transform:translateY(4px)}}
 /* sidebar expand and collapse */
-html.dk-anim .bottom-nav{overflow:hidden;transition:width .14s ease-out!important}
-html.dk-anim .tab-view{transition:margin-left .14s ease-out}
-html.dk-anim #dkPanes,html.dk-anim #tool-iframe-container{transition:left .14s ease-out!important}
-html.dk-anim.dk-open .bottom-nav [data-ic]::after{animation:dkFade .16s ease-out}
+/* one animated width: the rail, page, top bar and status bar all follow --dkw together */
+@property --dkw{syntax:"<length>";inherits:true;initial-value:0px}
+html.dk-anim{transition:--dkw .26s cubic-bezier(.2,.8,.2,1)}
+html.dk .bottom-nav{overflow:hidden}
+html.dk-anim.dk-open .bottom-nav [data-ic]::after{animation:dkFade .26s ease-out;transition:opacity .14s}
+html.dk.dk-closing .bottom-nav [data-ic]::after,html.dk.dk-closing #dkTabList{opacity:0}
+html.dk-anim #dkTabList{transition:opacity .14s}
 /* hover, press and selection */
 html.dk-anim :is(.nav-item,.dk-b,.dk-row,.setting-row,.tool-card,.picker-option,.addon-card,.ax-chip,.addons-action-btn,#dkTabs button,#dkMenu button){transition:background-color .1s,color .1s,border-color .1s,box-shadow .1s,opacity .1s}
 html.dk-anim :is(.dk-b,.nav-item,.ax-chip,.addons-action-btn,#dkMenu button):active{opacity:.7}
