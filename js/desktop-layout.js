@@ -1113,12 +1113,9 @@ INL.forEach(x=>{window[x.fn]=function(){if(!on()||x.row.style.display==='none'||
 window.dkAxReady=1;pick(cur);
 sliders();document.documentElement.classList.remove('dk-boot');
 /* Tools: the same heading, search, view switch, menu, tiles and list as Home */
-(()=>{const bar=$('#tab-tools .tools-top-bar'),sort=$('#sort-trigger'),seg=$('#dkSeg');if(!bar||!sort||!seg)return;
-const head=el('<h1 class="dk-only dk-th">Tools</h1>'),sw=seg.cloneNode(true);sw.id='dkToolSeg';sw.classList.add('dk-only');
-bar.prepend(head);sort.before(sw);$('#tool-search').placeholder='Search tools';
-const press=()=>[...sw.children].forEach(b=>b.setAttribute('aria-pressed',seg.querySelector(`[data-v="${b.dataset.v}"]`).getAttribute('aria-pressed')));
-press();new MutationObserver(press).observe(seg,{subtree:true,attributes:true});
-sw.onclick=e=>{const b=e.target.closest('button');if(b)seg.querySelector(`[data-v="${b.dataset.v}"]`).click()};
+(()=>{const bar=$('#tab-tools .tools-top-bar'),sort=$('#sort-trigger');if(!bar||!sort)return;
+const head=el('<h1 class="dk-only dk-th">Tools</h1>');
+bar.prepend(head);$('#tool-search').placeholder='Search tools';
 sort.title='Filter by category';sort.setAttribute('aria-label',sort.title);
 sort.insertAdjacentHTML('beforeend','<svg class="dk-only" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>');
 const shut=()=>$('#dkSort')?.remove();
@@ -1132,7 +1129,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')shut()});
 addEventListener('resize',shut);
 const T='html.dk #tab-tools#tab-tools',tile=`${T} :is(.tools-grid .tool-card,.qt-conv-stack)`,rows=`${T} :is(.tools-list,.qt-conv-row)`,row=`${T} :is(.list-card,.qt-conv-pill)`;
 document.head.appendChild(el(`<style>
-.dk-th,#dkToolSeg{display:none}
+.dk-th{display:none}
 ${T}.tab-view{padding:40px 60px 44px!important}
 ${T}>*{width:100%;max-width:1100px;margin-left:auto!important;margin-right:auto!important;padding-left:0!important;padding-right:0!important;box-sizing:border-box}
 ${T} .tools-top-bar{display:flex;align-items:center;gap:10px;position:static;background:none;border:0;backdrop-filter:none;margin-bottom:8px!important}
@@ -1141,10 +1138,6 @@ ${T} .search-box{flex:0 0 260px;height:34px;margin:0;padding:0;background:none;b
 ${T} .search-box>span{display:none}
 ${T} #tool-search{width:100%;height:34px;box-sizing:border-box;padding:0 16px;border:2px solid transparent;border-radius:12px;background:var(--ui-chip);font:inherit;font-size:13px;color:inherit}
 ${T} #tool-search:focus{border-color:var(--dk-ink);outline:0!important}
-${T} #dkToolSeg{display:flex;gap:4px;padding:4px;border-radius:15px;background:var(--ui-chip)}
-#dkToolSeg button{display:flex;padding:7px 14px;border:0;border-radius:12px;background:none;color:var(--text-secondary);cursor:pointer}
-#dkToolSeg button[aria-pressed=true]{background:var(--bg-card);color:var(--dk-ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
-#dkToolSeg svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 ${T} #sort-trigger{display:flex;align-items:center;justify-content:center;width:42px;height:36px;padding:0;border:0;border-radius:12px;background:var(--ui-chip);box-shadow:none;color:var(--text-primary);cursor:pointer}
 ${T} #sort-trigger>span{display:none}
 ${T} #quick-tools-section{display:none!important}
