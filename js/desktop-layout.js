@@ -1116,6 +1116,11 @@ sliders();document.documentElement.classList.remove('dk-boot');
 (()=>{const bar=$('#tab-tools .tools-top-bar'),sort=$('#sort-trigger');if(!bar||!sort)return;
 const head=el('<h1 class="dk-only dk-th">Tools</h1>');
 bar.prepend(head);$('#tool-search').placeholder='Search tools';
+/* as in Settings: a search field with its own cross, and the large icon when nothing matches */
+const find=$('#tool-search'),found=$('#tools-list-container'),conv=$('#converters-section');
+const empty=()=>{if(on())find.type='search';const none=on()&&!!find.value.trim()&&!found.querySelector('.tool-card,.list-card')&&conv.style.display==='none';
+ let e=$('#tab-tools>.dk-empty');if(none&&!e)found.after(bigEmpty('search','No tools match your search'));else if(!none)e?.remove()};
+new MutationObserver(empty).observe(found,{childList:true});find.addEventListener('input',empty);find.addEventListener('focus',empty);empty();
 sort.title='Filter by category';sort.setAttribute('aria-label',sort.title);
 sort.insertAdjacentHTML('beforeend','<svg class="dk-only" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>');
 const shut=()=>$('#dkSort')?.remove();
