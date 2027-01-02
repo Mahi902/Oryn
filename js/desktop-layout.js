@@ -776,7 +776,7 @@ document.head.appendChild(el(`<style>
 #dkPanes>.slide-page{position:absolute;box-sizing:border-box;z-index:auto;transform:none;transition:none}
 html.dk [data-ic="tabpage"]{--ic:var(--i-settings)}
 </style>`));
-const pageWatch=new MutationObserver(ms=>{if(on()&&ms.some(m=>m.target.classList.contains('slide-open'))){if(!$('#tab-settings').classList.contains('active'))$('#nav-settings').click();hide();over.hidden=true}});
+const pageWatch=new MutationObserver(ms=>{if(on()&&ms.some(m=>m.target.classList.contains('slide-open')&&!m.target.closest('.dk-inl'))){if(!$('#tab-settings').classList.contains('active'))$('#nav-settings').click();hide();over.hidden=true}});
 const shutPages=()=>{if(on())document.querySelectorAll('.slide-page.slide-open').forEach(f=>f.classList.remove('slide-open'))};
 new MutationObserver(()=>{if(!$('#tab-settings').classList.contains('active'))shutPages()}).observe($('#tab-settings'),{attributes:true,attributeFilter:['class']});
 $('#dkTabs').addEventListener('click',shutPages);
