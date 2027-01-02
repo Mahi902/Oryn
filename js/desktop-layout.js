@@ -671,7 +671,13 @@ new MutationObserver(()=>{if(shownDoc)render()}).observe(document.documentElemen
 document.head.appendChild(el(`<style>
 html.dk .bottom-nav .nav-item,html.dk .bottom-nav .dk-b{color:var(--text-secondary)!important}
 html.dk .bottom-nav .nav-item.active.active{color:var(--dk-ink)!important}
-html.dk .bottom-nav [data-ic="add"]::before{content:""!important;width:30px!important;height:30px!important;background:var(--mark) center/contain no-repeat}
+/* one wordmark: collapsed, it is cut down to its O; expanding reveals the rest */
+html.dk .bottom-nav .dk-b[data-ic="add"][data-ic]{justify-content:flex-start!important;padding:0 0 0 5.2px!important}
+html.dk .bottom-nav .dk-b[data-ic="add"][data-ic]::before{content:""!important;flex:none;width:29.5px!important;height:30px!important;background:var(--word) left center/auto 30px no-repeat}
+html.dk.dk-open:not(.dk-closing) .bottom-nav .dk-b[data-ic="add"][data-ic]{padding-left:9px!important}
+html.dk.dk-open:not(.dk-closing) .bottom-nav .dk-b[data-ic="add"][data-ic]::before{width:92px!important;height:34px!important;background-size:auto 34px}
+html.dk-anim .bottom-nav .dk-b[data-ic="add"]{transition:padding .26s cubic-bezier(.2,.8,.2,1),background-color .1s,opacity .1s}
+html.dk-anim .bottom-nav .dk-b[data-ic="add"]::before{transition:width .26s cubic-bezier(.2,.8,.2,1),height .26s cubic-bezier(.2,.8,.2,1),background-size .26s cubic-bezier(.2,.8,.2,1)}
 html.dk .bottom-nav .has-pfp::before{content:""!important;width:30px!important;height:30px!important;border-radius:50%;background:var(--pfp) center/cover}
 html.dk{background:var(--bg-body)!important}
 html.dk body,html.dk .tab-view,html.dk #app-container{background:transparent!important}
@@ -767,7 +773,6 @@ html.dk [data-ic="tabdoc"]{--ic:var(--i-description)}html.dk [data-ic="tabtool"]
 html.dk .bottom-nav #dkTabList [data-ic].on{background:color-mix(in srgb,var(--dk-ink) 15%,transparent);color:var(--dk-ink)!important}
 html.dk.dk-open .bottom-nav #dkTabList [data-ic][data-ic]::after{min-width:0;overflow:hidden;text-overflow:ellipsis}
 html.dk.dk-open .bottom-nav [data-ic="add"][data-ic]::after{display:none!important}
-html.dk.dk-open .bottom-nav [data-ic="add"]::before{width:92px!important;height:34px!important;background-image:var(--word)}
 #dkPanes{display:none;position:fixed;top:0;right:0;bottom:0;left:var(--dkw);z-index:1100;background:var(--bg-body)}
 html.dk #dkPanes.show{display:block}
 #dkPanes iframe,#dkPanes .hole{position:absolute;border:0;box-sizing:border-box;background:var(--bg-card)}
