@@ -813,6 +813,12 @@ document.head.appendChild(el(`<style>
 #dkOverview .x,#dkOverview header .done{width:28px;height:28px;padding:6px;border:0;border-radius:6px;background:none;color:var(--text-secondary);cursor:pointer}
 #dkOverview .x{position:absolute;top:6px;left:6px;opacity:0}#dkOverview .card:hover .x,#dkOverview .x:focus-visible{opacity:1}#dkOverview .x:hover{background:#d93025;color:#fff}
 #dkOverview svg{display:block;width:16px;height:16px}#dkOverview .none{grid-column:1/-1;font-size:13px;color:var(--text-secondary);background:var(--bg-card);border:1px solid var(--separator);border-radius:12px;padding:20px 24px;margin:0}
+#dkOverview .grid.list{grid-template-columns:1fr;gap:6px}
+#dkOverview .list .go{flex-direction:row;align-items:center;gap:12px;padding:6px 48px 6px 8px;border:1px solid var(--separator);border-radius:10px;background:var(--bg-card);font-size:13px}
+#dkOverview .list .go i{width:36px;height:36px;flex:none;border:0;background:none;box-shadow:none}
+#dkOverview .list .go s{width:22px;height:22px}
+#dkOverview .list .card.on .go{border-color:var(--primary-color)}
+#dkOverview .list .x{left:auto;right:8px;top:50%;transform:translateY(-50%);opacity:1}
 html.dk-anim #dkOverview:not([hidden]){animation:dkFade .12s ease-out}
 </style>`));
 const CROSS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -821,7 +827,7 @@ const over=el('<section id="dkOverview" aria-label="Open tabs" hidden><header><h
 home.appendChild(counter);document.body.appendChild(over);
 const shut=over.querySelector('.done'),filt=over.querySelector('input'),all=over.querySelector('.all');shut.innerHTML=CROSS;shut.setAttribute('aria-label','Close tabs page');shut.onclick=()=>{over.hidden=true;counter.focus()};
 function count(){const n=open_.length;counter.querySelector('text').textContent=n;counter.title=n+(n===1?' open tab':' open tabs');counter.setAttribute('aria-label',counter.title);if(!over.hidden)cards_()}
-function cards_(){over.querySelector('h2').textContent='Tabs ('+open_.length+')';const g=over.querySelector('.grid');g.textContent='';
+function cards_(){over.querySelector('h2').textContent='Tabs ('+open_.length+')';const g=over.querySelector('.grid');g.textContent='';g.classList.toggle('list',localStorage.getItem('view_mode')==='list');
  if(!open_.length)g.appendChild(el('<p class="none">No open tabs.</p>'));
  open_.forEach(t=>{const c=el('<div class="card"><button type="button" class="go"><i><s></s></i><span></span></button><button type="button" class="x"></button></div>'),[go_,x]=c.querySelectorAll('button');
   c.querySelector('s').style.setProperty('--ic',`var(--i-${t.b.dataset.ic==='tabdoc'?'description':t.b.dataset.ic==='tabpage'?'settings':'apps'})`);
@@ -896,29 +902,31 @@ INL.forEach(x=>axWatch.observe(x.row,{attributes:true,attributeFilter:['style']}
 axWatch.observe($('#lock-info-overlay'),{attributes:true,attributeFilter:['class']});
 new MutationObserver(()=>{INL.forEach(x=>x.shown=false);axSync()}).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
 /* Preferences > Editor: same options as the editor's Theme panel; open editors follow through the storage event */
-const ED_ACC={cherry:'#ef5350',blueberry:'#2b8cf0',pineapple:'#fdd835',grape:'#66bb6a',blackberry:'#3b3b44',coconut:'#ffffff'},ED_DEF={accent:'blueberry',css:'',bloom:false,palette:'default',modal:'default'};
+const ED_ACC={cherry:1,blueberry:1,pineapple:1,grape:1,blackberry:1,coconut:1},ED_DEF={accent:'blueberry',css:'',bloom:false,palette:'default',modal:'default'};
 const edBox=el('<div class="dkEd dk-only"><h3>Editor</h3><div class="settings-group"></div></div>'),edList=edBox.lastChild,edCat={};
 $('[onclick^="openAnimationsPicker("]').closest('.settings-group').after(edBox);
 const edGet=()=>{let p=null;try{p=JSON.parse(localStorage.getItem('sc-theme-prefs'))}catch(e){}return Object.assign({},ED_DEF,p)};
 const edPut=o=>{try{localStorage.setItem('sc-theme-prefs',JSON.stringify(Object.assign(edGet(),o)))}catch(e){showToast('Could not save: storage is full')}edDraw()};
 const edRead=k=>{try{return localStorage.getItem(k)||''}catch(e){return''}};
 function edRow(icon,label,ctl){const r=el(`<div class="setting-row"><span class="material-symbols-rounded">${icon}</span><span class="setting-label">${label}</span><div class="dkEd-ctl"></div></div>`);r.lastChild.append(...ctl);edList.appendChild(r)}
-const edBtn=(text,sel,fn,label)=>{const b=el('<button type="button"></button>');b.textContent=text;b.className=sel?'on':'';b.setAttribute('aria-pressed',!!sel);if(label)b.setAttribute('aria-label',label);b.onclick=e=>{e.stopPropagation();fn()};return b};
-const edSeg=(opts,val,fn)=>opts.map(([v,t])=>edBtn(t,v===val,()=>fn(v)));
-function edSelect(key,file,label){const s=el(`<select aria-label="${label}"><option value="">Default</option></select>`),cur=edRead(key),list=edCat[file];
- (list||[]).forEach(d=>s.add(new Option(d.name,d.id)));if(cur&&!list)s.add(new Option('Loading…',cur));s.value=cur;
- s.onclick=e=>e.stopPropagation();s.onchange=()=>{try{s.value?localStorage.setItem(key,s.value):localStorage.removeItem(key)}catch(e){}};
- if(!list)fetch(`data/json/${file}.json`).then(r=>r.json()).then(j=>{edCat[file]=j.designs;edDraw()}).catch(()=>{});return[s]}
+function edSeg(opts,val,fn){const g=el('<div class="dk-choice" role="group"></div>');opts.forEach(([v,t])=>{const b=el('<button type="button"></button>');b.textContent=t;b.setAttribute('aria-pressed',v===val);b.onclick=e=>{e.stopPropagation();fn(v)};g.appendChild(b)});return[g]}
+function edPick(icon,label,opts,val,fn){const v=el('<div class="setting-value-container"><span class="setting-value"></span><span class="material-symbols-rounded setting-chevron">chevron_right</span></div>');
+ v.firstChild.textContent=(opts.find(o=>o.value===val)||{label:val?'Custom':'Default'}).label;edRow(icon,label,[v]);
+ const r=edList.lastChild;r.style.cursor='pointer';r.onclick=()=>openPicker(label,opts,val,x=>fn(x))}
+const edCap=k=>k[0].toUpperCase()+k.slice(1);
+function edDesign(icon,label,key,file){const cur=edRead(key),list=edCat[file];
+ if(!list)fetch(`data/json/${file}.json`).then(r=>r.json()).then(j=>{edCat[file]=j.designs;edDraw()}).catch(()=>{});
+ edPick(icon,label,[{label:'Default',value:''},...(list||[]).map(d=>({label:d.name,value:d.id}))],cur,v=>{try{v?localStorage.setItem(key,v):localStorage.removeItem(key)}catch(e){}edDraw()})}
 function edCss(){const f=document.createElement('input');f.type='file';f.accept='.css,text/css';f.onchange=()=>{const file=f.files[0];if(!file)return;const r=new FileReader();r.onload=()=>edPut({css:String(r.result)});r.readAsText(file)};f.click()}
 function edDraw(){const p=edGet(),rb=p.accent==='rainbow';edList.textContent='';
- edRow('palette','Accent',Object.entries(ED_ACC).map(([k,c])=>{const b=edBtn('',!p.css&&p.accent===k,()=>edPut({accent:k,css:''}),k[0].toUpperCase()+k.slice(1));b.classList.add('dot');b.style.cssText=`background:${c}!important;width:26px!important;min-width:26px!important;height:26px!important;padding:0!important;flex:none`;b.title=k[0].toUpperCase()+k.slice(1);return b}));
+ edPick('palette','Accent',[...Object.keys(ED_ACC).map(k=>({label:edCap(k),value:k})),...(rb?[{label:'Rainbow',value:'rainbow'}]:[])],p.accent,v=>edPut({accent:v,css:''}));
  edRow('brush','Rainbow',edSeg([[false,'Disabled'],[true,'Enabled']],rb&&!p.css,v=>edPut({accent:v?'rainbow':'blueberry',css:''})));
  if(!rb)edRow('auto_awesome','Rainbow bloom',edSeg([[false,'Disabled'],[true,'Enabled']],!!p.bloom,v=>edPut({bloom:v})));
- if(rb||p.bloom)edRow('colorize','Rainbow palette',edSeg(['default','soft','dark','light','creamy','vibrant'].map(k=>[k,k[0].toUpperCase()+k.slice(1)]),p.palette,v=>edPut({palette:v})));
- edRow('tune','Animated toggles',edSelect('sc-toggle-design','uib','Animated toggles'));
+ if(rb||p.bloom)edPick('colorize','Rainbow palette',['default','soft','dark','light','creamy','vibrant'].map(k=>({label:edCap(k),value:k})),p.palette,v=>edPut({palette:v}));
+ edDesign('tune','Animated toggles','sc-toggle-design','uib');
  edRow('layers','Modal styles',edSeg([['default','Default'],['blur','Blur'],['glass','Glass']],p.modal,v=>edPut({modal:v})));
- edRow('sync','Loading animation',edSelect('sc-loader-design','loaders','Loading animation'));
- edRow('description','Custom CSS',[edBtn(p.css?'Replace CSS':'Upload CSS',!!p.css,edCss),...(p.css?[edBtn('Remove',false,()=>edPut({css:''}))]:[])])}
+ edDesign('sync','Loading animation','sc-loader-design','loaders');
+ edRow('description','Custom CSS',edSeg([['up',p.css?'Replace':'Upload'],...(p.css?[['rm','Remove']]:[])],p.css?'up':'',v=>v==='up'?edCss():edPut({css:''})))}
 window.addEventListener('storage',e=>{if(/^sc-(theme-prefs|toggle-design|loader-design)$/.test(e.key))edDraw()});
 document.head.appendChild(el(`<style>
 html:not(.dk) .dkEd{display:none}
@@ -927,11 +935,6 @@ html.dk .dkEd>h3{font-size:14px;margin:0 0 12px}
 html.dk #tab-settings .dkEd>.settings-group{margin:0!important;width:100%!important;max-width:none!important}
 html.dk .dkEd .setting-row{cursor:default}
 html.dk .dkEd-ctl{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px;margin-left:auto}
-html.dk .dkEd-ctl button,html.dk .dkEd-ctl select{height:32px;padding:0 14px;border:1px solid var(--separator);border-radius:10px;background:var(--ui-chip);color:inherit;font:inherit;font-size:12px;cursor:pointer}
-html.dk .dkEd-ctl select{min-width:180px}
-html.dk .dkEd-ctl button.on{background:var(--dk-ink);border-color:var(--dk-ink);color:var(--bg-card,#fff)}
-html.dk .dkEd-ctl button.dot{width:26px;height:26px;padding:0;border-radius:50%}
-html.dk .dkEd-ctl button.dot.on{box-shadow:0 0 0 2px var(--bg-card,#fff),0 0 0 4px var(--dk-ink)}
 </style>`));
 edDraw();
 const foot=el('<div id="dkFoot"></div>'),resetBox=$('#resetHold').closest('#tab-settings>*');
