@@ -352,9 +352,9 @@ html.dk #dkBar nav{display:flex;gap:2px;margin-right:auto}
 html.dk #dkBar nav button{width:auto;border:0;background:none;color:var(--text-primary);cursor:default;padding:4px 9px}
 html.dk #dkBar nav button:hover{background:color-mix(in srgb,var(--primary-color) 14%,transparent)}
 #dkMenu kbd{padding-left:24px}#dkMenu button:hover kbd,#dkMenu button:focus kbd{color:#fff}
-html.dk #tab-tools .tools-grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))!important;gap:6px}
-html.dk #tab-tools .tools-grid .tool-card{flex-direction:row;gap:10px;padding:6px 10px;min-height:44px;text-align:left}
-html.dk #tab-tools .tools-grid .tool-card svg.tool-icon-main,html.dk #tab-tools .tools-grid .tool-card span.tool-icon-main{width:28px;height:28px;margin:0;padding:0;font-size:22px;flex:none}
+html.dk #tab-tools .tools-grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))!important;gap:10px}
+html.dk #tab-tools .tools-grid .tool-card{flex-direction:column;justify-content:center;gap:8px;padding:12px 8px;min-height:104px;text-align:center}
+html.dk #tab-tools .tools-grid .tool-card svg.tool-icon-main,html.dk #tab-tools .tools-grid .tool-card span.tool-icon-main{width:36px;height:36px;margin:0;padding:0;font-size:30px;flex:none}
 </style>`));
 /* layout fixes: unclipped list, level cards, compact account card */
 document.head.appendChild(el(`<style>
