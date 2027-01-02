@@ -104,6 +104,8 @@ window.SCToggles=(function(){
     const d=byId(cur); if(typeof showToast==='function') showToast(d?'Toggles: '+d.name:'Toggles: Default','info');
   }
   function clear(){ cur=''; try{ localStorage.removeItem(KEY); }catch(e){} unskinAll(); }
+  /* design changed in another tab (app Settings): apply it here without a reload */
+  window.addEventListener('storage',e=>{ if(e.key!==KEY) return; cur=e.newValue||''; unskinAll(); if(cur) sync(); if(panel&&panel.classList.contains('open')) mark(); });
   const label=()=>{ const d=byId(cur); return cur?(d?d.name:'Custom'):'Default'; };
   function css(){
     const s=sty('scTogglesCss'); if(s.textContent) return;
@@ -207,6 +209,8 @@ window.SCTheme=(function(){
   const hasVerified=e=>!!e&&(list(e.tags).concat(list(e.tag),list(e.roles),list(e.role))).includes('verified');
   const isDark=()=>document.body.classList.contains('dark');
   const save=()=>{ try{ localStorage.setItem(PK,JSON.stringify(prefs)); }catch(e){} };
+  /* theme changed in another tab (app Settings): apply it here without a reload */
+  window.addEventListener('storage',e=>{ if(e.key!==PK) return; let p=null; try{ p=JSON.parse(e.newValue); }catch(x){} prefs=Object.assign({accent:'blueberry',css:'',bloom:false,palette:'default',modal:'default'},p); if(!document.body) return; apply(); if(window.SCModals) SCModals.sync(); if(panel&&panel.classList.contains('open')) renderBody(); });
 
   /* h = hue, s = saturation multiplier, l/ld = lightness shift (light/dark theme), on = text colour on accent fills */
   /* tx.l / tx.d = text tint for light / dark theme: [hue, saturation %, shift of dark text %, shift of light text %] */
