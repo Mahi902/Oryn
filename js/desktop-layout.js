@@ -214,7 +214,7 @@ const paintIc=()=>{document.querySelectorAll('#tab-settings .setting-row,.slide-
 [set,...document.querySelectorAll('.slide-page')].forEach(n=>new MutationObserver(paintIc).observe(n,{childList:true,subtree:true}));paintIc();
 [['ai','auto_awesome'],['security','shield'],['extra','extension'],['preferences','palette']].forEach(([k,n])=>tabs.querySelector(`[data-k="${k}"]`)?.style.setProperty('--c',`url("${DI[n]}")`));
 [['account','person'],['defaults','description'],['addons','library_books']].forEach(([k,n])=>tabs.querySelector(`[data-k="${k}"]`)?.style.setProperty('--c',`url("${DI[n]}")`));
-const sf=el('<div id="dkSetFind"><input type="search" placeholder="Search settings" aria-label="Search settings"></div>'),sq=sf.firstChild;tabs.after(sf);
+const sf=el('<div id="dkSetFind"><input type="search" placeholder="Search settings" aria-label="Search settings"></div>'),sq=sf.firstChild;set.prepend(sf);
 /* a search looks through every category */
 sq.oninput=()=>{const v=sq.value.trim().toLowerCase();pick(cur);
  set.querySelectorAll('.setting-row').forEach(r=>r.classList.toggle('dk-miss',!!v&&!(r.querySelector('.setting-label')?.textContent||'').toLowerCase().includes(v)));
@@ -870,11 +870,11 @@ list.addEventListener('dragend',()=>moved=null);
 /* the app's own chrome has no browser context menu */
 document.addEventListener('contextmenu',e=>{if(on()&&e.target.closest('.bottom-nav,#dkBar,#dkStat'))e.preventDefault()});
 /* desktop: every settings sub-page sits inline under its category */
-const INL=[['account','openAboutApp','about-iframe-container','About'],['account','openSupportPage','support-page-container','Support Oryn'],
- ['ai','openDataSourcesPage','ai-datasources-page','Data sources'],['ai','openAIUsecasesPage','ai-usecases-page','AI usecases'],
+const INL=[['account','openAboutApp','about-iframe-container',''],['account','openSupportPage','support-page-container','Support Oryn'],
+ ['ai','openDataSourcesPage','ai-datasources-page',''],['ai','openAIUsecasesPage','ai-usecases-page','AI usecases'],
  ['addons','openSugarcaneAddonsLibrary','sugarcane-addons-page','Library'],['addons','openSugarcaneAddonsStore','sugarcane-addons-store-page','Store'],
- ['security','openLockApp','lock-info-overlay','App lock']].map(([sec,fn,id,title])=>{
- const page=document.getElementById(id),row=set.querySelector(`.setting-row[onclick^="${fn}("]`),box=el(`<div class="dk-inl dk-only"><h3>${title}</h3></div>`),mark=document.createComment(id);
+ ['security','openLockApp','lock-info-overlay','']].map(([sec,fn,id,title])=>{
+ const page=document.getElementById(id),row=set.querySelector(`.setting-row[onclick^="${fn}("]`),box=el(`<div class="dk-inl dk-only">${title?`<h3>${title}</h3>`:''}</div>`),mark=document.createComment(id);
  page.before(mark);return{sec,fn,id,page,row,box,mark,open:window[fn],shown:false}});
 [...INL].reverse().forEach(x=>{const last=INL.filter(y=>y.sec===x.sec).pop();(last.row||x.row).closest('.settings-group').after(x.box)});
 const abSheet=$('#ab-sheet-overlay'),abHome=abSheet.parentNode;
@@ -908,6 +908,17 @@ html.dk .dk-inl .slide-page>div,html.dk .dk-inl .slide-page :is(.ai-page-content
 html.dk .dk-inl .slide-page>div>div,html.dk .dk-inl :is(.ai-page-content,.addons-page-content,#about-scroll)>*,html.dk .dk-inl :is(.addons-list,.ax-bar){width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;padding-left:0!important;padding-right:0!important}
 html.dk #tab-settings #lock-info-overlay .lock-content-wrapper{margin:0 auto;padding:16px 0}
 html.dk #lock-info-overlay .lock-icon{display:none!important}
+html.dk #tab-settings>.settings-section-title[data-sec]{display:none!important}
+html.dk #tab-settings .dk-inl:not(:has(>h3)){margin-top:16px;padding-top:0;border-top:0}
+html.dk #dkTabs{margin-bottom:24px}
+html.dk .dk-inl .addons-list{min-height:0!important;padding-bottom:0!important;margin-bottom:0!important}
+html.dk #tab-settings .dk-inl .ax-foot{padding-top:12px!important;padding-bottom:0!important}
+html.dk #tab-settings .dk-inl .aimodel-card{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:16px;padding:16px!important}
+html.dk .dk-inl .aimodel-card>*{grid-column:1/-1}
+html.dk .dk-inl .aimodel-card>.aimodel-top{grid-column:1;grid-row:1;margin:0}
+html.dk .dk-inl .aimodel-card>.aimodel-actions{grid-column:2;grid-row:1;margin:0;justify-content:flex-end}
+html.dk .dk-inl .aimodel-card>progress{grid-row:2}
+html.dk #tab-settings #lock-info-overlay .setup-btn{width:auto!important;min-height:40px;height:40px;padding:0 24px!important;border-radius:10px;box-shadow:none!important}
 html.dk #dkFoot{display:flex;justify-content:center;align-items:flex-start;gap:160px;margin-top:24px}
 html.dk #dkFoot.dk-off{display:none}
 html.dk #dkFoot>div{margin:0!important;width:auto!important}
