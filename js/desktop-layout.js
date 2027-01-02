@@ -1202,7 +1202,7 @@ const engine=()=>new Promise((res,rej)=>{if(!core){core=el('<iframe title="Docum
 previewEngine=engine;
 const run=async fn=>{try{await fn(await engine());await paintDocs()}catch(e){alert(e.message)}};
 /* Google Drive, listed in this same screen using the editor's own Drive code */
-async function showDrive(yes){dismiss();q.value='';cloud=yes?{note:'Loading Google Drive documents…'}:null;back.hidden=!yes;h3.textContent=yes?'Google Drive':'Recents';const mine=cloud;await paintDocs();if(!yes)return;
+async function showDrive(yes){dismiss();q.value='';cloud=yes?{note:'Loading Google Drive documents…'}:null;back.hidden=!yes;h3.textContent=yes?'Google Drive':tab.classList.contains('active')?'Recents':heading;const mine=cloud;await paintDocs();if(!yes)return;
  try{const w=await engine();for(let n=0;n<75&&!w.eval('_googleUser');n++)await new Promise(r=>setTimeout(r,200));
   w.eval('_driveLoaded=false');await w.driveFetchAll(true);if(!w.eval('_driveLoaded'))throw 0;
   mine.docs=w.eval('_liveDocsList').map(d=>({...d,live:true}));mine.note=''}
@@ -1231,7 +1231,7 @@ async function bin(){let w;try{w=await engine()}catch(e){return alert(e.message)
   a.onclick=async()=>{await w.dbRestoreFromBin(d.id);paintDocs();bin()};b.onclick=async()=>{if(b.dataset.sure){await w.dbPermanentDelete(d.id);bin()}else{b.dataset.sure=1;b.textContent='Click again to delete'}};return r}):[bigEmpty('doc','The recycle bin is empty.')],[])}
 tools.onclick=e=>{e.stopPropagation();if($('#dkSort'))return shut();const r=tools.getBoundingClientRect();
  const by=(label,k,dir)=>[label,()=>{sortKey=k;sortDir=dir;paintDocs()},sortKey===k];
- menu(r.right-210,r.bottom+6,[by('Last opened','used',-1),by('Last modified','modified',-1),by('Name','title',1),by('Size','size',-1),...(cloud?[['Documents on this device',()=>showDrive(false)]]:[['Recycle bin',bin]]),...(!cloud&&signedIn()&&tab.classList.contains('active')?[['Google Drive documents',()=>showDrive(true)]]:[])])};
+ menu(r.right-210,r.bottom+6,[by('Last opened','used',-1),by('Last modified','modified',-1),by('Name','title',1),by('Size','size',-1),...(cloud?[['Documents on this device',()=>showDrive(false)]]:[['Recycle bin',bin]]),...(!cloud&&signedIn()?[['Google Drive documents',()=>showDrive(true)]]:[])])};
 /* the selected document's cards: its details, then its options, swiped like pages */
 const dl=$('#dkPrev dl'),cards=el('<div id="dkCards"></div>'),dots=el('<div id="dkPager"></div>');dl.before(cards);cards.after(dots);cards.appendChild(dl);
 const IC={pin:'M9 4h6l-1 6 3 4H7l3-4zM12 14v6',share:'M12 15V4M8 8l4-4 4 4M5 12v8h14v-8',cloud:'M7 18a4 4 0 010-8 5 5 0 019.6-1.3A4.5 4.5 0 0117 18M12 19v-7M9 15l3-3 3 3',device:'M4 5h16v11H4zM2 20h20',info:'M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.500v.1',link:'M10 14a4 4 0 006 0l3-3a4 4 0 00-6-6l-1 1M14 10a4 4 0 00-6 0l-3 3a4 4 0 006 6l1-1',copy:'M9 9h11v11H9zM5 15H4V4h11v1',down:'M12 4v11M8 11l4 4 4-4M5 20h14',edit:'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',print:'M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7z',id:'M3 5h18v14H3zM7 10h5M7 14h10',bin:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13'};
