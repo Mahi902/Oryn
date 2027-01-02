@@ -519,10 +519,14 @@ const q=findRow.querySelector('input'),dlist=home.querySelector('.dk-list');
 /* the fade under the row shows only while it is stuck to the top */
 ['#tab-home','#tab-recents'].forEach(t=>$(t).addEventListener('scroll',e=>findRow.classList.toggle('stuck',findRow.getBoundingClientRect().top<=e.currentTarget.getBoundingClientRect().top+1),{passive:true}));
 /* Home heading: blurs from "Recent documents" to "All documents" once the row sticks */
-const H=['Recent documents','All documents'];let swap=null;
-function homeTitle(){const want=H[+findRow.classList.contains('stuck')];if(!H.includes(h3.textContent)||h3.textContent===want){return}if(swap)return;
- const blur={filter:'blur(8px)',opacity:0},clear={filter:'blur(0)',opacity:1};swap=h3.animate([clear,blur],{duration:90,fill:'forwards'});
- swap.onfinish=()=>{const out=swap;swap=null;if(H.includes(h3.textContent))h3.textContent=H[+findRow.classList.contains('stuck')];out.cancel();h3.animate([blur,clear],{duration:110})}}
+const H=['Recent documents','All documents'];
+/* the old title fades out over the new one as it fades in, both softly blurred */
+function homeTitle(){const want=H[+findRow.classList.contains('stuck')];if(!H.includes(h3.textContent)||h3.textContent===want)return;
+ findRow.querySelector('.dk-ghost')?.remove();const old=h3.cloneNode(true);old.className='dk-ghost';old.setAttribute('aria-hidden','true');
+ old.style.cssText=`position:absolute;margin:0;pointer-events:none;white-space:nowrap;left:${h3.offsetLeft}px;top:${h3.offsetTop}px`;
+ findRow.appendChild(old);h3.textContent=want;
+ const soft={filter:'blur(6px)',opacity:0},clear={filter:'blur(0px)',opacity:1},t={duration:420,easing:'ease-in-out',fill:'both'};
+ h3.getAnimations().forEach(a=>a.cancel());h3.animate([soft,clear],t);old.animate([clear,soft],t).onfinish=()=>old.remove()}
 $('#tab-home').addEventListener('scroll',homeTitle,{passive:true});
 const filter=()=>{const v=q.value.trim().toLowerCase();dlist.querySelectorAll('.dk-row:not(.dk-head)').forEach(r=>r.style.display=r.firstChild.textContent.toLowerCase().includes(v)?'':'none');
  const rows=[...dlist.querySelectorAll('.dk-row:not(.dk-head)')],none=!!v&&!rows.some(r=>r.style.display!=='none');dlist.style.display=none?'none':'';
