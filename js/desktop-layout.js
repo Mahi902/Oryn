@@ -533,7 +533,7 @@ html.dk #tab-home #dkFind{position:sticky;top:-32px;z-index:20;margin:16px 0 4px
 html.dk #tab-home #dkFind::after{content:"";position:absolute;top:100%;left:0;right:0;height:36px;pointer-events:none;background:linear-gradient(var(--bg-body),transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);-webkit-mask-image:linear-gradient(#000 30%,transparent);mask-image:linear-gradient(#000 30%,transparent);opacity:0;transition:opacity .2s}
 html.dk #tab-home #dkFind.stuck::after{opacity:1}
 #dkPrev .z{display:flex;align-items:center;gap:6px}#dkPrev .z b{flex:1;min-width:0}
-#dkPrev dl{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 8px;margin:0;padding:8px 10px;border-radius:14px;background:var(--ui-chip)}
+#dkPrev dl{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 8px;margin:0;padding:8px 10px}
 #dkPrev dt{font-size:10px;color:var(--text-secondary)}#dkPrev dd{margin:0;font-size:11px;font-weight:600}
 html.dk #dkPrev .z button{min-width:34px;padding:6px 10px;border-radius:12px;background:var(--ui-chip);color:var(--text-primary)}
 #dkFind .r{display:flex;align-items:center;gap:10px}
@@ -1274,7 +1274,7 @@ const options=d=>{const local=!d.live,on_=pins().has(d.id);return[
  [local?'Move to bin':'Delete from Drive','bin',()=>binIt(d)]].filter(Boolean)};
 let shown=null,lastId=null;
 function layout(){if(!shown||!cards.clientWidth)return;const at=Math.round(cards.scrollLeft/cards.clientWidth),list=options(shown),
-  per=Math.max(1,Math.floor((cards.clientWidth+6)/80))*Math.max(1,Math.floor((cards.clientHeight+6)/46));
+  per=Math.max(1,Math.floor((cards.clientWidth+8)/108))*Math.max(1,Math.floor((cards.clientHeight+8)/64));
  const pages=[];for(let i=0;i<list.length;i+=per){const page=el('<div class="pg"></div>');list.slice(i,i+per).forEach(([label,icon,fn])=>{const b=el(`<button type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[icon]}"/></svg><span>${label}</span></button>`);b.onclick=fn;page.appendChild(b)});pages.push(page)}
  cards.replaceChildren(dl,...pages);dots.replaceChildren(...[dl,...pages].map((x,n)=>{const b=el(`<button type="button" aria-label="Page ${n+1}"></button>`);b.onclick=()=>go(n);return b}));
  cards.scrollLeft=at*cards.clientWidth;mark()}
@@ -1294,14 +1294,15 @@ document.head.appendChild(el(`<style>
 ${R}{padding:40px 60px 32px!important;overflow:auto!important}
 html.dk #tab-recents #recents-loader{display:none}
 html.dk #tab-recents>iframe{position:absolute;left:0;top:0;width:100%!important;height:100%!important;visibility:hidden;pointer-events:none}
-#dkCards{display:flex;flex:none;height:132px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;user-select:none}
+#dkCards{display:flex;flex:none;height:184px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;user-select:none}
 #dkCards::-webkit-scrollbar{display:none}
-@media (max-height:700px){#dkCards{height:86px}}
+@media (max-height:700px){#dkCards{height:120px}}
 #dkPrev #dkCards>*{flex:0 0 100%;box-sizing:border-box;height:100%;scroll-snap-align:start}
 #dkPrev #dkCards>dl{align-content:center}
-#dkCards .pg{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));grid-auto-rows:40px;gap:6px;align-content:start}
-#dkPrev #dkCards .pg button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 2px;border-radius:12px;background:var(--ui-chip);color:var(--text-primary);font-size:10px;font-weight:500;white-space:nowrap;overflow:hidden}
-#dkCards svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#dkCards .pg{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));grid-auto-rows:56px;gap:8px;align-content:start}
+#dkPrev #dkCards .pg button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:0 4px;border-radius:12px;background:none;color:var(--text-primary);font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden}
+#dkPrev #dkCards .pg button:hover,#dkPrev #dkCards .pg button:focus-visible{background:var(--ui-chip)}
+#dkCards svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #dkPager{display:flex;justify-content:center;gap:6px;flex:none}
 #dkPrev #dkPager button{width:7px;height:7px;padding:0;border-radius:50%;background:var(--separator)}
 #dkPrev #dkPager button[aria-current=true]{background:var(--dk-ink)}
