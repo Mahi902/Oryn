@@ -217,7 +217,7 @@ const paintIc=()=>{document.querySelectorAll('#tab-settings .setting-row,.slide-
 const sf=el('<div id="dkSetFind"><input type="search" placeholder="Search settings" aria-label="Search settings"></div>'),sq=sf.firstChild;tabs.after(sf);
 /* a search looks through every category */
 sq.oninput=()=>{const v=sq.value.trim().toLowerCase();pick(cur);
- set.querySelectorAll('.setting-row').forEach(r=>r.classList.toggle('dk-miss',!!v&&!r.querySelector('.setting-label').textContent.toLowerCase().includes(v)));
+ set.querySelectorAll('.setting-row').forEach(r=>r.classList.toggle('dk-miss',!!v&&!(r.querySelector('.setting-label')?.textContent||'').toLowerCase().includes(v)));
  if(v){let sec;[...set.children].forEach(c=>{if(c.dataset.sec)sec=c;if(!sec||c===tabs||c===sf)return;const hit=c.matches('.settings-group')&&c.querySelector('.setting-row:not(.dk-miss)');c.classList.toggle('dk-off',!hit);if(hit)sec.classList.remove('dk-off')})}};
 tabs.addEventListener('click',()=>{sq.value='';sq.oninput()});
 document.head.appendChild(el('<style>html.dk .dk-miss{display:none!important}</style>'));
@@ -869,27 +869,45 @@ list.addEventListener('drop',e=>e.preventDefault());
 list.addEventListener('dragend',()=>moved=null);
 /* the app's own chrome has no browser context menu */
 document.addEventListener('contextmenu',e=>{if(on()&&e.target.closest('.bottom-nav,#dkBar,#dkStat'))e.preventDefault()});
-/* desktop: Library and Store sit inline under Add-ons; reset and version share a row; dialog-style overlays */
-const axBox=el('<div id="dkAddons" class="dk-only"></div>');
-$('#sugarcane-addons-library-row').closest('.settings-group').after(axBox);
-const axParts=[['Library','sugarcane-addons-page'],['Store','sugarcane-addons-store-page']].map(([t,id])=>{const home=document.getElementById(id),body=home.querySelector('.addons-page-content'),box=el(`<section><h3>${t}</h3></section>`);axBox.appendChild(box);return{home,body,box}});
-let axShown=false;
-function axSync(){const inline=on()&&sugarcaneAddonsEnabled(),show=inline&&cur==='addons';
- axParts.forEach(({home,body,box})=>{const to=on()?box:home;if(body.parentNode!==to)to.appendChild(body)});
- axBox.style.display=inline?'':'none';
- if(show&&!axShown){renderSugarcaneAddonsLibrary();loadSugarcaneAddonsStore()}axShown=show}
-new MutationObserver(()=>axSync()).observe($('#display-sugarcane-addons')||$('#sugarcane-addons-library-row'),{attributes:true,childList:true,characterData:true,subtree:true});
-new MutationObserver(()=>{axShown=false;axSync()}).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
+/* desktop: every settings sub-page sits inline under its category */
+const INL=[['account','openAboutApp','about-iframe-container','About'],['account','openSupportPage','support-page-container','Support Oryn'],
+ ['ai','openDataSourcesPage','ai-datasources-page','Data sources'],['ai','openAIUsecasesPage','ai-usecases-page','AI usecases'],
+ ['addons','openSugarcaneAddonsLibrary','sugarcane-addons-page','Library'],['addons','openSugarcaneAddonsStore','sugarcane-addons-store-page','Store'],
+ ['security','openLockApp','lock-info-overlay','App lock']].map(([sec,fn,id,title])=>{
+ const page=document.getElementById(id),row=set.querySelector(`.setting-row[onclick^="${fn}("]`),box=el(`<div class="dk-inl dk-only"><h3>${title}</h3></div>`),mark=document.createComment(id);
+ page.before(mark);return{sec,fn,id,page,row,box,mark,open:window[fn],shown:false}});
+[...INL].reverse().forEach(x=>{const last=INL.filter(y=>y.sec===x.sec).pop();(last.row||x.row).closest('.settings-group').after(x.box)});
+const abSheet=$('#ab-sheet-overlay'),abHome=abSheet.parentNode;
+const inlLocked=x=>x.id==='lock-info-overlay'&&!!localStorage.getItem('app_pin')&&!sessionStorage.getItem('settings_unlocked');
+function axSync(){const dk=on();
+ const to=dk?document.body:abHome;if(abSheet.parentNode!==to)to.appendChild(abSheet);
+ INL.forEach(x=>{const avail=dk&&x.row.style.display!=='none'&&!inlLocked(x);
+  x.row.classList.toggle('dk-inrow',avail);x.box.style.display=avail?'':'none';
+  if(avail){if(x.page.parentNode!==x.box)x.box.appendChild(x.page)}
+  else if(x.page.parentNode===x.box){x.mark.after(x.page);x.page.classList.remove('slide-open','active')}
+  const show=avail&&cur===x.sec;
+  if(show&&x.id==='lock-info-overlay'){const pin=!!localStorage.getItem('app_pin');$('#no-pin-actions').style.display=pin?'none':'block';$('#has-pin-actions').style.display=pin?'block':'none'}
+  else if(show&&!x.shown)x.open();
+  x.shown=show});
+ set.querySelectorAll(':scope>.settings-group').forEach(g=>{const r=[...g.querySelectorAll('.setting-row')];g.classList.toggle('dk-inrow',dk&&r.length>0&&r.every(e=>e.classList.contains('dk-inrow')||e.style.display==='none'))})}
+const axWatch=new MutationObserver(()=>axSync());
+INL.forEach(x=>axWatch.observe(x.row,{attributes:true,attributeFilter:['style']}));
+['#display-lock-status','#pin-setup-overlay'].forEach(q=>axWatch.observe($(q),{attributes:true,childList:true,characterData:true,subtree:true}));
+axWatch.observe($('#lock-info-overlay'),{attributes:true,attributeFilter:['class']});
+new MutationObserver(()=>{INL.forEach(x=>x.shown=false);axSync()}).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
 const foot=el('<div id="dkFoot"></div>'),resetBox=$('#resetHold').closest('#tab-settings>*');
 resetBox.before(foot);foot.append(resetBox,$('#about-app-version'));[...foot.children].forEach(c=>c.classList.remove('dk-off'));
 document.head.appendChild(el(`<style>
-html:not(.dk) #dkAddons{display:none}
-html.dk #tab-settings #dkAddons{display:block}
-html.dk #dkAddons section{border-top:1px solid var(--separator);margin-top:24px;padding-top:12px}
-html.dk #dkAddons h3{font-size:14px;margin:0 0 12px}
-html.dk #dkAddons .addons-page-content{padding:0!important;width:100%;overflow:visible;height:auto;flex:none}
-html.dk #dkAddons :is(.ax-bar,.ax-chips,.ax-foot,.addons-list){width:100%!important;max-width:none!important;padding-left:0!important;padding-right:0!important}
-html.dk #sugarcane-addons-library-row,html.dk #sugarcane-addons-store-row{display:none!important}
+html:not(.dk) .dk-inl{display:none}
+html.dk #tab-settings .dk-inl{display:block;border-top:1px solid var(--separator);margin-top:24px;padding-top:12px}
+html.dk .dk-inl>h3{font-size:14px;margin:0 0 12px}
+html.dk .dk-inrow{display:none!important}
+html.dk #tab-settings .dk-inl>*:not(h3){position:static!important;transform:none!important;opacity:1;visibility:visible;width:100%!important;height:auto!important;overflow:visible!important;pointer-events:auto;background:none!important;z-index:auto;display:block!important;transition:none;box-shadow:none}
+html.dk .dk-inl .iframe-header,html.dk #lock-info-overlay>div:first-child:not(.lock-content-wrapper){display:none!important}
+html.dk .dk-inl .slide-page>div,html.dk .dk-inl .slide-page :is(.ai-page-content,.addons-page-content,#about-scroll){height:auto!important;max-height:none!important;overflow:visible!important;flex:none!important;padding:0!important}
+html.dk .dk-inl .slide-page>div>div,html.dk .dk-inl :is(.ai-page-content,.addons-page-content,#about-scroll)>*,html.dk .dk-inl :is(.addons-list,.ax-bar){width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;padding-left:0!important;padding-right:0!important}
+html.dk #tab-settings #lock-info-overlay .lock-content-wrapper{margin:0 auto;padding:16px 0}
+html.dk #lock-info-overlay .lock-icon{display:none!important}
 html.dk #dkFoot{display:flex;justify-content:center;align-items:flex-start;gap:160px;margin-top:24px}
 html.dk #dkFoot.dk-off{display:none}
 html.dk #dkFoot>div{margin:0!important;width:auto!important}
@@ -898,12 +916,12 @@ html.dk .slide-page#support-page-container>div:not(.iframe-header)>div:last-chil
 html.dk .slide-page#support-page-container>div:not(.iframe-header)>div:last-child>*>div:first-child{margin:0!important;flex:1}
 html.dk #support-page-container :is(button,a.github-button){margin:0!important}
 html.dk #settingsUserPlaceholder[style*="none"]{display:none!important}
-html.dk #ab-sheet-overlay{align-items:center;justify-content:center}
+html.dk #ab-sheet-overlay{position:fixed;z-index:3000;align-items:center;justify-content:center}
 html.dk #ab-sheet{width:min(720px,90%);max-height:80%;border-radius:14px}
 html.dk :is(#lock-info-overlay,#pin-setup-overlay){left:var(--dkw)!important;width:calc(100% - var(--dkw))!important}
 </style>`));
-/* the old page openers now jump to the inline sections */
-['openSugarcaneAddonsLibrary','openSugarcaneAddonsStore'].forEach((n,i)=>{const open=window[n];window[n]=function(){if(!on()||!sugarcaneAddonsEnabled())return open.apply(this,arguments);switchTab('settings');pick('addons');axParts[i].box.scrollIntoView({block:'start'})}});
+/* anything else that opens one of these pages jumps to its inline section */
+INL.forEach(x=>{window[x.fn]=function(){if(!on()||x.row.style.display==='none'||inlLocked(x))return x.open.apply(this,arguments);switchTab('settings');pick(x.sec);x.box.scrollIntoView({block:'start'})}});
 window.dkAxReady=1;pick(cur);
 sliders();document.documentElement.classList.remove('dk-boot');
 })();
