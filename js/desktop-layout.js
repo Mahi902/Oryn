@@ -969,10 +969,26 @@ html.dk.dk-sgrid #tab-settings#tab-settings .dk-choice button{min-width:52px!imp
 html.dk.dk-sgrid #tab-settings#tab-settings #support-page-container>div:not(.iframe-header)>div:last-child{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;background:none!important;border:0!important}
 html.dk.dk-sgrid #tab-settings#tab-settings #support-page-container>div:not(.iframe-header)>div:last-child>*{flex-direction:column;justify-content:center!important;height:150px;box-sizing:border-box;gap:10px!important;text-align:center;background:var(--bg-card)!important;border:1px solid var(--separator)!important;border-radius:14px!important}
 html.dk.dk-sgrid #tab-settings#tab-settings #support-page-container>div:not(.iframe-header)>div:last-child>*>div:first-child{flex:0 0 auto!important;flex-direction:column;gap:4px!important}
+.dkModels,.dkModel{display:contents}
+html.dk #tab-settings#tab-settings .dkModel>*{width:100%!important;margin-left:0!important;margin-right:0!important;padding-left:0;padding-right:0;box-sizing:border-box}
+html.dk.dk-sgrid #tab-settings#tab-settings .dkModels{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));grid-auto-rows:1fr;gap:12px}
+html.dk.dk-sgrid #tab-settings#tab-settings .dkModel{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0;box-sizing:border-box;padding:16px;text-align:center;background:var(--bg-card);border:1px solid var(--separator);border-radius:14px}
+html.dk.dk-sgrid #tab-settings#tab-settings .dkModel .aimodel-card{display:flex!important;flex-direction:column;align-items:center;gap:10px;width:100%!important;margin:0!important;padding:0!important;background:none!important;border:0!important;box-shadow:none!important}
+html.dk.dk-sgrid #tab-settings#tab-settings .dkModel .aimodel-top{flex-direction:column;justify-content:center;text-align:center;gap:6px}
+html.dk.dk-sgrid #tab-settings#tab-settings .dkModel .aimodel-actions{justify-content:center;flex-wrap:wrap}
+html.dk.dk-sgrid #tab-settings#tab-settings .dkModel :is(progress,.aimodel-guide){width:100%}
+html.dk.dk-sgrid #tab-settings#tab-settings .dkModel .eds-hint{margin:0!important;font-size:11px}
+html.dk.dk-sgrid #tab-settings#tab-settings .eds-list:not(:empty){display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));grid-auto-rows:124px;gap:12px;margin:12px 0 0!important;background:none;box-shadow:none}
+html.dk.dk-sgrid #tab-settings#tab-settings .eds-list .eds-item{flex-direction:column;justify-content:center;gap:6px;text-align:center;background:var(--bg-card);border:1px solid var(--separator);border-radius:14px}
+html.dk.dk-sgrid #tab-settings#tab-settings .eds-list .eds-item::after{display:none}
+html.dk.dk-sgrid #tab-settings#tab-settings .eds-list .eds-item-info{flex:0 0 auto;width:100%}
 .dk-empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:12px;padding:56px 20px;color:var(--text-secondary);text-align:center}
 .dk-empty svg,#dkOverview .dk-empty svg{width:120px;height:120px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;opacity:.4}
 .dk-empty p{margin:0;font-size:14px}
 </style>`));
+/* Data sources: keep each model card with its note, so Grid View can show one tile per model */
+const models=[...document.querySelectorAll('#ai-datasources-page .aimodel-card')];
+if(models.length){const wrap=el('<div class="dkModels"></div>');models[0].before(wrap);models.forEach(c=>{const t=el('<div class="dkModel"></div>'),note=c.nextElementSibling;t.appendChild(c);if(note?.classList.contains('eds-hint'))t.appendChild(note);wrap.appendChild(t)})}
 const foot=el('<div id="dkFoot"></div>'),resetBox=$('#resetHold').closest('#tab-settings>*');
 resetBox.before(foot);foot.append(resetBox,$('#about-app-version'));[...foot.children].forEach(c=>c.classList.remove('dk-off'));
 document.head.appendChild(el(`<style>
