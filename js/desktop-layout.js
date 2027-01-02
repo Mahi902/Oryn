@@ -518,6 +518,12 @@ h3.style.margin='0';h3.before(findRow);findRow.prepend(h3);
 const q=findRow.querySelector('input'),dlist=home.querySelector('.dk-list');
 /* the fade under the row shows only while it is stuck to the top */
 ['#tab-home','#tab-recents'].forEach(t=>$(t).addEventListener('scroll',e=>findRow.classList.toggle('stuck',findRow.getBoundingClientRect().top<=e.currentTarget.getBoundingClientRect().top+1),{passive:true}));
+/* Home heading: blurs from "Recent documents" to "All documents" once the row sticks */
+const H=['Recent documents','All documents'];let swap=null;
+function retitle(){const want=H[+findRow.classList.contains('stuck')];if(!H.includes(h3.textContent)||h3.textContent===want){return}if(swap)return;
+ const blur={filter:'blur(8px)',opacity:0},clear={filter:'blur(0)',opacity:1};swap=h3.animate([clear,blur],{duration:90,fill:'forwards'});
+ swap.onfinish=()=>{const out=swap;swap=null;if(H.includes(h3.textContent))h3.textContent=H[+findRow.classList.contains('stuck')];out.cancel();h3.animate([blur,clear],{duration:110})}}
+$('#tab-home').addEventListener('scroll',retitle,{passive:true});
 const filter=()=>{const v=q.value.trim().toLowerCase();dlist.querySelectorAll('.dk-row:not(.dk-head)').forEach(r=>r.style.display=r.firstChild.textContent.toLowerCase().includes(v)?'':'none');
  const rows=[...dlist.querySelectorAll('.dk-row:not(.dk-head)')],none=!!v&&!rows.some(r=>r.style.display!=='none');dlist.style.display=none?'none':'';
  let e=dlist.parentNode.querySelector(':scope>.dk-empty');if(none&&!e)dlist.after(bigEmpty('search','No documents match your search'));else if(!none)e?.remove()};
