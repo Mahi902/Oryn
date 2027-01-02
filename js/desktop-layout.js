@@ -134,8 +134,9 @@ html.dk .dk-row.sel{background:color-mix(in srgb,var(--dk-ink) 14%,transparent)}
 ['click','resize','blur'].forEach(t=>addEventListener(t,()=>document.querySelector('#dkMenu')?.remove()));
 function bigEmpty(kind,text){const d={search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5M8.5 11h5"/>',doc:'<path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5"/>',tabs:'<path d="M3 8h13v12H3zM7 8V4h14v12h-5"/>'}[kind];
  const b=el(`<div class="dk-empty"><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg><p></p></div>`);b.querySelector('p').textContent=text;return b}
-async function paintDocs(){const list=home.querySelector('.dk-list'),all=await docs();all.forEach(d=>d.size=size(d));
+async function paintDocs(){const list=document.querySelector('#tab-home .dk-list,#dkRec .dk-list'),all=await docs();all.forEach(d=>d.size=size(d));
  const v=sortVal[sortKey];all.sort((a,b)=>(v(a)>v(b)?1:v(a)<v(b)?-1:0)*sortDir);
+ const pinned=new Set(JSON.parse(localStorage.getItem('sc_pinned')||'[]'));all.sort((a,b)=>pinned.has(b.id)-pinned.has(a.id));
  list.innerHTML='';
  if(!all.length){list.appendChild(bigEmpty('doc','No documents yet. Create one above.'));return}
  const head=el('<div class="dk-row dk-head"></div>');
@@ -143,7 +144,7 @@ async function paintDocs(){const list=home.querySelector('.dk-list'),all=await d
   h.onclick=()=>{sortDir=sortKey===k?-sortDir:(k==='title'?1:-1);sortKey=k;paintDocs()};head.appendChild(h)});
  list.appendChild(head);
  all.forEach(d=>{const r=el(`<button class="dk-row"><span>${esc(d.title||'Untitled')}</span><span>${date(d.modified)}</span><span>${kb(d.size)}</span></button>`);
-  r.dataset.id=d.id;r.onclick=()=>pick_(r,d);r.ondblclick=()=>{document.querySelector('#dkMenu')?.remove();openDoc(d.id,d.title)};
+  r.dataset.id=d.id;r.classList.toggle('pinned',pinned.has(d.id));r.onclick=()=>pick_(r,d);r.ondblclick=()=>{document.querySelector('#dkMenu')?.remove();openDoc(d.id,d.title)};
   r.oncontextmenu=e=>{e.preventDefault();pick_(r,d)};
   r.onkeydown=e=>{const n=e.key==='ArrowDown'?r.nextElementSibling:e.key==='ArrowUp'?r.previousElementSibling:null;if(n&&!n.classList.contains('dk-head')){e.preventDefault();n.focus()}};
   list.appendChild(r)})}
@@ -1172,5 +1173,66 @@ ${T} .qt-conv-grid svg{filter:grayscale(1)}
 #dkSort button{display:block;width:100%;padding:8px 12px;border:0;border-radius:10px;background:none;color:var(--text-primary);font:inherit;font-size:13px;text-align:left;cursor:pointer}
 #dkSort button:hover,#dkSort button:focus-visible,#dkSort [aria-current]{background:color-mix(in srgb,var(--text-secondary) 12%,transparent)}
 #dkSort [aria-current]{font-weight:600}
+</style>`));})();
+/* Recents: desktop draws its own screen from Home's search, views, list and preview. The editor's
+   Recents frame stays loaded but unseen, so rename, delete and the bin use the editor's own storage code. */
+(()=>{const tab=$('#tab-recents'),wrap=el('<div id="dkRec" class="dk-only"></div>'),split=$('#dkSplit');if(!tab||!split)return;tab.appendChild(wrap);
+const heading=h3.textContent,homeSpot=document.createComment('split');split.before(homeSpot);
+const tools=el('<button type="button" id="dkRecMore" title="Sort and manage" aria-label="Sort and manage"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button>');
+right.append(tools);
+const place=()=>{const rec=on()&&tab.classList.contains('active');if(rec===(split.parentNode===wrap))return;dismiss();q.value='';filter();tab.classList.remove('drive');
+ if(rec)wrap.appendChild(split);else homeSpot.after(split);h3.textContent=rec?'Recents':heading;paintDocs()};
+new MutationObserver(place).observe(tab,{attributes:true,attributeFilter:['class']});
+new MutationObserver(place).observe(document.documentElement,{attributes:true,attributeFilter:['class']});place();
+/* the editor's functions, once its frame has loaded */
+const engine=()=>new Promise((res,rej)=>{let n=0;const t=setInterval(()=>{const w=$('#recents-frame')?.contentWindow;
+ if(w&&w.dbRename&&w.document.readyState==='complete'){clearInterval(t);res(w)}else if(++n>60){clearInterval(t);rej(new Error('The document store did not load.'))}},200)});
+const run=async fn=>{try{await fn(await engine());await paintDocs()}catch(e){alert(e.message)}};
+const pins=()=>new Set(JSON.parse(localStorage.getItem('sc_pinned')||'[]'));
+const pin=id=>{const p=pins();p.has(id)?p.delete(id):p.add(id);localStorage.setItem('sc_pinned',JSON.stringify([...p]));paintDocs()};
+const save=d=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([d.data],{type:'application/json'}));a.download=(d.title||'Untitled').replace(/[\\/:*?"<>|]/g,'-')+'.scd';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+const shut=()=>$('#dkSort')?.remove();
+function menu(x,y,items){shut();const m=el('<div id="dkSort" role="menu"></div>');items.forEach(([label,fn,sel])=>{const b=el(`<button type="button" role="menuitem"${sel?' aria-current="true"':''}>${esc(label)}</button>`);b.onclick=()=>{shut();fn()};m.appendChild(b)});
+ document.body.appendChild(m);m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px'}
+/* one dialog for rename, delete, the recycle bin and working on several documents */
+const dlg=el('<dialog id="dkDlg"><div class="h"><h2></h2><button type="button" aria-label="Close">×</button></div><div class="b"></div><div class="f"></div></dialog>'),body=dlg.querySelector('.b'),foot=dlg.querySelector('.f');
+document.body.appendChild(dlg);dlg.querySelector('.h button').onclick=()=>dlg.close();
+function modal(title,content,buttons){dlg.querySelector('h2').textContent=title;body.replaceChildren(...content);foot.replaceChildren(...buttons.map(([label,fn])=>{const b=el(`<button type="button">${label}</button>`);b.onclick=fn;return b}));if(!dlg.open)dlg.showModal()}
+const note=t=>el(`<p>${esc(t)}</p>`);
+function rename(d){const i=el('<input type="text" aria-label="Document name">');i.value=d.title||'Untitled Document';
+ const ok=()=>{dlg.close();run(async w=>w.dbRename(d.id,await w.makeUniqueTitle(i.value.trim()||'Untitled Document',d.id)))};
+ i.onkeydown=e=>{if(e.key==='Enter')ok()};modal('Rename',[i],[['Rename',ok]]);i.select()}
+function remove(list){const p=pins(),free=list.filter(d=>!p.has(d.id));if(!free.length)return modal('Delete',[note('Unpin a document before deleting it.')],[]);
+ modal('Delete',[note(`Move ${free.length===1?'“'+(free[0].title||'Untitled')+'”':free.length+' documents'} to the Recycle Bin?`)],[['Move to bin',()=>{dlg.close();dismiss();run(async w=>{for(const d of free)await w.dbDelete(d.id)})}]])}
+async function bin(){let w;try{w=await engine()}catch(e){return alert(e.message)}const all=(await w.dbGetBin()).sort((a,b)=>b.deletedAt-a.deletedAt);
+ modal('Recycle bin',all.length?all.map(d=>{const r=el(`<div class="r"><span>${esc(d.title||'Untitled')}</span><button type="button">Restore</button><button type="button">Delete forever</button></div>`),[a,b]=r.querySelectorAll('button');
+  a.onclick=async()=>{await w.dbRestoreFromBin(d.id);paintDocs();bin()};b.onclick=async()=>{if(b.dataset.sure){await w.dbPermanentDelete(d.id);bin()}else{b.dataset.sure=1;b.textContent='Click again to delete'}};return r}):[bigEmpty('doc','The recycle bin is empty.')],[])}
+async function several(){const all=await docs(),rows=all.map(d=>el(`<label class="r"><input type="checkbox"><span>${esc(d.title||'Untitled')}</span></label>`)),picked=()=>all.filter((d,i)=>rows[i].firstChild.checked);
+ modal('Select documents',rows,[['Select all',()=>rows.forEach(r=>r.firstChild.checked=true)],['Export .scd',()=>picked().forEach(save)],['Delete',()=>{const s=picked();if(s.length)remove(s)}]])}
+tools.onclick=e=>{e.stopPropagation();if($('#dkSort'))return shut();const r=tools.getBoundingClientRect();
+ const by=(label,k,dir)=>[label,()=>{sortKey=k;sortDir=dir;paintDocs()},sortKey===k];
+ menu(r.right-210,r.bottom+6,[by('Last opened','used',-1),by('Last modified','modified',-1),by('Name','title',1),by('Size','size',-1),['Select documents…',several],['Recycle bin',bin],...(signedIn()&&tab.classList.contains('active')?[['Google Drive documents',()=>{dismiss();tab.classList.add('drive')}]]:[])])};
+dlist.addEventListener('contextmenu',async e=>{const r=e.target.closest('[data-id]');if(!r)return;e.preventDefault();const x=e.clientX,y=e.clientY,d=(await docs()).find(d=>String(d.id)===r.dataset.id);if(!d)return;
+ menu(x,y,[['Open',()=>openDoc(d.id,d.title)],['Rename',()=>rename(d)],[pins().has(d.id)?'Unpin':'Pin to top',()=>pin(d.id)],['Export .scd',()=>save(d)],['Delete',()=>remove([d])]])});
+document.addEventListener('click',e=>{if(!e.target.closest('#dkSort'))shut()},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')shut()});
+const R='html.dk #tab-recents#tab-recents';
+document.head.appendChild(el(`<style>
+${R}{padding:40px 60px 32px!important;overflow:auto!important}
+html.dk #tab-recents #recents-loader{display:none}
+html.dk #tab-recents>iframe{position:absolute;left:0;top:0;width:100%!important;height:100%!important;visibility:hidden;pointer-events:none}
+html.dk #tab-recents.drive>iframe{visibility:visible;pointer-events:auto;z-index:5}
+#dkRec{display:none}html.dk #dkRec{display:block;position:relative;z-index:1;max-width:1100px;margin:0 auto}
+@media (min-width:1151px){${R}:has(#dkPrev:not([hidden])){padding-right:396px!important}}
+html.dk #dkRec #dkFind{margin:0 0 16px}html.dk #dkRec #dkFind h3{margin:0;font-size:28px;font-weight:700}
+#dkRecMore{display:flex;align-items:center;justify-content:center;width:42px;height:36px;border:0;border-radius:12px;background:var(--ui-chip);color:var(--text-primary);cursor:pointer}
+#dkDlg{width:min(460px,90vw);max-height:80vh;box-sizing:border-box;padding:22px;border:1px solid var(--separator);border-radius:18px;background:var(--bg-card);color:var(--text-primary);box-shadow:0 12px 36px rgba(15,28,42,.2)}
+#dkDlg[open]{display:flex;flex-direction:column;gap:14px}#dkDlg::backdrop{background:rgba(15,28,42,.5);backdrop-filter:blur(3px)}
+#dkDlg .h,#dkDlg .r{display:flex;align-items:center;gap:10px}#dkDlg h2{flex:1;margin:0;font-size:19px;font-weight:600}
+#dkDlg .b{overflow:auto;min-height:0;font-size:13px}#dkDlg .r{min-height:40px}#dkDlg .r span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dkDlg .f{display:flex;justify-content:flex-end;gap:8px}
+#dkDlg button{padding:7px 14px;border:0;border-radius:12px;background:color-mix(in srgb,var(--text-secondary) 12%,transparent);color:inherit;font:inherit;font-size:13px;cursor:pointer}
+#dkDlg input[type=text]{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--separator);border-radius:10px;background:var(--bg-body);color:inherit;font:inherit}
+html.dk .dk-row.pinned>:first-child::after{content:" • Pinned";font-size:11px;color:var(--text-secondary)}
 </style>`));})();
 })();
