@@ -951,6 +951,9 @@ document.head.appendChild(el(`<style>
 html:not(.dk) .dk-sup{display:none}
 html.dk #support-page-container>div:not(.iframe-header)>div:last-child>*>:not(:first-child):not(.dk-sup){display:none!important}
 html.dk #support-page-container.slide-page button.dk-sup.dk-sup.dk-sup.dk-sup{width:140px!important;height:32px!important;min-height:32px!important;flex:none;padding:0!important;border:0!important;border-radius:8px!important;background:#4b5563!important;color:#fff!important;font:inherit;font-size:12px!important;font-weight:600;cursor:pointer}
+/* one size for every action button in Settings: wide enough for the longest label */
+html.dk #tab-settings.tab-view.tab-view :is(button.dk-sup.dk-sup,.addons-action-btn,.eds-add-btn,.settings-login-btn,.settings-perks-link-btn,.setup-btn,#settingsUserSection button,.settings-offline-account button):not([style*="display: none"]):not([style*="display:none"]){box-sizing:border-box!important;width:184px!important;min-width:184px!important;max-width:100%;height:32px!important;min-height:32px!important;flex:0 0 auto!important;display:inline-flex!important;align-items:center;justify-content:center;gap:6px;padding:0 8px!important;border-radius:8px!important;font-size:12px!important;white-space:nowrap}
+html.dk #tab-settings.tab-view.tab-view .addon-card :is(.addons-action-btn:not(:empty)){max-width:100%}
 .dk-empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:12px;padding:56px 20px;color:var(--text-secondary);text-align:center}
 .dk-empty svg,#dkOverview .dk-empty svg{width:120px;height:120px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;opacity:.4}
 .dk-empty p{margin:0;font-size:14px}
